@@ -43,6 +43,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     @Injected() private var tempTargetStorage: TempTargetsStorage!
     @Injected() private var adjustmentManager: AdjustmentManager!
     @Injected() private var bolusCalculationManager: BolusCalculationManager!
+    @Injected() private var bolusSafetyValidator: BolusSafetyValidator!
     @Injected() private var iobService: IOBService!
     @Injected() private var notificationsManager: UserNotificationsManager!
     @Injected() private var fetchGlucoseManager: FetchGlucoseManager!
@@ -958,6 +959,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     /// - Parameter amount: The requested bolus amount in units
     private func handleBolusRequest(_ amount: Decimal) {
         Task {
+            if let rejection = await bolusSafetyRejection(for: amount) {
+                info(.bolus, "Watch bolus of \(amount) U blocked: \(rejection)")
+                sendAcknowledgment(toWatch: false, message: rejection, ackCode: .genericFailure)
+                return
+            }
+
             await apsManager.enactBolus(amount: Double(amount), isSMB: false) { success, message in
                 // Acknowledge success or error of bolus
                 self.sendAcknowledgment(
@@ -967,6 +974,26 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 )
             }
             debug(.bolus, "Watch bolus of \(amount) U handed to APS manager")
+        }
+    }
+
+    /// Runs the shared bolus safety checks (max bolus, max IOB, recent boluses) on a bolus requested from the Watch.
+    /// - Parameter amount: The requested bolus amount in units
+    /// - Returns: `nil` if the bolus may be enacted, otherwise the message explaining why it was blocked
+    private func bolusSafetyRejection(for amount: Decimal) async -> String? {
+        do {
+            switch try await bolusSafetyValidator.validate(bolusAmount: amount) {
+            case .allowed:
+                return nil
+            case let .rejected(reason):
+                return reason.localizedMessage(requestedAmount: amount)
+            }
+        } catch let validationError {
+            warning(.bolus, "Running bolus safety checks on watch bolus failed", error: validationError)
+            return String(
+                localized: "Bolus blocked: the safety checks could not be completed.",
+                comment: "Error message sent to watch when the bolus safety checks fail to run"
+            )
         }
     }
 
@@ -1028,6 +1055,20 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     ///   - date: Timestamp for the carbs entry
     private func handleCombinedRequest(bolusAmount: Decimal, carbsAmount: Decimal, date: Date) {
         Task {
+            // Check the bolus before saving anything, so a blocked request logs neither carbs nor bolus
+            if let rejection = await bolusSafetyRejection(for: bolusAmount) {
+                info(.bolus, "Watch bolus of \(bolusAmount) U with carbs blocked: \(rejection)")
+                sendAcknowledgment(
+                    toWatch: false,
+                    message: rejection + " " + String(
+                        localized: "Carbs were not logged.",
+                        comment: "Appended to the message sent to watch when a carbs and bolus request is blocked"
+                    ),
+                    ackCode: .genericFailure
+                )
+                return
+            }
+
             let context = CoreDataStack.shared.newTaskContext()
 
             do {
