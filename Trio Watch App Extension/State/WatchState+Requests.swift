@@ -36,7 +36,10 @@ extension WatchState {
     /// Sends a bolus insulin request to the paired iPhone
     /// - Parameters:
     ///   - amount: The insulin amount to be delivered
-    func sendBolusRequest(_ amount: Decimal) {
+    ///   - overriddenChecks: Safety checks the user confirmed to bolus through, as sent by the phone
+    func sendBolusRequest(_ amount: Decimal, overriding overriddenChecks: [String] = []) {
+        pendingBolusOverride = nil
+
         guard amount > 0 else {
             WatchLogger.shared.warning(.bolus, "Bolus of \(amount) U not sent, amount must be above 0")
             handleRequestNotSent(Self.invalidBolusAmountMessage)
@@ -45,9 +48,17 @@ extension WatchState {
 
         guard let session = reachableSession(.bolus, notSentLog: "Bolus request not sent, phone unreachable") else { return }
 
-        WatchLogger.shared.info(.bolus, "Bolus of \(amount) U requested")
+        var message: [String: Any] = [
+            WatchMessageKeys.bolus: amount
+        ]
+        if overriddenChecks.isEmpty {
+            WatchLogger.shared.info(.bolus, "Bolus of \(amount) U requested")
+        } else {
+            WatchLogger.shared.info(.bolus, "Bolus of \(amount) U requested, confirmed past \(overriddenChecks)")
+            message[WatchMessageKeys.overriddenBolusChecks] = overriddenChecks
+        }
 
-        send([WatchMessageKeys.bolus: amount], on: session, .bolus, failureLog: "Sending bolus request failed")
+        send(message, on: session, .bolus, failureLog: "Sending bolus request failed")
     }
 
     /// Sends a carbohydrate entry request to the paired iPhone
