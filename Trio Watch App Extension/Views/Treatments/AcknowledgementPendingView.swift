@@ -134,7 +134,7 @@ private struct BolusOverrideConfirmationView: View {
 
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     // Shows "Processing…" and the phone's answer, or a banner if nothing could be sent
-                    state.sendBolusRequest(pendingBolusOverride.amount, overriding: pendingBolusOverride.overriddenChecks)
+                    state.sendBolusRequest(pendingBolusOverride.amount, confirming: pendingBolusOverride)
                 }
             } else if newValue > 0 {
                 WKInterfaceDevice.current().play(.click)

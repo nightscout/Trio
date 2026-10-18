@@ -611,7 +611,8 @@ import WidgetKit
                 case .bolusNeedsOverride:
                     self.isMealBolusCombo = false
                     if let amount = message[WatchMessageKeys.bolus] as? NSNumber,
-                       let overriddenChecks = message[WatchMessageKeys.overriddenBolusChecks] as? [String]
+                       let overriddenChecks = message[WatchMessageKeys.overriddenBolusChecks] as? [String],
+                       let issuedAt = message[WatchMessageKeys.bolusOverrideIssuedAt] as? TimeInterval
                     {
                         // The phone answered, so stop waiting for an answer while the user decides
                         self.acknowledgmentTimeoutWorkItem?.cancel()
@@ -620,7 +621,8 @@ import WidgetKit
                         self.pendingBolusOverride = PendingBolusOverride(
                             amount: amount.decimalValue,
                             reason: ackMessage,
-                            overriddenChecks: overriddenChecks
+                            overriddenChecks: overriddenChecks,
+                            issuedAt: issuedAt
                         )
                     } else {
                         self.handleAcknowledgment(success: false, message: ackMessage, isFinal: true)
