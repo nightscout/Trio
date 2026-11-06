@@ -123,5 +123,6 @@ trailingClosures \
 --exclude EversenseKit \
 --exclude SyaiKit \
 --exclude G6SensorKit \
---exclude TandemKit
+--exclude TandemKit \
+--exclude LupedSmartwatchKit
       

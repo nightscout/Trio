@@ -25,6 +25,10 @@
 		3B47C6102DA0A28F00B0E5EF /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 3B47C60F2DA0A28F00B0E5EF /* FirebaseCrashlytics */; };
 		3B4BA76E2D8DBD690069D5B8 /* DanaKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3B4BA75D2D8DBD690069D5B8 /* DanaKit.framework */; };
 		3B4BA76F2D8DBD690069D5B8 /* DanaKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 3B4BA75D2D8DBD690069D5B8 /* DanaKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		BEE506306CA70A1D0DCD45E3 /* LupedSmartwatchKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8859C37F0A296B4861E78091 /* LupedSmartwatchKitUI.framework */; };
+		C890017389FC349E36523ADC /* LupedSmartwatchKitUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8859C37F0A296B4861E78091 /* LupedSmartwatchKitUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		4DAF9ADAA9BCF449EBA935A2 /* LupedSmartwatchKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A1AEF7571D93E310C97062B /* LupedSmartwatchKit.framework */; };
+		04D7AA7393D45A4EE36381AE /* LupedSmartwatchKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 6A1AEF7571D93E310C97062B /* LupedSmartwatchKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		3B4BA7702D8DBD690069D5B8 /* G7SensorKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3B4BA75E2D8DBD690069D5B8 /* G7SensorKit.framework */; };
 		3B4BA7712D8DBD690069D5B8 /* G7SensorKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 3B4BA75E2D8DBD690069D5B8 /* G7SensorKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		3B4BA7722D8DBD690069D5B8 /* G7SensorKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3B4BA75F2D8DBD690069D5B8 /* G7SensorKitUI.framework */; };
@@ -159,6 +163,8 @@
 				1A2FA9432EC8F83000DF080F /* TandemKit.framework in Embed Frameworks */,
 				CEB434FE28B90B8C00B70274 /* SwiftCharts in Embed Frameworks */,
 				3B4BA76F2D8DBD690069D5B8 /* DanaKit.framework in Embed Frameworks */,
+				C890017389FC349E36523ADC /* LupedSmartwatchKitUI.framework in Embed Frameworks */,
+				04D7AA7393D45A4EE36381AE /* LupedSmartwatchKit.framework in Embed Frameworks */,
 				3B4BA7852D8DBD690069D5B8 /* RileyLinkKit.framework in Embed Frameworks */,
 				3B4BA7752D8DBD690069D5B8 /* LibreTransmitter.framework in Embed Frameworks */,
 				3B4BA7772D8DBD690069D5B8 /* LibreTransmitterUI.framework in Embed Frameworks */,
@@ -251,6 +257,8 @@
 		38F3783A2613555C009DB701 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		38FCF3ED25E9028E0078B0D1 /* TrioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TrioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B4BA75D2D8DBD690069D5B8 /* DanaKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = DanaKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		8859C37F0A296B4861E78091 /* LupedSmartwatchKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LupedSmartwatchKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		6A1AEF7571D93E310C97062B /* LupedSmartwatchKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LupedSmartwatchKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B4BA75E2D8DBD690069D5B8 /* G7SensorKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G7SensorKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B4BA75F2D8DBD690069D5B8 /* G7SensorKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G7SensorKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B4BA7602D8DBD690069D5B8 /* LibreTransmitter.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LibreTransmitter.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -456,6 +464,8 @@
 				38B17B6625DD90E0005CAE3D /* SwiftDate in Frameworks */,
 				3B4BA7822D8DBD690069D5B8 /* RileyLinkBLEKit.framework in Frameworks */,
 				3B4BA76E2D8DBD690069D5B8 /* DanaKit.framework in Frameworks */,
+				BEE506306CA70A1D0DCD45E3 /* LupedSmartwatchKitUI.framework in Frameworks */,
+				4DAF9ADAA9BCF449EBA935A2 /* LupedSmartwatchKit.framework in Frameworks */,
 				3B47C6102DA0A28F00B0E5EF /* FirebaseCrashlytics in Frameworks */,
 				3B4BA7862D8DBD690069D5B8 /* RileyLinkKitUI.framework in Frameworks */,
 				CEB434FD28B90B7C00B70274 /* SwiftCharts in Frameworks */,
@@ -543,6 +553,8 @@
 				F982169B11CCA602150B4E5D /* G6SensorKit.framework */,
 				BC3B3FB2AD556E8C240E5ECC /* G6SensorKitUI.framework */,
 				3B4BA75D2D8DBD690069D5B8 /* DanaKit.framework */,
+				8859C37F0A296B4861E78091 /* LupedSmartwatchKitUI.framework */,
+				6A1AEF7571D93E310C97062B /* LupedSmartwatchKit.framework */,
 				3B4BA75E2D8DBD690069D5B8 /* G7SensorKit.framework */,
 				3B4BA75F2D8DBD690069D5B8 /* G7SensorKitUI.framework */,
 				3B4BA7602D8DBD690069D5B8 /* LibreTransmitter.framework */,

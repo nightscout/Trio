@@ -1,6 +1,7 @@
 [submodule "LoopKit"]
 	path = LoopKit
-	url = https://github.com/loopandlearn/LoopKit.git
+	url = https://github.com/dabear/LoopKit.git
+	branch = smartwatch-manager-review
 	branch = trio-next-dev
 [submodule "dexcom-share-client-swift"]
 	path = dexcom-share-client-swift
@@ -65,3 +66,7 @@
 	path = TandemKit
 	url = https://github.com/jwoglom/TandemKit.git
 	branch = dev
+[submodule "LupedSmartwatchKit"]
+	path = LupedSmartwatchKit
+	url = https://github.com/dabear/LupedSmartwatchKit.git
+	branch = smartwatch-manager-review
