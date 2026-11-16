@@ -1,7 +1,7 @@
 [submodule "LoopKit"]
 	path = LoopKit
 	url = https://github.com/dabear/LoopKit.git
-	branch = smartwatch-manager-review
+	branch = smartwatch-manager-trio
 	branch = trio-next-dev
 [submodule "dexcom-share-client-swift"]
 	path = dexcom-share-client-swift
