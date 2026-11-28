@@ -1098,7 +1098,7 @@
     "Basal rates, carb ratios, insulin sensitivities and glucose targets are all required." : {
 
     },
-    "Check every schedule below. Enter the missing ones and correct anything that is not what you use. Trio starts looping with these settings once you confirm them." : {
+    "Check every schedule below. Enter the missing ones and correct anything that is not what you use." : {
 
     },
     "Enter" : {
@@ -1128,9 +1128,6 @@
     "Set Up Therapy Settings" : {
 
     },
-    "The basal rates are not sent to your pump. Check that they match the basal rates on your pump." : {
-
-    },
     "The therapy settings are incomplete." : {
 
     },
@@ -1152,7 +1149,7 @@
     "Trio could not take over your basal rates, carb ratios, insulin sensitivities and glucose targets from the previous version." : {
 
     },
-    "Trio doses insulin with these settings. The basal rates are not sent to your pump." : {
+    "Trio will use these settings. The basal rates are not sent to your pump." : {
 
     },
     "Trio is not looping." : {

@@ -71,6 +71,18 @@ import Testing
         #expect(model.isComplete)
     }
 
+    @Test("Loading again, as when the view comes back from an editor, keeps what was entered") func loadAgain() async throws {
+        let model = await model(try await blockedContext())
+        model.setEntries([TherapySettingItem(time: 0, value: 8)], for: .carbRatio)
+        model.setEntries([TherapySettingItem(time: 0, value: 0.5)], for: .basal)
+
+        await model.load()
+
+        #expect(model.schedules[.carbRatio]?.items.map(\.value) == [8])
+        #expect(model.schedules[.basal]?.origin == .entered)
+        #expect(model.draft(for: .carbRatio).map(\.value) == [8])
+    }
+
     @Test("Confirming stores the reviewed settings and lifts the block") func confirm() async throws {
         let context = try await blockedContext()
         let model = await model(context)

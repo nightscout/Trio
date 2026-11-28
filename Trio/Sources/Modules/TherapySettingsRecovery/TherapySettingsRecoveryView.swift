@@ -20,7 +20,7 @@ struct TherapySettingsRecoveryView: View {
             List {
                 Section {
                     Text(
-                        "Check every schedule below. Enter the missing ones and correct anything that is not what you use. Trio starts looping with these settings once you confirm them."
+                        "Check every schedule below. Enter the missing ones and correct anything that is not what you use."
                     )
                 }
 
@@ -43,8 +43,6 @@ struct TherapySettingsRecoveryView: View {
                         }
                     }
                     .disabled(!model.isComplete || model.isSaving)
-                } footer: {
-                    Text("The basal rates are not sent to your pump. Check that they match the basal rates on your pump.")
                 }
             }
             .navigationTitle("Set Up Therapy Settings")
@@ -60,7 +58,7 @@ struct TherapySettingsRecoveryView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Trio doses insulin with these settings. The basal rates are not sent to your pump.")
+                Text("Trio will use these settings. The basal rates are not sent to your pump.")
             }
             .alert(
                 model.isRecovered ? "Therapy Settings Saved" : "Unable to Save",

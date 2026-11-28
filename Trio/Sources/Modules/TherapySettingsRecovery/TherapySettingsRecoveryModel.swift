@@ -30,6 +30,7 @@ import Swinject
 
     /// Without an entry for a kind, its schedule is missing.
     private(set) var schedules: [Kind: Schedule] = [:]
+    private var isLoaded = false
     private(set) var isSaving = false
     /// True once the settings are stored and the block is lifted.
     private(set) var isRecovered = false
@@ -55,7 +56,10 @@ import Swinject
         Kind.allCases.allSatisfy { schedules[$0]?.items.isEmpty == false }
     }
 
+    /// Loads once: the view asks again each time it comes back from an editor, which must not undo what was entered.
     func load() async {
+        guard !isLoaded else { return }
+        isLoaded = true
         let recoverable = await manager.recoverableLiveSettings()
 
         func origin(_ source: RecoverableTherapySettings.Source) -> Origin {
