@@ -480,7 +480,13 @@ final class BaseAPSManager: APSManager, Injectable {
     private func calculateAndStoreTDD() async throws {
         guard let pumpManager else { return }
 
-        let basalProfile = therapyProfileStorage.storedLiveSettings?.basalProfileEntries ?? []
+        // basalProfile is empty until therapy settings are first stored. Now the fetch throws if it fails rather than storing a TDD without a scheduled basal which would consecutively lead to a different TDD.
+        let basalProfile: [BasalProfileEntry]
+        do {
+            basalProfile = try therapyProfileStorage.storedProfiles().activeProfile?.basalProfileEntries ?? []
+        } catch {
+            throw APSError.apsError(message: "Error determining basal: \(error.localizedDescription)")
+        }
 
         // Calculate TDD; uncovered gaps are inferred from the basal profile in memory
         let tddResult = try await tddStorage.calculateTDD(
