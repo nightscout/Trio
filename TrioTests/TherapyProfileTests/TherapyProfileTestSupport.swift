@@ -32,6 +32,11 @@ final class InMemoryFileStorage: FileStorage, @unchecked Sendable {
     }
 
     func retrieveRawAsync(_ name: String) async -> RawJSON? { retrieveRaw(name) }
+    func exists(_ name: String) -> Bool { lock.withLock { contents[name] != nil } }
+
+    /// Stores the bytes as they are, also when they are not readable as text.
+    func write(_ data: Data, as name: String) { lock.withLock { contents[name] = data } }
+
     func append<Value: JSON>(_: Value, to _: String) {}
     func append<Value: JSON>(_: [Value], to _: String) {}
     func append<Value: JSON, T: Equatable>(_: Value, to _: String, uniqBy _: KeyPath<Value, T>) {}

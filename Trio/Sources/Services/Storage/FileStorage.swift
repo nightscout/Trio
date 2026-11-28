@@ -7,6 +7,8 @@ protocol FileStorage {
     func retrieveAsync<Value: JSON>(_ name: String, as type: Value.Type) async -> Value?
     func retrieveRaw(_ name: String) -> RawJSON?
     func retrieveRawAsync(_ name: String) async -> RawJSON?
+    /// Whether the file is there, also when it cannot be read.
+    func exists(_ name: String) -> Bool
     func append<Value: JSON>(_ newValue: Value, to name: String)
     func append<Value: JSON>(_ newValues: [Value], to name: String)
     func append<Value: JSON, T: Equatable>(_ newValue: Value, to name: String, uniqBy keyPath: KeyPath<Value, T>)
@@ -110,6 +112,10 @@ final class BaseFileStorage: FileStorage {
                 }
             }
         }
+    }
+
+    func exists(_ name: String) -> Bool {
+        processQueue.safeSync { Disk.exists(name, in: .documents) }
     }
 
     func append<Value: JSON>(_ newValue: Value, to name: String) {

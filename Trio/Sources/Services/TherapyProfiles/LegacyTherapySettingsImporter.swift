@@ -2,13 +2,16 @@ import Foundation
 
 enum LegacyTherapySettingsImportError: Error, LocalizedError, Equatable {
     case unreadableFile(String)
+    case invalidFile(String)
     case notStoredAsRead
     case fileNotRemoved(String)
 
     var errorDescription: String? {
         switch self {
         case let .unreadableFile(name):
-            return "The therapy settings file \(name) could not be read."
+            return "The therapy settings file \(name) is there but could not be read."
+        case let .invalidFile(name):
+            return "The therapy settings file \(name) does not hold valid therapy settings."
         case .notStoredAsRead:
             return "The therapy settings did not read back from the database as they were stored."
         case let .fileNotRemoved(name):
@@ -39,7 +42,7 @@ struct LegacyTherapySettingsImporter {
     /// Returns true when settings files were there and are imported. The files are moved aside only after their values
     /// read back from Core Data; a throw leaves the files that were not moved yet in place, so the next launch tries again.
     @discardableResult func importIfNeeded() async throws -> Bool {
-        let present = Self.files.filter { fileStorage.retrieveRaw($0) != nil }
+        let present = Self.files.filter { fileStorage.exists($0) }
         guard !present.isEmpty else {
             debug(.storage, "No legacy therapy settings to import")
             return false
@@ -77,15 +80,15 @@ struct LegacyTherapySettingsImporter {
 
         for name in present {
             let migratedName = Self.migratedName(name)
-            if fileStorage.retrieveRaw(migratedName) != nil {
+            if fileStorage.exists(migratedName) {
                 fileStorage.remove(migratedName)
             }
             fileStorage.rename(name, to: migratedName)
             // A file left in place would replace later edits on the next launch.
-            if fileStorage.retrieveRaw(name) != nil {
+            if fileStorage.exists(name) {
                 fileStorage.remove(name)
             }
-            guard fileStorage.retrieveRaw(name) == nil else {
+            guard !fileStorage.exists(name) else {
                 throw LegacyTherapySettingsImportError.fileNotRemoved(name)
             }
         }
@@ -97,8 +100,11 @@ struct LegacyTherapySettingsImporter {
     private func legacySettings(present: Set<String>, fallback: TrioTherapyProfile) throws -> TrioTherapyProfile {
         func read<Value: JSON>(_ name: String, as type: Value.Type) throws -> Value? {
             guard present.contains(name) else { return nil }
-            guard let value = fileStorage.retrieve(name, as: type) else {
+            guard fileStorage.retrieveRaw(name) != nil else {
                 throw LegacyTherapySettingsImportError.unreadableFile(name)
+            }
+            guard let value = fileStorage.retrieve(name, as: type) else {
+                throw LegacyTherapySettingsImportError.invalidFile(name)
             }
             return value
         }

@@ -87,6 +87,9 @@ import Testing
         Set(therapyFiles(context).keys)
     }
 
+    /// Not valid UTF-8, so the file storage cannot read it as text.
+    private let unreadableData = Data([0xFF, 0xFE, 0xFD])
+
     private let migratedFiles = Set(LegacyTherapySettingsImporter.files.map(LegacyTherapySettingsImporter.migratedName))
 
     @Test("Migrated files keep their name with a migrated suffix") func migratedNames() {
@@ -269,14 +272,42 @@ import Testing
         #expect(remainingFiles(context) == migratedFiles)
     }
 
-    @Test("A file that cannot be read stops the import instead of taking the defaults") func unreadableFile() async throws {
+    @Test("A file with invalid contents stops the import instead of taking the defaults") func invalidFile() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage, carbRatios: "{")
+        let files = therapyFiles(context)
+
+        await #expect(throws: LegacyTherapySettingsImportError.invalidFile(OpenAPS.Settings.carbRatios)) {
+            try await importer(context).importIfNeeded()
+        }
+
+        #expect(therapyFiles(context) == files)
+        #expect(try await context.profileStorage.fetchProfiles() == .empty)
+    }
+
+    @Test("A file that is there but cannot be read stops the import instead of counting as missing") func unreadableFile(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        context.fileStorage.write(unreadableData, as: OpenAPS.Settings.carbRatios)
         let files = therapyFiles(context)
 
         await #expect(throws: LegacyTherapySettingsImportError.unreadableFile(OpenAPS.Settings.carbRatios)) {
             try await importer(context).importIfNeeded()
         }
+
+        #expect(therapyFiles(context) == files)
+        #expect(try await context.profileStorage.fetchProfiles() == .empty)
+    }
+
+    @Test("Files that are all there but cannot be read do not count as nothing to import") func allFilesUnreadable() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        for name in LegacyTherapySettingsImporter.files {
+            context.fileStorage.write(unreadableData, as: name)
+        }
+        let files = therapyFiles(context)
+
+        await #expect(throws: LegacyTherapySettingsImportError.self) { try await importer(context).importIfNeeded() }
 
         #expect(therapyFiles(context) == files)
         #expect(try await context.profileStorage.fetchProfiles() == .empty)
