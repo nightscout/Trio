@@ -1,0 +1,201 @@
+import SwiftUI
+import Swinject
+
+/// Lets the user review, complete and confirm the therapy settings after a failed legacy import.
+struct TherapySettingsRecoveryView: View {
+    @State private var model: TherapySettingsRecoveryModel
+    /// Called once the settings are stored and this view is about to go away.
+    let onRecovered: () -> Void
+
+    @State private var isConfirming = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(resolver: Resolver, onRecovered: @escaping () -> Void) {
+        _model = State(initialValue: TherapySettingsRecoveryModel(resolver: resolver))
+        self.onRecovered = onRecovered
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(
+                        "Check every schedule below. Enter the missing ones and correct anything that is not what you use. Trio starts looping with these settings once you confirm them."
+                    )
+                }
+
+                ForEach(TherapySettingsRecoveryModel.Kind.allCases) { kind in
+                    section(kind)
+                }
+
+                Section {
+                    Button {
+                        isConfirming = true
+                    } label: {
+                        HStack {
+                            Spacer()
+                            if model.isSaving {
+                                ProgressView()
+                            } else {
+                                Text("Use These Settings").bold()
+                            }
+                            Spacer()
+                        }
+                    }
+                    .disabled(!model.isComplete || model.isSaving)
+                } footer: {
+                    Text("The basal rates are not sent to your pump. Check that they match the basal rates on your pump.")
+                }
+            }
+            .navigationTitle("Set Up Therapy Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .confirmationDialog("Use these therapy settings?", isPresented: $isConfirming, titleVisibility: .visible) {
+                Button("Use These Settings") {
+                    Task { await model.confirm() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Trio doses insulin with these settings. The basal rates are not sent to your pump.")
+            }
+            .alert(
+                model.isRecovered ? "Therapy Settings Saved" : "Unable to Save",
+                isPresented: Binding(
+                    get: { model.errorMessage != nil },
+                    set: { if !$0 { model.errorMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {
+                    if model.isRecovered { finish() }
+                }
+            } message: {
+                Text(model.errorMessage ?? "")
+            }
+            .onChange(of: model.isRecovered) { _, isRecovered in
+                if isRecovered, model.errorMessage == nil { finish() }
+            }
+            .task { await model.load() }
+        }
+    }
+
+    private func finish() {
+        onRecovered()
+        dismiss()
+    }
+
+    @ViewBuilder private func section(_ kind: TherapySettingsRecoveryModel.Kind) -> some View {
+        Section(header: Text(kind.title)) {
+            if let schedule = model.schedules[kind] {
+                ForEach(schedule.items) { item in
+                    HStack {
+                        Text(Date(minuteOfDay: Int(item.time) / 60).formatted(.timeOfDay))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(kind.text(for: item.value, units: model.units))
+                    }
+                }
+                Label(schedule.origin.text, systemImage: schedule.origin == .entered ? "pencil" : "tray.and.arrow.down")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Label("Missing. Enter this schedule to continue.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            }
+
+            NavigationLink(model.schedules[kind] == nil ? "Enter" : "Edit") {
+                TherapySettingsRecoveryEditor(model: model, kind: kind)
+            }
+        }
+    }
+}
+
+/// Edits one schedule. The entries count only once the user taps Done.
+private struct TherapySettingsRecoveryEditor: View {
+    let model: TherapySettingsRecoveryModel
+    let kind: TherapySettingsRecoveryModel.Kind
+
+    @State private var items: [TherapySettingItem]
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: TherapySettingsRecoveryModel, kind: TherapySettingsRecoveryModel.Kind) {
+        self.model = model
+        self.kind = kind
+        _items = State(initialValue: model.draft(for: kind))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if model.schedules[kind] == nil {
+                Label(
+                    "This schedule could not be recovered. The entry shown is a placeholder. Replace it with the values you use.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .foregroundStyle(.orange)
+                .padding()
+            }
+
+            TherapySettingEditorView(
+                items: $items,
+                unit: kind.editorUnit(for: model.units),
+                timeOptions: model.timeOptions(for: kind),
+                valueOptions: model.valueOptions(for: kind)
+            )
+            .padding(.horizontal)
+        }
+        .navigationTitle(kind.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") {
+                    model.setEntries(items, for: kind)
+                    dismiss()
+                }
+                .disabled(items.isEmpty)
+            }
+        }
+    }
+}
+
+private extension TherapySettingsRecoveryModel.Kind {
+    var title: String {
+        switch self {
+        case .basal: return String(localized: "Basal Rates")
+        case .carbRatio: return String(localized: "Carb Ratios")
+        case .sensitivity: return String(localized: "Insulin Sensitivities")
+        case .target: return String(localized: "Glucose Targets")
+        }
+    }
+
+    func editorUnit(for units: GlucoseUnits) -> TherapySettingUnit {
+        switch self {
+        case .basal: return .unitPerHour
+        case .carbRatio: return .gramPerUnit
+        case .sensitivity: return units == .mgdL ? .mgdLPerUnit : .mmolLPerUnit
+        case .target: return units == .mgdL ? .mgdL : .mmolL
+        }
+    }
+
+    /// `value` is in mg/dL for glucose.
+    func text(for value: Decimal, units: GlucoseUnits) -> String {
+        switch self {
+        case .basal: return value.formatted() + " " + String(localized: "U/hr")
+        case .carbRatio: return value.formatted() + " " + String(localized: "g/U")
+        case .sensitivity: return value.formattedISF(for: units) + " " + units.rawValue + "/" + String(localized: "U")
+        case .target: return value.formatted(withUnits: units)
+        }
+    }
+}
+
+private extension TherapySettingsRecoveryModel.Origin {
+    var text: String {
+        switch self {
+        case .legacyFile: return String(localized: "From the previous version")
+        case .stored: return String(localized: "Saved in Trio")
+        case .entered: return String(localized: "Entered by you")
+        }
+    }
+}

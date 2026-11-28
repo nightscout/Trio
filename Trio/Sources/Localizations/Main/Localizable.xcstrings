@@ -1098,13 +1098,37 @@
     "Basal rates, carb ratios, insulin sensitivities and glucose targets are all required." : {
 
     },
-    "I understand" : {
+    "Check every schedule below. Enter the missing ones and correct anything that is not what you use. Trio starts looping with these settings once you confirm them." : {
+
+    },
+    "Enter" : {
+
+    },
+    "Entered by you" : {
+
+    },
+    "From the previous version" : {
+
+    },
+    "Missing. Enter this schedule to continue." : {
 
     },
     "No automated insulin delivery takes place and the bolus calculator is unavailable." : {
 
     },
     "No therapy profile is active." : {
+
+    },
+    "Not Now" : {
+
+    },
+    "Saved in Trio" : {
+
+    },
+    "Set Up Therapy Settings" : {
+
+    },
+    "The basal rates are not sent to your pump. Check that they match the basal rates on your pump." : {
 
     },
     "The therapy settings are incomplete." : {
@@ -1119,10 +1143,25 @@
     "Therapy settings could not be imported (%@)." : {
 
     },
+    "Therapy Settings Saved" : {
+
+    },
+    "This schedule could not be recovered. The entry shown is a placeholder. Replace it with the values you use." : {
+
+    },
     "Trio could not take over your basal rates, carb ratios, insulin sensitivities and glucose targets from the previous version." : {
 
     },
+    "Trio doses insulin with these settings. The basal rates are not sent to your pump." : {
+
+    },
     "Trio is not looping." : {
+
+    },
+    "Use These Settings" : {
+
+    },
+    "Use these therapy settings?" : {
 
     },
     "Your therapy settings (basal rates, carb ratios, insulin sensitivities and glucose targets) could not be imported. Trio is not looping." : {

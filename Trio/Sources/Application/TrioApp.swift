@@ -43,6 +43,7 @@ extension Notification.Name {
     @State private var showOnboardingCompletedSplash = false
     @State private var showMigrationError: Bool = false
     @State private var showTherapySettingsImportError: Bool = false
+    @State private var showTherapySettingsRecovery: Bool = false
 
     // Dependencies Assembler
     // contain all dependencies Assemblies
@@ -367,11 +368,21 @@ extension Notification.Name {
                             self.showLoadingError = true
                         }
                 } else if showTherapySettingsImportError, let cause = initState.therapySettingsImportError {
-                    Main.TherapySettingsImportErrorView(cause: cause, onConfirm: {
-                        Task { @MainActor in
+                    Main.TherapySettingsImportErrorView(
+                        cause: cause,
+                        onSetUp: { showTherapySettingsRecovery = true },
+                        onConfirm: {
+                            Task { @MainActor in
+                                showTherapySettingsImportError = false
+                            }
+                        }
+                    )
+                    .sheet(isPresented: $showTherapySettingsRecovery) {
+                        TherapySettingsRecoveryView(resolver: resolver) {
+                            initState.therapySettingsImportError = nil
                             showTherapySettingsImportError = false
                         }
-                    })
+                    }
                 } else if showMigrationError {
                     Main.MainMigrationErrorView(migrationErrors: self.initState.migrationErrors, onConfirm: {
                         Task { @MainActor in

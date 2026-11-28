@@ -5,6 +5,8 @@ extension Main {
     struct TherapySettingsImportErrorView: View {
         /// What stopped the import, as the import reported it.
         let cause: String
+        /// Opens the way out: reviewing, completing and confirming the therapy settings.
+        let onSetUp: () -> Void
         let onConfirm: () -> Void
 
         private let versionNumber = Bundle.main.releaseVersionNumber ?? String(localized: "Unknown")
@@ -68,17 +70,26 @@ extension Main {
                         .foregroundStyle(.white)
                     }
                 }
-                .padding(.bottom, 80)
+                .padding(.bottom, 140)
 
-                Button(action: onConfirm) {
-                    Text("I understand")
-                        .containerRelativeFrame(.horizontal) { width, _ in width - 60 }
-                        .frame(height: 50)
-                        .background(
-                            Capsule()
-                                .fill(Color.blue)
-                        )
-                        .foregroundColor(Color.white)
+                VStack(spacing: 12) {
+                    Button(action: onSetUp) {
+                        Text("Set Up Therapy Settings")
+                            .containerRelativeFrame(.horizontal) { width, _ in width - 60 }
+                            .frame(height: 50)
+                            .background(
+                                Capsule()
+                                    .fill(Color.blue)
+                            )
+                            .foregroundColor(Color.white)
+                    }
+
+                    Button(action: onConfirm) {
+                        Text("Not Now")
+                            .containerRelativeFrame(.horizontal) { width, _ in width - 60 }
+                            .frame(height: 50)
+                            .foregroundColor(Color.white)
+                    }
                 }.padding(.bottom)
             }
         }
@@ -89,6 +100,7 @@ struct TherapySettingsImportErrorView_Previews: PreviewProvider {
     static var previews: some View {
         Main.TherapySettingsImportErrorView(
             cause: "The therapy settings file settings/carb_ratios.json does not hold valid therapy settings.",
+            onSetUp: {},
             onConfirm: {}
         )
     }
