@@ -129,6 +129,35 @@ import Testing
         #expect(try await context.profileStorage.fetchProfiles() == stored)
     }
 
+    @Test("A file with entries out of time order is imported in time order") func unsortedFile() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(
+            context.fileStorage,
+            basal: """
+            [
+              {"start": "06:00:00", "minutes": 360, "rate": 1.05},
+              {"start": "22:30:00", "minutes": 1350, "rate": 0.7},
+              {"start": "00:00:00", "minutes": 0, "rate": 0.85}
+            ]
+            """,
+            targets: """
+            {"units": "mg/dL", "user_preferred_units": "mg/dL", "targets": [
+              {"low": 110, "high": 110, "start": "21:00:00", "offset": 1260},
+              {"low": 100, "high": 100, "start": "00:00:00", "offset": 0}
+            ]}
+            """
+        )
+
+        #expect(try await importer(context).importIfNeeded())
+
+        let live = try context.profileStorage.requireLiveSettings()
+        #expect(live.basal.map(\.seconds) == [0, 21600, 81000])
+        #expect(live.basal.map(\.value) == [0.85, 1.05, 0.7].map(TherapyProfileFixtures.decimal))
+        #expect(live.target.map(\.low) == [100, 110])
+        #expect(remainingFiles(context) == migratedFiles)
+        #expect(try context.relaunched().profileStorage.requireLiveSettings() == live)
+    }
+
     @Test("oref gets the same schedules from Core Data as it got from the settings files") func sameOrefInputs() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage)

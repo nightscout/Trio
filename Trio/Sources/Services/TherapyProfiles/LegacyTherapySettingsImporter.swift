@@ -142,11 +142,19 @@ struct LegacyTherapySettingsImporter {
             )
         }
 
-        return fallback.replacing(
+        let settings = fallback.replacing(
             basalProfile: try read(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self),
             carbRatios: try read(OpenAPS.Settings.carbRatios, as: CarbRatios.self),
             insulinSensitivities: sensitivities,
             bgTargets: targets
+        )
+        // In time order, as Core Data returns them; otherwise a file with entries out of order never reads back as stored.
+        return TrioTherapyProfile(
+            name: settings.name,
+            basal: settings.basal.sorted { $0.seconds < $1.seconds },
+            carbRatio: settings.carbRatio.sorted { $0.seconds < $1.seconds },
+            sensitivity: settings.sensitivity.sorted { $0.seconds < $1.seconds },
+            target: settings.target.sorted { $0.seconds < $1.seconds }
         )
     }
 }
