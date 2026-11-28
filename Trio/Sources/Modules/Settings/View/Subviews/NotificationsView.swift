@@ -87,17 +87,15 @@ struct NotificationsView: BaseView {
             ).listRowBackground(Color.chart)
         }
         .listSectionSpacing(sectionSpacing)
-        .onReceive(
-            resolver.resolve(AlertPermissionsChecker.self)!.$notificationsDisabled,
-            perform: {
-                if notificationsDisabled != $0 {
-                    notificationsDisabled = $0
-                    if notificationsDisabled {
-                        showAlert = true
-                    }
+        .task {
+            let checker = resolver.resolve(AlertPermissionsChecker.self)!
+            for await disabled in checker.$notificationsDisabled.values where disabled != notificationsDisabled {
+                notificationsDisabled = disabled
+                if disabled {
+                    showAlert = true
                 }
             }
-        )
+        }
         .alert(
             isPresented: self.$showAlert,
             content: { self.notificationReminder() }

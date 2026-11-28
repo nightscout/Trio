@@ -41,29 +41,23 @@ extension Notification.Name {
     @State private var showOnboardingCompletedSplash = false
     @State private var showMigrationError: Bool = false
 
-    // Dependencies Assembler
-    // contain all dependencies Assemblies
-    // TODO: Remove static key after update "Use Dependencies" logic
-    private static var assembler = Assembler([
-        StorageAssembly(),
-        ServiceAssembly(),
-        APSAssembly(),
-        NetworkAssembly(),
-        UIAssembly(),
-        SecurityAssembly()
-    ], parent: nil, defaultObjectScope: .container)
-
-    // Simple thread-safe wrapper
-    private static let resolverLock = NSRecursiveLock()
-
     var resolver: Resolver {
         TrioApp.resolver
     }
 
-    static var resolver: Resolver {
-        // Return a simple wrapper that adds locking
-        LockedResolver(resolver: assembler.resolver, lock: resolverLock)
-    }
+    // Swinject passes this synchronized resolver to every factory as `r`, so stored resolvers are locked too
+    static let resolver: Resolver = {
+        let container = Container(defaultObjectScope: .container)
+        _ = Assembler([
+            StorageAssembly(),
+            ServiceAssembly(),
+            APSAssembly(),
+            NetworkAssembly(),
+            UIAssembly(),
+            SecurityAssembly()
+        ], container: container)
+        return container.synchronize()
+    }()
 
     private func loadServices() {
         resolver.resolve(AppearanceManager.self)!.setupGlobalAppearance()

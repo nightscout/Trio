@@ -250,9 +250,12 @@ extension LiveActivitySettings {
                 }
             }
             .listSectionSpacing(sectionSpacing)
-            .onReceive(resolver.resolve(LiveActivityManager.self)!.$systemEnabled, perform: {
-                self.systemLiveActivitySetting = $0
-            })
+            .task {
+                let manager = resolver.resolve(LiveActivityManager.self)!
+                for await enabled in manager.$systemEnabled.values where enabled != systemLiveActivitySetting {
+                    systemLiveActivitySetting = enabled
+                }
+            }
             .sheet(isPresented: $shouldDisplayHintLockScreen) {
                 SettingInputHintView(
                     hintDetent: $hintDetent,
