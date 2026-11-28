@@ -50,7 +50,6 @@ extension Settings {
         )
         @State private var dosingModeDisabled = true
         @State private var showCopiedToast = false
-        @State private var showTherapySettingsRecovery = false
         @ObservedObject private var releaseNotesService = ReleaseNotesService.shared
 
         @Environment(\.colorScheme) var colorScheme
@@ -141,19 +140,6 @@ extension Settings {
         var body: some View {
             List {
                 if searchText.isEmpty {
-                    if state.isBlockedByFailedImport {
-                        Section {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Label("Therapy settings could not be imported", systemImage: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.orange)
-                                    .bold()
-                                Text("Trio is not looping.")
-                            }
-                            Button("Set Up Therapy Settings") { showTherapySettingsRecovery = true }
-                        }
-                        .listRowBackground(Color.chart)
-                    }
-
                     let buildDetails = BuildDetails.shared
 
                     /// The current development version of the app.
@@ -399,9 +385,6 @@ extension Settings {
                 }
             }
             .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme))
-            .sheet(isPresented: $showTherapySettingsRecovery) {
-                TherapySettingsRecoveryView(resolver: resolver) { state.refreshImportBlock() }
-            }
             .sheet(item: $hintPayload) { payload in
                 SettingInputHintView(
                     hintDetent: $hintDetent,

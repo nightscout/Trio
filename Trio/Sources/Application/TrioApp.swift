@@ -370,12 +370,7 @@ extension Notification.Name {
                 } else if showTherapySettingsImportError, let cause = initState.therapySettingsImportError {
                     Main.TherapySettingsImportErrorView(
                         cause: cause,
-                        onSetUp: { showTherapySettingsRecovery = true },
-                        onConfirm: {
-                            Task { @MainActor in
-                                showTherapySettingsImportError = false
-                            }
-                        }
+                        onSetUp: { showTherapySettingsRecovery = true }
                     )
                     .sheet(isPresented: $showTherapySettingsRecovery) {
                         TherapySettingsRecoveryView(resolver: resolver) {

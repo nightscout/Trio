@@ -15,15 +15,12 @@ extension Settings {
         @Injected() private var storage: FileStorage!
         @Injected() var overrideStorage: OverrideStorage!
         @Injected() private var keychain: Keychain!
-        @Injected() private var therapyProfileManager: TherapyProfileManager!
 
         @Published var units: GlucoseUnits = .mgdL
         @Published var dosingMode: DosingMode = .open
         @Published var debugOptions = false
         @Published var serviceUIType: ServiceUI.Type?
         @Published var setupTidepool = false
-        /// True while a failed import of an earlier version's therapy settings keeps Trio from looping.
-        @Published var isBlockedByFailedImport = false
 
         private(set) var buildNumber = ""
         private(set) var versionNumber = ""
@@ -31,13 +28,8 @@ extension Settings {
         private(set) var copyrightNotice = ""
         private(set) var reportSubmitter: ReportSubmitting?
 
-        func refreshImportBlock() {
-            isBlockedByFailedImport = therapyProfileManager.isBlockedByFailedImport
-        }
-
         override func subscribe() {
             units = settingsManager.settings.units
-            refreshImportBlock()
             reportSubmitter = ReportEndpoint.submitter(keychain: keychain)
 
             subscribeSetting(\.debugOptions, on: $debugOptions) { debugOptions = $0 }
