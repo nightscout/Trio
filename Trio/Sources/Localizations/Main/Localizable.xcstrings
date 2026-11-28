@@ -1089,6 +1089,36 @@
         }
       }
     },
+    "A therapy profile with this name already exists." : {
+
+    },
+    "A therapy setting is out of range (%@)." : {
+
+    },
+    "I understand" : {
+
+    },
+    "No automated insulin delivery takes place and the bolus calculator is unavailable." : {
+
+    },
+    "No therapy profile is active." : {
+
+    },
+    "Therapy settings could not be imported" : {
+
+    },
+    "Therapy settings could not be imported (%@)." : {
+
+    },
+    "Trio could not take over your basal rates, carb ratios, insulin sensitivities and glucose targets from the previous version." : {
+
+    },
+    "Trio is not looping." : {
+
+    },
+    "Your therapy settings (basal rates, carb ratios, insulin sensitivities and glucose targets) could not be imported. Trio is not looping." : {
+
+    },
     " " : {
       "localizations" : {
         "bg" : {
@@ -139020,9 +139050,6 @@
           }
         }
       }
-    },
-    "Failed to import therapy settings. Trio cannot loop until they are imported. Restart Trio to try again." : {
-
     },
     "Failed to Suspend Insulin Delivery" : {
       "comment" : "Alert title for suspend error",

@@ -49,12 +49,25 @@ extension TherapyProfileSwitch.Trigger {
     }
 }
 
-enum TherapyProfileStorageError: Error, Equatable {
+enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
     case duplicateName
     case valueOutOfRange(String)
     case noActiveProfile
     /// The therapy settings of an earlier version could not be taken over, so the stored ones are not to be used.
     case legacyImportFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .duplicateName:
+            return String(localized: "A therapy profile with this name already exists.")
+        case let .valueOutOfRange(value):
+            return String(localized: "A therapy setting is out of range (\(value)).")
+        case .noActiveProfile:
+            return String(localized: "No therapy profile is active.")
+        case let .legacyImportFailed(cause):
+            return String(localized: "Therapy settings could not be imported (\(cause)).")
+        }
+    }
 }
 
 protocol TherapyProfileStorage {

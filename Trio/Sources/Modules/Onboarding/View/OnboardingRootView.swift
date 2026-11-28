@@ -11,6 +11,7 @@ extension Onboarding {
         @State private var navigationDirection: OnboardingNavigationDirection = .forward
         let onboardingManager: OnboardingManager
         let wasMigrationSuccessful: Bool
+        let wereTherapySettingsImported: Bool
 
         // Step management
         @State private var currentChapter: OnboardingChapter = .prepareTrio
@@ -125,6 +126,7 @@ extension Onboarding {
 
                         OnboardingStepContent(
                             wasMigrationSuccessful: wasMigrationSuccessful,
+                            wereTherapySettingsImported: wereTherapySettingsImported,
                             currentStep: $currentStep,
                             showingChapterCompletion: $showingChapterCompletion,
                             currentStartupSubstep: $currentStartupSubstep,
@@ -296,6 +298,7 @@ struct OnboardingProgressBar: View {
 
 struct OnboardingStepContent: View {
     var wasMigrationSuccessful: Bool
+    var wereTherapySettingsImported: Bool
     @Binding var currentStep: OnboardingStep
     @Binding var showingChapterCompletion: OnboardingChapter?
     @Binding var currentStartupSubstep: StartupSubstep
@@ -343,7 +346,11 @@ struct OnboardingStepContent: View {
                                 case .startupGuide:
                                     StartupGuideStepView(state: state)
                                 case .returningUser:
-                                    StartupReturningUserStepView(state: state, wasMigrationSuccessful: wasMigrationSuccessful)
+                                    StartupReturningUserStepView(
+                                        state: state,
+                                        wasMigrationSuccessful: wasMigrationSuccessful,
+                                        wereTherapySettingsImported: wereTherapySettingsImported
+                                    )
                                 case .forceCloseWarning:
                                     StartupForceCloseWarningStepView(state: state)
                                 }
@@ -830,8 +837,13 @@ struct Onboarding_Preview: PreviewProvider {
         Group {
             let resolver = TrioApp.resolver
             let onboardingManager = OnboardingManager()
-            Onboarding.RootView(resolver: resolver, onboardingManager: onboardingManager, wasMigrationSuccessful: true)
-                .previewDisplayName("Onboarding Flow")
+            Onboarding.RootView(
+                resolver: resolver,
+                onboardingManager: onboardingManager,
+                wasMigrationSuccessful: true,
+                wereTherapySettingsImported: true
+            )
+            .previewDisplayName("Onboarding Flow")
         }
     }
 }

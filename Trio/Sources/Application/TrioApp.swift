@@ -26,6 +26,8 @@ extension Notification.Name {
         var error: Bool = false
         var migrationErrors: [String] = []
         var migrationFailed: Bool = false
+        /// What stopped the import of the therapy settings of an earlier version, nil when it did not fail.
+        var therapySettingsImportError: String?
     }
 
     // We use both InitState and @State variables to track coreDataStack
@@ -40,6 +42,7 @@ extension Notification.Name {
     @State private var showLoadingError = false
     @State private var showOnboardingCompletedSplash = false
     @State private var showMigrationError: Bool = false
+    @State private var showTherapySettingsImportError: Bool = false
 
     // Dependencies Assembler
     // contain all dependencies Assemblies
@@ -265,17 +268,14 @@ extension Notification.Name {
             warning(.storage, "Importing legacy determinations failed", error: error)
         }
 
-        if let importError = await importLegacyTherapySettings() {
-            importErrors.append(importError)
-        }
-
+        initState.therapySettingsImportError = await importLegacyTherapySettings()
         initState.migrationErrors = importErrors
         initState.migrationFailed = importErrors.isNotEmpty
     }
 
     /// Takes the therapy settings files of earlier versions over into Core Data and loads the stored profiles, before any
     /// service reads them. When the files cannot be imported, the stored profiles are blocked, so that oref does not dose
-    /// with other values than the files hold. Returns the message for the user when the import failed.
+    /// with other values than the files hold. Returns what stopped the import when it failed.
     @MainActor private func importLegacyTherapySettings() async -> String? {
         guard let fileStorage = resolver.resolve(FileStorage.self),
               let profileStorage = resolver.resolve(TherapyProfileStorage.self)
@@ -285,9 +285,7 @@ extension Notification.Name {
         } catch {
             profileStorage.blockProfiles(.legacyImportFailed(error.localizedDescription))
             warning(.storage, "Importing legacy therapy settings failed", error: error)
-            return String(
-                localized: "Failed to import therapy settings. Trio cannot loop until they are imported. Restart Trio to try again."
-            )
+            return error.localizedDescription
         }
         do {
             _ = try profileStorage.storedProfiles()
@@ -348,6 +346,7 @@ extension Notification.Name {
                                     if self.initState.migrationErrors.isNotEmpty {
                                         self.showMigrationError = true
                                     }
+                                    self.showTherapySettingsImportError = self.initState.therapySettingsImportError != nil
                                 }
                             }
                             if self.initState.error {
@@ -361,12 +360,19 @@ extension Notification.Name {
                                 if self.initState.migrationErrors.isNotEmpty {
                                     self.showMigrationError = true
                                 }
+                                self.showTherapySettingsImportError = self.initState.therapySettingsImportError != nil
                             }
                         }
                         .onReceive(Foundation.NotificationCenter.default.publisher(for: .initializationError)) { _ in
                             self.showLoadingError = true
                         }
-                } else if showMigrationError { // FIXME: display of this is not yet working, despite migration errors
+                } else if showTherapySettingsImportError, let cause = initState.therapySettingsImportError {
+                    Main.TherapySettingsImportErrorView(cause: cause, onConfirm: {
+                        Task { @MainActor in
+                            showTherapySettingsImportError = false
+                        }
+                    })
+                } else if showMigrationError {
                     Main.MainMigrationErrorView(migrationErrors: self.initState.migrationErrors, onConfirm: {
                         Task { @MainActor in
                             showMigrationError = false
@@ -390,7 +396,8 @@ extension Notification.Name {
                     Onboarding.RootView(
                         resolver: resolver,
                         onboardingManager: onboardingManager,
-                        wasMigrationSuccessful: !initState.migrationFailed
+                        wasMigrationSuccessful: !initState.migrationFailed,
+                        wereTherapySettingsImported: initState.therapySettingsImportError == nil
                     )
                     .preferredColorScheme(colorScheme(for: .dark) ?? nil)
                     .transition(.opacity)
