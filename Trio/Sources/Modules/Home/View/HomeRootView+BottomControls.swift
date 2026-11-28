@@ -542,7 +542,7 @@ extension Home.RootView {
 
             // `max` keeps the range valid if this renders after the fire date but before expiry clears it.
             Text(timerInterval: Date.now ... max(Date.now, reminder.fireDate), countsDown: true)
-                .font(.title3.monospacedDigit())
+                .font(.title3.monospacedDigit().bold())
                 .foregroundStyle(.orange)
                 .accessibilityLabel(Text("Time until you can eat"))
 
@@ -551,6 +551,7 @@ extension Home.RootView {
             } label: {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 25))
+                    .foregroundColor(.primary)
             }
             .accessibilityLabel(Text("Stop meal-time reminder"))
         }
