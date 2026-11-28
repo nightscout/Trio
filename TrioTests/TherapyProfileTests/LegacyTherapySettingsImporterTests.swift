@@ -520,13 +520,13 @@ import Testing
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage, carbRatios: "{")
         await failImport(context)
-        #expect(context.manager.isBlockedByFailedImport)
+        #expect(context.manager.isBlockedByLegacyImport)
         let confirmed = TherapyProfileFixtures.profile("Any", basal: [(0, 0.7)], carbratio: [(0, 8)])
         context.recorder.events = []
 
         try await context.manager.recoverLiveSettings(confirmed)
 
-        #expect(!context.manager.isBlockedByFailedImport)
+        #expect(!context.manager.isBlockedByLegacyImport)
         #expect(context.manager.activeProfile() == confirmed.renamed("Default"))
         #expect(context.recorder.events.contains(.liveChanged))
         #expect(context.recorder.events.contains(.recompute))
@@ -542,7 +542,7 @@ import Testing
 
         try await context.manager.storeLiveSettings(confirmed)
 
-        #expect(!context.manager.isBlockedByFailedImport)
+        #expect(!context.manager.isBlockedByLegacyImport)
         #expect(try context.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
     }
 
@@ -555,6 +555,101 @@ import Testing
             try await context.manager.recoverLiveSettings(TherapyProfileFixtures.profile("Any", sens: []))
         }
 
-        #expect(context.manager.isBlockedByFailedImport)
+        #expect(context.manager.isBlockedByLegacyImport)
+    }
+
+    // MARK: - Confirming before the values are stored
+
+    /// As the app does when the files hold values that are not stored yet.
+    private func awaitConfirmation(_ context: TherapyProfileTestContext) async throws {
+        #expect(try await importer(context).needsConfirmation())
+        context.profileStorage.blockProfiles(.legacyImportUnconfirmed)
+    }
+
+    @Test("Files with values that are not stored yet need the user's confirmation") func needsConfirmation() async throws {
+        let fresh = try await TherapyProfileTestContext.make(live: nil)
+        #expect(try await !importer(fresh).needsConfirmation())
+        write(fresh.fileStorage)
+        #expect(try await importer(fresh).needsConfirmation())
+        // Nothing is stored or moved before the user confirms.
+        #expect(try await fresh.profileStorage.fetchProfiles() == .empty)
+        #expect(existingFiles(fresh) == Set(LegacyTherapySettingsImporter.files))
+
+        // Files left over with the values that are stored already need none.
+        try await importer(fresh).importIfNeeded()
+        write(fresh.fileStorage, basal: nil, carbRatios: nil)
+        #expect(try await !importer(fresh).needsConfirmation())
+    }
+
+    @Test("A file that cannot be read fails rather than wait for confirmation") func needsConfirmationUnreadable() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+
+        await #expect(throws: LegacyTherapySettingsImportError.invalidFile(OpenAPS.Settings.carbRatios)) {
+            try await importer(context).needsConfirmation()
+        }
+    }
+
+    @Test("Unconfirmed values block the profiles, and confirming stores them and moves the files aside") func confirm() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+        #expect(throws: TherapyProfileStorageError.legacyImportUnconfirmed) { try context.profileStorage.requireLiveSettings() }
+        #expect(context.manager.isBlockedByLegacyImport)
+        let offered = await context.manager.recoverableLiveSettings()
+        #expect(offered.basal?.source == .legacyFile)
+        context.recorder.events = []
+
+        // The user corrected the carb ratio before confirming.
+        let confirmed = TherapyProfileFixtures.profile(
+            "Any",
+            basal: [(0, 0.85), (21600, 1.05), (81000, 0.7)],
+            carbratio: [(0, 9)]
+        )
+        try await context.manager.recoverLiveSettings(confirmed)
+
+        #expect(!context.manager.isBlockedByLegacyImport)
+        #expect(try context.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
+        #expect(existingFiles(context) == migratedFiles)
+        #expect(context.recorder.events.contains(.recompute))
+        #expect(context.recorder.pumpWrites == 0)
+
+        let relaunched = try context.relaunched()
+        #expect(try await !importer(relaunched).needsConfirmation())
+        #expect(try relaunched.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
+    }
+
+    @Test(
+        "Confirming completes a switch that wrote the files and stopped before storing the profiles"
+    ) func confirmInterruptedSwitch(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make()
+        try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)
+        let defaultValues = context.manager.activeProfile()
+        write(context.fileStorage, sport)
+        try await awaitConfirmation(context)
+
+        try await context.manager.recoverLiveSettings(sport)
+
+        let stored = try await context.profileStorage.fetchProfiles()
+        #expect(stored.activeProfileName == "Sport")
+        #expect(stored.activeProfileValues == sport)
+        #expect(stored.inactiveProfiles == [defaultValues])
+        #expect(existingFiles(context) == migratedFiles)
+    }
+
+    @Test("A failed save of confirmed values leaves the profiles blocked and the files in place") func confirmStoreFails() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+        context.profileStorage.failsToStore = true
+
+        await #expect(throws: TherapyProfileError.storageFailed) {
+            try await context.manager.recoverLiveSettings(TherapyProfileFixtures.profile("Any"))
+        }
+
+        #expect(context.manager.isBlockedByLegacyImport)
+        #expect(existingFiles(context) == Set(LegacyTherapySettingsImporter.files))
+        #expect(try await context.profileStorage.fetchProfiles() == .empty)
     }
 }

@@ -1119,6 +1119,9 @@
     "No therapy profile is active." : {
 
     },
+    "Review Therapy Settings" : {
+
+    },
     "Saved in Trio" : {
 
     },
@@ -1129,6 +1132,9 @@
 
     },
     "The therapy settings are saved, but the old settings file %@ could not be moved aside. Trio will try to import it again on the next launch." : {
+
+    },
+    "The therapy settings of the previous version are not confirmed yet." : {
 
     },
     "Therapy settings could not be imported" : {
@@ -1144,6 +1150,15 @@
 
     },
     "Trio could not take over your basal rates, carb ratios, insulin sensitivities and glucose targets from the previous version." : {
+
+    },
+    "Trio has read your therapy settings from the previous version. Check every schedule below and correct anything that is not what you use." : {
+
+    },
+    "Trio is not looping until you confirm them." : {
+
+    },
+    "Trio is not looping until you have reviewed your therapy settings and completed onboarding." : {
 
     },
     "Trio will use these settings. The basal rates are not sent to your pump." : {

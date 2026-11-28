@@ -55,6 +55,9 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
     case noActiveProfile
     /// The therapy settings of an earlier version could not be taken over, so the stored ones are not to be used.
     case legacyImportFailed(String)
+    /// The therapy settings of an earlier version are read but the user has not confirmed them yet, so neither they nor
+    /// the stored ones are to be used.
+    case legacyImportUnconfirmed
     case incompleteSettings
 
     var errorDescription: String? {
@@ -67,6 +70,8 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
             return String(localized: "No therapy profile is active.")
         case let .legacyImportFailed(cause):
             return String(localized: "Therapy settings could not be imported (\(cause)).")
+        case .legacyImportUnconfirmed:
+            return String(localized: "The therapy settings of the previous version are not confirmed yet.")
         case .incompleteSettings:
             return String(localized: "The therapy settings are incomplete.")
         }
@@ -84,7 +89,7 @@ protocol TherapyProfileStorage {
     var blockedBy: TherapyProfileStorageError? { get }
     /// The way out of blocked profiles: stores `profiles` as `storeProfiles` does and lifts the block once they are saved.
     /// Throws `incompleteSettings` without changing anything when the active profile lacks one of its four schedules.
-    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles) async throws
+    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles, switchDate: Date?) async throws
     /// Reads the profiles from Core Data.
     func fetchProfiles() async throws -> StoredTherapyProfiles
     /// Replaces every stored profile and scheduled switch in one save. With `switchDate`, the same save records that
@@ -110,6 +115,10 @@ protocol TherapyProfileStorage {
 extension TherapyProfileStorage {
     func storeProfiles(_ profiles: StoredTherapyProfiles) async throws {
         try await storeProfiles(profiles, switchDate: nil, switchTrigger: nil)
+    }
+
+    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles) async throws {
+        try await storeProfilesLiftingBlock(profiles, switchDate: nil)
     }
 
     /// The therapy settings oref doses with. Throws rather than fall back to other values when they cannot be read.
@@ -201,8 +210,8 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
         try await store(profiles, switchDate: switchDate, switchTrigger: switchTrigger, liftingBlock: false)
     }
 
-    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles) async throws {
-        try await store(profiles, switchDate: nil, switchTrigger: nil, liftingBlock: true)
+    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles, switchDate: Date?) async throws {
+        try await store(profiles, switchDate: switchDate, switchTrigger: nil, liftingBlock: true)
     }
 
     private func store(

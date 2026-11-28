@@ -11,7 +11,7 @@ extension Onboarding {
         @State private var navigationDirection: OnboardingNavigationDirection = .forward
         let onboardingManager: OnboardingManager
         let wasMigrationSuccessful: Bool
-        let wereTherapySettingsImported: Bool
+        let therapySettingsImport: LegacyTherapySettingsImportState
 
         // Step management
         @State private var currentChapter: OnboardingChapter = .prepareTrio
@@ -126,7 +126,7 @@ extension Onboarding {
 
                         OnboardingStepContent(
                             wasMigrationSuccessful: wasMigrationSuccessful,
-                            wereTherapySettingsImported: wereTherapySettingsImported,
+                            therapySettingsImport: therapySettingsImport,
                             currentStep: $currentStep,
                             showingChapterCompletion: $showingChapterCompletion,
                             currentStartupSubstep: $currentStartupSubstep,
@@ -298,7 +298,7 @@ struct OnboardingProgressBar: View {
 
 struct OnboardingStepContent: View {
     var wasMigrationSuccessful: Bool
-    var wereTherapySettingsImported: Bool
+    var therapySettingsImport: LegacyTherapySettingsImportState
     @Binding var currentStep: OnboardingStep
     @Binding var showingChapterCompletion: OnboardingChapter?
     @Binding var currentStartupSubstep: StartupSubstep
@@ -349,7 +349,7 @@ struct OnboardingStepContent: View {
                                     StartupReturningUserStepView(
                                         state: state,
                                         wasMigrationSuccessful: wasMigrationSuccessful,
-                                        wereTherapySettingsImported: wereTherapySettingsImported
+                                        therapySettingsImport: therapySettingsImport
                                     )
                                 case .forceCloseWarning:
                                     StartupForceCloseWarningStepView(state: state)
@@ -841,7 +841,7 @@ struct Onboarding_Preview: PreviewProvider {
                 resolver: resolver,
                 onboardingManager: onboardingManager,
                 wasMigrationSuccessful: true,
-                wereTherapySettingsImported: true
+                therapySettingsImport: .done
             )
             .previewDisplayName("Onboarding Flow")
         }

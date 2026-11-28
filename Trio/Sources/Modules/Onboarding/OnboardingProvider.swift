@@ -2,9 +2,13 @@ import Combine
 
 extension Onboarding {
     final class Provider: BaseProvider, MainProvider {
+        /// What the legacy import holds while it blocks the profiles; the stored settings cannot be read then. A schedule
+        /// that could not be recovered is empty.
+        var legacyTherapySettings: TrioTherapyProfile?
+
         /// Nil until therapy settings are first stored, on a fresh install.
         private var storedTherapySettings: TrioTherapyProfile? {
-            therapyProfileStorage.storedLiveSettings
+            legacyTherapySettings ?? therapyProfileStorage.storedLiveSettings
         }
 
         var glucoseTargetsOnFile: BGTargets {
@@ -20,7 +24,8 @@ extension Onboarding {
         }
 
         var isfOnFile: InsulinSensitivities {
-            storedTherapySettings?.insulinSensitivities ?? TrioTherapyProfile.bundledDefaults.insulinSensitivities
+            if let stored = storedTherapySettings, !stored.sensitivity.isEmpty { return stored.insulinSensitivities }
+            return TrioTherapyProfile.bundledDefaults.insulinSensitivities
         }
 
         var pumpSettingsFromFile: PumpSettings? {

@@ -120,16 +120,18 @@ protocol TherapyProfileManager: AnyObject {
         update: @escaping @Sendable(TrioTherapyProfile) -> TrioTherapyProfile
     ) async throws -> TrioTherapyProfile
     /// Onboarding's save: makes `settings` the active profile's values as they are, without sending the basal schedule to
-    /// the pump. While a failed legacy import blocks the profiles, this is `recoverLiveSettings`.
+    /// the pump. While the legacy import blocks the profiles, this is `recoverLiveSettings`.
     func storeLiveSettings(_ settings: TrioTherapyProfile) async throws
 
-    /// True while a failed import of an earlier version's therapy settings blocks the profiles.
-    var isBlockedByFailedImport: Bool { get }
-    /// What the settings files and Core Data still hold after a failed import, for the user to complete and confirm.
+    /// True while the import of an earlier version's therapy settings blocks the profiles: it failed, or the user has
+    /// not confirmed the values yet.
+    var isBlockedByLegacyImport: Bool { get }
+    /// What the settings files and Core Data hold while the legacy import blocks the profiles, for the user to complete
+    /// and confirm.
     func recoverableLiveSettings() async -> RecoverableTherapySettings
-    /// The way out after a failed import: makes `settings`, which the user confirmed, the active profile's values, lifts
-    /// the block and moves the settings files aside. Like onboarding's save, it does not send the basal schedule to the
-    /// pump. Throws `fileNotMovedAside` when the settings are stored but a file is still in place.
+    /// The way out of the legacy import's block: makes `settings`, which the user confirmed, the active profile's values,
+    /// lifts the block and moves the settings files aside. Like onboarding's save, it does not send the basal schedule to
+    /// the pump. Throws `fileNotMovedAside` when the settings are stored but a file is still in place.
     func recoverLiveSettings(_ settings: TrioTherapyProfile) async throws
     /// Replaces the stored profiles and scheduled switches and makes `activeProfileName` active. The therapy settings in
     /// use become the active profile's values, and Default takes them too when `profiles` has none for it.
@@ -380,9 +382,12 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
         return saved
     }
 
-    var isBlockedByFailedImport: Bool {
-        if case .legacyImportFailed = therapyProfileStorage.blockedBy { return true }
-        return false
+    var isBlockedByLegacyImport: Bool {
+        switch therapyProfileStorage.blockedBy {
+        case .legacyImportFailed,
+             .legacyImportUnconfirmed: return true
+        default: return false
+        }
     }
 
     private var legacyImporter: LegacyTherapySettingsImporter {
@@ -395,28 +400,38 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
 
     func recoverLiveSettings(_ settings: TrioTherapyProfile) async throws {
         let (saved, fileLeftInPlace) = try await serializer.run { () -> (TrioTherapyProfile, String?) in
-            guard self.isBlockedByFailedImport else { throw TherapyProfileError.storageFailed }
             var fileLeftInPlace: String?
             do {
-                try await self.legacyImporter.recover(with: settings)
+                switch self.therapyProfileStorage.blockedBy {
+                case .legacyImportFailed:
+                    try await self.legacyImporter.recover(with: settings)
+                case .legacyImportUnconfirmed:
+                    try await self.legacyImporter.importIfNeeded(confirmed: settings)
+                default:
+                    throw TherapyProfileError.storageFailed
+                }
             } catch TherapyProfileStorageError.incompleteSettings {
                 throw TherapyProfileError.incompleteSettings
             } catch let LegacyTherapySettingsImportError.fileNotRemoved(name) {
                 fileLeftInPlace = name
             } catch {
-                warning(.settings, "Recovering the therapy settings after a failed import failed", error: error)
+                warning(.settings, "Storing the confirmed therapy settings of the legacy import failed", error: error)
+                // Saved, but not read back as stored: not to be used.
+                if self.therapyProfileStorage.blockedBy == nil {
+                    self.therapyProfileStorage.blockProfiles(.legacyImportFailed(error.localizedDescription))
+                }
                 throw TherapyProfileError.storageFailed
             }
             guard let saved = try self.loadState().activeProfile else { throw TherapyProfileError.storageFailed }
             return (saved, fileLeftInPlace)
         }
-        info(.settings, "Therapy settings \(saved.fingerprint(units: .mgdL)) stored after a failed import")
+        info(.settings, "Therapy settings \(saved.fingerprint(units: .mgdL)) stored after the legacy import was confirmed")
         await didChange(liveSettings: saved)
         if let fileLeftInPlace { throw TherapyProfileError.fileNotMovedAside(fileLeftInPlace) }
     }
 
     func storeLiveSettings(_ settings: TrioTherapyProfile) async throws {
-        if isBlockedByFailedImport {
+        if isBlockedByLegacyImport {
             try await recoverLiveSettings(settings)
             return
         }

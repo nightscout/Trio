@@ -94,7 +94,7 @@ import Testing
 
         #expect(model.isRecovered)
         #expect(model.errorMessage == nil)
-        #expect(!context.manager.isBlockedByFailedImport)
+        #expect(!context.manager.isBlockedByLegacyImport)
         let live = try context.profileStorage.requireLiveSettings()
         #expect(live.basal.map(\.value) == [0.85, 1.05].map(TherapyProfileFixtures.decimal))
         #expect(live.carbRatio.map(\.value) == [8])

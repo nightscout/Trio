@@ -20,6 +20,16 @@ enum LegacyTherapySettingsImportError: Error, LocalizedError, Equatable {
     }
 }
 
+/// Where the import of an earlier version's therapy settings stands after launch.
+enum LegacyTherapySettingsImportState: Equatable {
+    /// Nothing to import, or the values are stored.
+    case done
+    /// The files are read; the user has to confirm their values before they are stored.
+    case unconfirmed
+    /// The files could not be imported, for the reason given.
+    case failed(String)
+}
+
 /// What is left of the therapy settings after a failed import, for the user to complete and confirm.
 struct RecoverableTherapySettings: Equatable, Sendable {
     enum Source: Equatable, Sendable {
@@ -65,9 +75,21 @@ struct LegacyTherapySettingsImporter {
         name.hasSuffix(".json") ? String(name.dropLast(".json".count)) + ".failed.json" : name + ".failed"
     }
 
+    /// True when settings files are there whose values are not the stored active profile's yet. The user confirms such
+    /// values before they are stored. Throws as `importIfNeeded` does when a file cannot be read.
+    func needsConfirmation() async throws -> Bool {
+        let present = Self.files.filter { fileStorage.exists($0) }
+        guard !present.isEmpty else { return false }
+        let stored = try await profileStorage.fetchProfiles()
+        let read = try legacySettings(present: Set(present), fallback: stored.liveSettings)
+        return stored.activeProfileValues?.hasSameValues(as: read) != true
+    }
+
     /// Returns true when settings files were there and are imported. The files are moved aside only after their values
     /// read back from Core Data; a throw leaves the files that were not moved yet in place, so the next launch tries again.
-    @discardableResult func importIfNeeded() async throws -> Bool {
+    /// With `confirmed`, the values the user confirmed are stored in place of the ones read, and the block the profiles
+    /// were under while unconfirmed is lifted with the save.
+    @discardableResult func importIfNeeded(confirmed: TrioTherapyProfile? = nil) async throws -> Bool {
         let present = Self.files.filter { fileStorage.exists($0) }
         guard !present.isEmpty else {
             debug(.storage, "No legacy therapy settings to import")
@@ -75,7 +97,8 @@ struct LegacyTherapySettingsImporter {
         }
 
         let stored = try await profileStorage.fetchProfiles()
-        let live = try legacySettings(present: Set(present), fallback: stored.liveSettings)
+        let read = try legacySettings(present: Set(present), fallback: stored.liveSettings)
+        let live = confirmed ?? read
 
         var imported = stored
         var activeName = stored.activeProfileName ?? TrioTherapyProfile.defaultName
@@ -83,8 +106,8 @@ struct LegacyTherapySettingsImporter {
         // When the files differ from the values stored with the active profile and equal another stored profile's, a
         // switch wrote the files and stopped before storing the profiles: that profile is active, and the stored values
         // belong to the previously active one.
-        if let storedValues = stored.activeProfileValues, !storedValues.hasSameValues(as: live),
-           let index = imported.inactiveProfiles.firstIndex(where: { $0.hasSameValues(as: live) })
+        if let storedValues = stored.activeProfileValues, !storedValues.hasSameValues(as: read),
+           let index = imported.inactiveProfiles.firstIndex(where: { $0.hasSameValues(as: read) })
         {
             let switchedTo = imported.inactiveProfiles.remove(at: index)
             imported.inactiveProfiles.append(storedValues.renamed(activeName))
@@ -96,7 +119,9 @@ struct LegacyTherapySettingsImporter {
         imported.activeProfileName = activeName
         imported.activeProfileValues = live.renamed(activeName)
 
-        if imported != stored {
+        if confirmed != nil {
+            try await profileStorage.storeProfilesLiftingBlock(imported, switchDate: switchDate)
+        } else if imported != stored {
             try await profileStorage.storeProfiles(imported, switchDate: switchDate, switchTrigger: nil)
         }
         let readBack = try await profileStorage.fetchProfiles()

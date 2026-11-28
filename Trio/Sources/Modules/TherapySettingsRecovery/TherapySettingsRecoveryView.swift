@@ -1,8 +1,16 @@
 import SwiftUI
 import Swinject
 
-/// Lets the user review, complete and confirm the therapy settings after a failed legacy import.
+/// Lets the user review, complete and confirm the therapy settings the legacy import holds, before they are stored.
 struct TherapySettingsRecoveryView: View {
+    enum Purpose {
+        /// The settings files were read; the user confirms their values. Shown in place of the app, with no way around.
+        case confirmImport
+        /// The import failed; the user sets the therapy settings up again. Shown as a sheet.
+        case setUpAfterFailedImport
+    }
+
+    let purpose: Purpose
     @State private var model: TherapySettingsRecoveryModel
     /// Called once the settings are stored and this view is about to go away.
     let onRecovered: () -> Void
@@ -10,7 +18,8 @@ struct TherapySettingsRecoveryView: View {
     @State private var isConfirming = false
     @Environment(\.dismiss) private var dismiss
 
-    init(resolver: Resolver, onRecovered: @escaping () -> Void) {
+    init(resolver: Resolver, purpose: Purpose, onRecovered: @escaping () -> Void) {
+        self.purpose = purpose
         _model = State(initialValue: TherapySettingsRecoveryModel(resolver: resolver))
         self.onRecovered = onRecovered
     }
@@ -19,9 +28,18 @@ struct TherapySettingsRecoveryView: View {
         NavigationStack {
             List {
                 Section {
-                    Text(
-                        "Check every schedule below. Enter the missing ones and correct anything that is not what you use."
-                    )
+                    switch purpose {
+                    case .confirmImport:
+                        Text(
+                            "Trio has read your therapy settings from the previous version. Check every schedule below and correct anything that is not what you use."
+                        )
+                        Label("Trio is not looping until you confirm them.", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    case .setUpAfterFailedImport:
+                        Text(
+                            "Check every schedule below. Enter the missing ones and correct anything that is not what you use."
+                        )
+                    }
                 }
 
                 ForEach(TherapySettingsRecoveryModel.Kind.allCases) { kind in
@@ -45,11 +63,13 @@ struct TherapySettingsRecoveryView: View {
                     .disabled(!model.isComplete || model.isSaving)
                 }
             }
-            .navigationTitle("Set Up Therapy Settings")
+            .navigationTitle(purpose == .confirmImport ? "Review Therapy Settings" : "Set Up Therapy Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                if purpose == .setUpAfterFailedImport {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
                 }
             }
             .confirmationDialog("Use these therapy settings?", isPresented: $isConfirming, titleVisibility: .visible) {

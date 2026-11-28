@@ -86,9 +86,9 @@ final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sen
 
     var blockedBy: TherapyProfileStorageError? { base.blockedBy }
 
-    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles) async throws {
+    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles, switchDate: Date?) async throws {
         if failsToStore { throw TherapyProfileError.storageFailed }
-        try await base.storeProfilesLiftingBlock(profiles)
+        try await base.storeProfilesLiftingBlock(profiles, switchDate: switchDate)
     }
 
     func fetchProfiles() async throws -> StoredTherapyProfiles {

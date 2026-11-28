@@ -9,7 +9,12 @@ import SwiftUI
 struct StartupReturningUserStepView: View {
     @Bindable var state: Onboarding.StateModel
     let wasMigrationSuccessful: Bool
-    let wereTherapySettingsImported: Bool
+    let therapySettingsImport: LegacyTherapySettingsImportState
+
+    private var didTherapySettingsImportFail: Bool {
+        if case .failed = therapySettingsImport { return true }
+        return false
+    }
 
     @Environment(\.openURL) var openURL
 
@@ -31,10 +36,12 @@ struct StartupReturningUserStepView: View {
                     Text("Your last 24 hr of treatment data (pump events, carb entries, glucose trace, etc.) are not migrated.")
                 }
 
-                if !wereTherapySettingsImported {
+                if didTherapySettingsImportFail {
                     Text(
                         "Your therapy settings (basal rates, carb ratios, insulin sensitivities and glucose targets) could not be imported. Trio is not looping."
                     )
+                } else if therapySettingsImport == .unconfirmed {
+                    Text("Trio is not looping until you have reviewed your therapy settings and completed onboarding.")
                 }
 
                 Divider().overlay(Color.orange)
@@ -50,8 +57,8 @@ struct StartupReturningUserStepView: View {
             )
             .cornerRadius(10)
 
-            // Not true while the therapy settings are not imported: Trio does not loop then.
-            if wereTherapySettingsImported {
+            // Not true while the therapy settings are not stored: Trio does not loop then.
+            if therapySettingsImport == .done {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "info.circle.fill").foregroundStyle(Color.bgDarkBlue, Color.blue)
@@ -84,7 +91,7 @@ struct StartupReturningUserStepView: View {
                     )
                 }
                 BulletPoint(String(localized: "Your pump and CGM configurations are retained and fully functional."))
-                if wereTherapySettingsImported {
+                if !didTherapySettingsImportFail {
                     BulletPoint(
                         String(
                             localized: "Your therapy settings (basal rates, carb ratios, insulin sensitivities and glucose targets) are carried over."

@@ -233,6 +233,24 @@ extension Onboarding {
                 units = settingsManager.settings.units
                 fetchExistingTherapySettingsFromFile()
                 fetchExistingDeliveryLimtisFromFile()
+                fetchLegacyTherapySettingsIfBlocked()
+            }
+        }
+
+        /// While the legacy import blocks the profiles, onboarding starts from what the settings files and Core Data
+        /// hold, and its save is the user's confirmation of the values.
+        private func fetchLegacyTherapySettingsIfBlocked() {
+            guard therapyProfileManager.isBlockedByLegacyImport else { return }
+            Task { @MainActor in
+                let recoverable = await therapyProfileManager.recoverableLiveSettings()
+                provider.legacyTherapySettings = TrioTherapyProfile(
+                    name: therapyProfileManager.activeProfileName,
+                    basal: recoverable.basal?.entries ?? [],
+                    carbRatio: recoverable.carbRatio?.entries ?? [],
+                    sensitivity: recoverable.sensitivity?.entries ?? [],
+                    target: recoverable.target?.entries ?? []
+                )
+                fetchExistingTherapySettingsFromFile()
             }
         }
 

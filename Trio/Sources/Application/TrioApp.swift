@@ -26,8 +26,8 @@ extension Notification.Name {
         var error: Bool = false
         var migrationErrors: [String] = []
         var migrationFailed: Bool = false
-        /// What stopped the import of the therapy settings of an earlier version, nil when it did not fail.
-        var therapySettingsImportError: String?
+        /// Where the import of the therapy settings of an earlier version stands.
+        var therapySettingsImport: LegacyTherapySettingsImportState = .done
     }
 
     // We use both InitState and @State variables to track coreDataStack
@@ -44,6 +44,7 @@ extension Notification.Name {
     @State private var showMigrationError: Bool = false
     @State private var showTherapySettingsImportError: Bool = false
     @State private var showTherapySettingsRecovery: Bool = false
+    @State private var showTherapySettingsConfirmation: Bool = false
 
     // Dependencies Assembler
     // contain all dependencies Assemblies
@@ -269,31 +270,50 @@ extension Notification.Name {
             warning(.storage, "Importing legacy determinations failed", error: error)
         }
 
-        initState.therapySettingsImportError = await importLegacyTherapySettings()
+        initState.therapySettingsImport = await importLegacyTherapySettings()
         initState.migrationErrors = importErrors
         initState.migrationFailed = importErrors.isNotEmpty
     }
 
-    /// Takes the therapy settings files of earlier versions over into Core Data and loads the stored profiles, before any
-    /// service reads them. When the files cannot be imported, the stored profiles are blocked, so that oref does not dose
-    /// with other values than the files hold. Returns what stopped the import when it failed.
-    @MainActor private func importLegacyTherapySettings() async -> String? {
+    /// Reads the therapy settings files of earlier versions and loads the stored profiles, before any service reads them.
+    /// Values that are not stored yet wait for the user to confirm them, and files that cannot be imported wait for the
+    /// user to set the therapy settings up again. The profiles are blocked until then, so that oref does not dose with
+    /// other values than the user confirmed.
+    @MainActor private func importLegacyTherapySettings() async -> LegacyTherapySettingsImportState {
         guard let fileStorage = resolver.resolve(FileStorage.self),
               let profileStorage = resolver.resolve(TherapyProfileStorage.self)
-        else { return nil }
+        else { return .done }
+        let importer = LegacyTherapySettingsImporter(fileStorage: fileStorage, profileStorage: profileStorage)
         do {
-            try await LegacyTherapySettingsImporter(fileStorage: fileStorage, profileStorage: profileStorage).importIfNeeded()
+            if try await importer.needsConfirmation() {
+                profileStorage.blockProfiles(.legacyImportUnconfirmed)
+                info(.storage, "Legacy therapy settings wait for the user to confirm them")
+                return .unconfirmed
+            }
+            // Moves aside files whose values are stored already.
+            try await importer.importIfNeeded()
         } catch {
             profileStorage.blockProfiles(.legacyImportFailed(error.localizedDescription))
             warning(.storage, "Importing legacy therapy settings failed", error: error)
-            return error.localizedDescription
+            return .failed(error.localizedDescription)
         }
         do {
             _ = try profileStorage.storedProfiles()
         } catch {
             warning(.storage, "Loading the therapy profiles failed", error: error)
         }
-        return nil
+        return .done
+    }
+
+    /// Shows the screen the legacy import waits on. Onboarding has the user enter and confirm the therapy settings
+    /// itself, so there the import is settled with onboarding's save.
+    @MainActor private func presentTherapySettingsImportIfNeeded() {
+        guard !onboardingManager.shouldShowOnboarding else { return }
+        switch initState.therapySettingsImport {
+        case .done: break
+        case .unconfirmed: showTherapySettingsConfirmation = true
+        case .failed: showTherapySettingsImportError = true
+        }
     }
 
     /// Clears any legacy (Trio 0.2.x) delivered and pending notifications related to non-looping alerts.
@@ -347,7 +367,7 @@ extension Notification.Name {
                                     if self.initState.migrationErrors.isNotEmpty {
                                         self.showMigrationError = true
                                     }
-                                    self.showTherapySettingsImportError = self.initState.therapySettingsImportError != nil
+                                    self.presentTherapySettingsImportIfNeeded()
                                 }
                             }
                             if self.initState.error {
@@ -361,22 +381,27 @@ extension Notification.Name {
                                 if self.initState.migrationErrors.isNotEmpty {
                                     self.showMigrationError = true
                                 }
-                                self.showTherapySettingsImportError = self.initState.therapySettingsImportError != nil
+                                self.presentTherapySettingsImportIfNeeded()
                             }
                         }
                         .onReceive(Foundation.NotificationCenter.default.publisher(for: .initializationError)) { _ in
                             self.showLoadingError = true
                         }
-                } else if showTherapySettingsImportError, let cause = initState.therapySettingsImportError {
+                } else if showTherapySettingsImportError, case let .failed(cause) = initState.therapySettingsImport {
                     Main.TherapySettingsImportErrorView(
                         cause: cause,
                         onSetUp: { showTherapySettingsRecovery = true }
                     )
                     .sheet(isPresented: $showTherapySettingsRecovery) {
-                        TherapySettingsRecoveryView(resolver: resolver) {
-                            initState.therapySettingsImportError = nil
+                        TherapySettingsRecoveryView(resolver: resolver, purpose: .setUpAfterFailedImport) {
+                            initState.therapySettingsImport = .done
                             showTherapySettingsImportError = false
                         }
+                    }
+                } else if showTherapySettingsConfirmation {
+                    TherapySettingsRecoveryView(resolver: resolver, purpose: .confirmImport) {
+                        initState.therapySettingsImport = .done
+                        showTherapySettingsConfirmation = false
                     }
                 } else if showMigrationError {
                     Main.MainMigrationErrorView(migrationErrors: self.initState.migrationErrors, onConfirm: {
@@ -403,7 +428,7 @@ extension Notification.Name {
                         resolver: resolver,
                         onboardingManager: onboardingManager,
                         wasMigrationSuccessful: !initState.migrationFailed,
-                        wereTherapySettingsImported: initState.therapySettingsImportError == nil
+                        therapySettingsImport: initState.therapySettingsImport
                     )
                     .preferredColorScheme(colorScheme(for: .dark) ?? nil)
                     .transition(.opacity)
