@@ -63,6 +63,8 @@ extension Treatments {
         var wholeCalc: Decimal = 0
         var factoredInsulin: Decimal = 0
         var insulinCalculated: Decimal = 0
+        /// Set when the calculator could not give a recommendation.
+        var calculationUnavailableReason: BolusCalculationUnavailableReason?
         var dosingMode: DosingMode = .open
 
         /// What oref says is still needed on top of scheduled basal, discounted by the user's
@@ -301,26 +303,10 @@ extension Treatments {
 
         // MARK: - Basal
 
-        private enum SettingType {
-            case basal
-            case carbRatio
-            case bgTarget
-            case isf
-        }
-
         func getAllSettingsValues() async {
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
-                    await self.getCurrentSettingValue(for: .basal)
-                }
-                group.addTask {
-                    await self.getCurrentSettingValue(for: .carbRatio)
-                }
-                group.addTask {
-                    await self.getCurrentSettingValue(for: .bgTarget)
-                }
-                group.addTask {
-                    await self.getCurrentSettingValue(for: .isf)
+                    await self.getCurrentTherapyValues()
                 }
                 group.addTask {
                     let getMaxBolus = await self.provider.getPumpSettings().maxBolus
@@ -364,72 +350,28 @@ extension Treatments {
             glucoseColorScheme = settingsManager.settings.glucoseColorScheme
         }
 
-        private func getCurrentSettingValue(for type: SettingType) async {
-            let now = Date()
-            let calendar = Calendar.current
-            let entries: [(start: String, value: Decimal)]
-
-            switch type {
-            case .basal:
-                let basalEntries = await provider.getBasalProfile()
-                entries = basalEntries.map { ($0.start, $0.rate) }
-            case .carbRatio:
-                let carbRatios = await provider.getCarbRatios()
-                entries = carbRatios.schedule.map { ($0.start, $0.ratio) }
-            case .bgTarget:
-                let bgTargets = await provider.getBGTargets()
-                entries = bgTargets.targets.map { ($0.start, $0.low) }
-            case .isf:
-                let isfValues = await provider.getISFValues()
-                entries = isfValues.sensitivities.map { ($0.start, $0.sensitivity) }
+        /// The active profile's values for the current time of day. Left unchanged when the stored ones cannot be read.
+        private func getCurrentTherapyValues() async {
+            let therapySettings: TrioTherapyProfile
+            do {
+                therapySettings = try provider.getTherapySettings()
+            } catch {
+                warning(.bolus, "Therapy settings could not be read for the bolus screen", error: error)
+                return
             }
 
-            for (index, entry) in entries.enumerated() {
-                guard let entryTime = TherapySettingsUtil.parseTime(entry.start) else {
-                    warning(.bolus, "Skipped therapy setting entry with invalid start time \(entry.start)")
-                    continue
-                }
+            let basal = TherapySettingsUtil.currentValue(of: therapySettings.basalProfileEntries.map { ($0.start, $0.rate) })
+            let carbRatio = TherapySettingsUtil
+                .currentValue(of: therapySettings.carbRatios.schedule.map { ($0.start, $0.ratio) })
+            let bgTarget = TherapySettingsUtil.currentValue(of: therapySettings.bgTargets.targets.map { ($0.start, $0.low) })
+            let isf = TherapySettingsUtil
+                .currentValue(of: therapySettings.insulinSensitivities.sensitivities.map { ($0.start, $0.sensitivity) })
 
-                let entryComponents = calendar.dateComponents([.hour, .minute, .second], from: entryTime)
-                let entryStartTime = calendar.date(
-                    bySettingHour: entryComponents.hour!,
-                    minute: entryComponents.minute!,
-                    second: entryComponents.second ?? 0, // Set seconds to 0 if not provided
-                    of: now
-                )!
-
-                let entryEndTime: Date
-                if index < entries.count - 1 {
-                    if let nextEntryTime = TherapySettingsUtil.parseTime(entries[index + 1].start) {
-                        let nextEntryComponents = calendar.dateComponents([.hour, .minute, .second], from: nextEntryTime)
-                        entryEndTime = calendar.date(
-                            bySettingHour: nextEntryComponents.hour!,
-                            minute: nextEntryComponents.minute!,
-                            second: nextEntryComponents.second ?? 0,
-                            of: now
-                        )!
-                    } else {
-                        entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
-                    }
-                } else {
-                    entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
-                }
-
-                if now >= entryStartTime, now < entryEndTime {
-                    await MainActor.run {
-                        switch type {
-                        case .basal:
-                            currentBasal = entry.value
-                        case .carbRatio:
-                            currentCarbRatio = entry.value
-                        case .bgTarget:
-                            currentBGTarget = entry.value
-                        case .isf:
-                            currentISF = entry.value
-                        }
-                    }
-                    return
-                }
+            await MainActor.run {
+                if let basal { currentBasal = basal }
+                if let carbRatio { currentCarbRatio = carbRatio }
+                if let bgTarget { currentBGTarget = bgTarget }
+                if let isf { currentISF = isf }
             }
         }
 
@@ -478,6 +420,7 @@ extension Treatments {
                 wholeCalc = result.wholeCalc
                 factoredInsulin = result.factoredInsulin
                 fifteenMinInsulin = result.fifteenMinutesInsulin
+                calculationUnavailableReason = result.unavailableReason
             }
 
             return apsManager.roundBolus(amount: result.insulinCalculated)

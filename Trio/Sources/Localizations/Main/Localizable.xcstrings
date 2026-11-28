@@ -65303,6 +65303,9 @@
         }
       }
     },
+    "Bolus calculation failed." : {
+
+    },
     "Bolus Calculator" : {
       "localizations" : {
         "bg" : {
@@ -301395,6 +301398,9 @@
           }
         }
       }
+    },
+    "Therapy settings could not be read." : {
+
     },
     "Therapy settings show the current schedules. The range doesn't apply to them." : {
 

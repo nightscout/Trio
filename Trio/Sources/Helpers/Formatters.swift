@@ -36,7 +36,7 @@ extension Formatter {
         formatter.maximumFractionDigits = 1
         return formatter
     }()
-  
+
     static let dateFormatter: DateFormatter = {
         let dateFormatter = DateFormatter()
         dateFormatter.timeStyle = .short

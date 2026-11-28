@@ -6,20 +6,8 @@ extension Treatments {
                 ?? PumpSettings(insulinActionCurve: 10, maxBolus: 10, maxBasal: 2)
         }
 
-        func getBasalProfile() async -> [BasalProfileEntry] {
-            therapyProfileStorage.liveSettings.basalProfileEntries
-        }
-
-        func getCarbRatios() async -> CarbRatios {
-            therapyProfileStorage.liveSettings.carbRatios
-        }
-
-        func getBGTargets() async -> BGTargets {
-            therapyProfileStorage.liveSettings.bgTargets
-        }
-
-        func getISFValues() async -> InsulinSensitivities {
-            therapyProfileStorage.liveSettings.insulinSensitivities
+        func getTherapySettings() throws -> TrioTherapyProfile {
+            try therapyProfileStorage.requireLiveSettings()
         }
 
         func getPreferences() async -> Preferences {

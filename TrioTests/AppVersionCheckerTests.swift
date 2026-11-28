@@ -65,8 +65,7 @@ import Testing
         #expect(!Self.legacyIsBlacklisted(json, version: "0.5.0"))
     }
 
-    @Test("The published blacklisted-versions.json is readable by earlier builds")
-    func repositoryFileIsLegacyCompatible() throws {
+    @Test("The published blacklisted-versions.json is readable by earlier builds")  func repositoryFileIsLegacyCompatible() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // TrioTests
             .deletingLastPathComponent() // repo root
@@ -462,8 +461,10 @@ enum BlacklistFixture {
         #expect(labels == fired)
     }
 
-    @Test("Exactly the expected entries fire", arguments: BlacklistFixture.scenarios)
-    func scenario(_ scenario: BlacklistFixture.Scenario) throws {
+    @Test(
+        "Exactly the expected entries fire",
+        arguments: BlacklistFixture.scenarios
+    )  func scenario(_ scenario: BlacklistFixture.Scenario) throws {
         let entries = try Self.entries()
 
         let fired = entries
@@ -485,8 +486,10 @@ enum BlacklistFixture {
         }
     }
 
-    @Test("Earlier builds fire only on the version string", arguments: BlacklistFixture.scenarios)
-    func legacyScenario(_ scenario: BlacklistFixture.Scenario) throws {
+    @Test(
+        "Earlier builds fire only on the version string",
+        arguments: BlacklistFixture.scenarios
+    )  func legacyScenario(_ scenario: BlacklistFixture.Scenario) throws {
         let legacyVersions = try Self.legacyVersions()
         #expect(legacyVersions.contains(scenario.version) == scenario.legacyFires)
     }

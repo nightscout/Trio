@@ -829,6 +829,76 @@ import Testing
 // Copied over from BolusCalculationManager as they are not included in the protocol definition (and I don´t want them to be included)
 
 extension BolusCalculatorTests {
+    @Test("No recommendation when the therapy settings cannot be read") func testBlockedTherapySettings() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let calculator = BaseBolusCalculationManager(resolver: context.resolver)
+        context.profileStorage.blockProfiles(.legacyImportFailed("unreadable file"))
+
+        let result = await calculator.handleBolusCalculation(
+            carbs: 40,
+            useFattyMealCorrection: false,
+            useSuperBolus: true,
+            lastLoopDate: Date(),
+            minPredBG: 100,
+            simulatedCOB: nil,
+            isBackdated: false
+        )
+
+        #expect(result.insulinCalculated == 0)
+        #expect(result.wholeCalc == 0)
+        #expect(result.superBolusInsulin == 0)
+        #expect(result.unavailableReason == .therapySettingsUnavailable)
+    }
+
+    @Test("No recommendation when a schedule has no entry for now") func testScheduleWithoutCurrentEntry() async throws {
+        let context = try await TherapyProfileTestContext.make(live: TherapyProfileFixtures.profile("Default", carbratio: []))
+        let calculator = BaseBolusCalculationManager(resolver: context.resolver)
+
+        let result = await calculator.handleBolusCalculation(
+            carbs: 40,
+            useFattyMealCorrection: false,
+            useSuperBolus: false,
+            lastLoopDate: Date(),
+            minPredBG: 100,
+            simulatedCOB: nil,
+            isBackdated: false
+        )
+
+        #expect(result.insulinCalculated == 0)
+        #expect(result.unavailableReason == .therapySettingsUnavailable)
+    }
+
+    @Test("Readable therapy settings give no unavailable reason") func testReadableTherapySettings() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let calculator = BaseBolusCalculationManager(resolver: context.resolver)
+
+        let result = await calculator.handleBolusCalculation(
+            carbs: 40,
+            useFattyMealCorrection: false,
+            useSuperBolus: false,
+            lastLoopDate: Date(),
+            minPredBG: 100,
+            simulatedCOB: nil,
+            isBackdated: false
+        )
+
+        #expect(result.unavailableReason == nil)
+    }
+
+    @Test("Current schedule value follows the time of day") func testCurrentScheduleValue() throws {
+        let entries: [(start: String, value: Decimal)] = [("00:00:00", 1), ("06:00:00", 2), ("18:30", 3)]
+        func time(_ hour: Int, _ minute: Int) throws -> Date {
+            try #require(Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()))
+        }
+
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(0, 0)) == 1)
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(5, 59)) == 1)
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(6, 0)) == 2)
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(23, 59)) == 3)
+        #expect(TherapySettingsUtil.currentValue(of: [], at: try time(12, 0)) == nil)
+        #expect(TherapySettingsUtil.currentValue(of: [("08:00", 1)], at: try time(7, 0)) == nil)
+    }
+
     private enum SettingType {
         case basal
         case carbRatio
