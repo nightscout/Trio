@@ -397,4 +397,164 @@ import Testing
             )?.schedule.map(\.ratio) == [9]
         )
     }
+
+    // MARK: - Recovery after a failed import
+
+    private let failedFiles = Set(LegacyTherapySettingsImporter.files.map(LegacyTherapySettingsImporter.failedName))
+
+    private func existingFiles(_ context: TherapyProfileTestContext) -> Set<String> {
+        Set(context.fileStorage.files.keys).intersection(
+            Set(LegacyTherapySettingsImporter.files).union(migratedFiles).union(failedFiles)
+        )
+    }
+
+    /// As the app does when the import throws.
+    private func failImport(_ context: TherapyProfileTestContext) async {
+        do {
+            try await importer(context).importIfNeeded()
+            Issue.record("The import did not fail")
+        } catch {
+            context.profileStorage.blockProfiles(.legacyImportFailed(error.localizedDescription))
+        }
+    }
+
+    @Test("After a failed import, the readable files are offered and the unreadable setting is missing") func recoverableFromFiles(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+
+        let recoverable = await importer(context).recoverableSettings()
+
+        #expect(recoverable.basal?.source == .legacyFile)
+        #expect(recoverable.basal?.entries.map(\.value) == [0.85, 1.05, 0.7].map(TherapyProfileFixtures.decimal))
+        #expect(recoverable.carbRatio == nil)
+        #expect(recoverable.sensitivity?.source == .legacyFile)
+        #expect(recoverable.sensitivity?.entries.map(\.value) == [TherapyProfileFixtures.decimal(42.5), 55])
+        #expect(recoverable.target?.source == .legacyFile)
+        #expect(recoverable.target?.entries.map(\.low) == [100, 110])
+    }
+
+    @Test("After a failed import, a setting without a readable file is offered from the stored profile") func recoverableFromStore(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make()
+        write(context.fileStorage, basal: nil, carbRatios: "{")
+        await failImport(context)
+
+        let recoverable = await importer(context).recoverableSettings()
+
+        #expect(recoverable.basal?.source == .stored)
+        #expect(recoverable.basal?.entries.map(\.value) == [TherapyProfileFixtures.decimal(0.85), 1])
+        #expect(recoverable.carbRatio?.source == .stored)
+        #expect(recoverable.carbRatio?.entries.map(\.value) == [10])
+        #expect(recoverable.sensitivity?.source == .legacyFile)
+        #expect(recoverable.target?.source == .legacyFile)
+    }
+
+    @Test("Confirmed settings lift the block, are stored and move the files aside") func recover() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+        let confirmed = TherapyProfileFixtures.profile("Any", basal: [(0, 0.7)], carbratio: [(0, 8)])
+
+        try await importer(context).recover(with: confirmed)
+
+        #expect(context.profileStorage.blockedBy == nil)
+        #expect(try context.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
+        #expect(existingFiles(context) == failedFiles)
+
+        // The next launch has nothing to import and reads the confirmed settings.
+        let relaunched = try context.relaunched()
+        #expect(try await !importer(relaunched).importIfNeeded())
+        #expect(try relaunched.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
+    }
+
+    @Test("Incomplete settings do not lift the block") func recoverIncomplete() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+        let files = existingFiles(context)
+
+        await #expect(throws: TherapyProfileStorageError.incompleteSettings) {
+            try await importer(context).recover(with: TherapyProfileFixtures.profile("Any", carbratio: []))
+        }
+
+        #expect(context.profileStorage.blockedBy != nil)
+        #expect(throws: TherapyProfileStorageError.self) { try context.profileStorage.requireLiveSettings() }
+        #expect(existingFiles(context) == files)
+        #expect(try await context.profileStorage.fetchProfiles() == .empty)
+    }
+
+    @Test("A failed save leaves the profiles blocked and the files in place") func recoverStoreFails() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+        let files = existingFiles(context)
+        context.profileStorage.failsToStore = true
+
+        await #expect(throws: TherapyProfileError.storageFailed) {
+            try await importer(context).recover(with: TherapyProfileFixtures.profile("Any"))
+        }
+
+        #expect(context.profileStorage.blockedBy != nil)
+        #expect(existingFiles(context) == files)
+    }
+
+    @Test("Recovering keeps the other stored profiles and the active profile's name") func recoverKeepsProfiles() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)
+        try await context.manager.activate("Sport", expectedFingerprint: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+        let confirmed = TherapyProfileFixtures.profile("Any", carbratio: [(0, 8)])
+
+        try await importer(context).recover(with: confirmed)
+
+        let stored = try await context.profileStorage.fetchProfiles()
+        #expect(stored.activeProfileName == "Sport")
+        #expect(stored.activeProfileValues == confirmed.renamed("Sport"))
+        #expect(stored.inactiveProfiles.map(\.name) == ["Default"])
+    }
+
+    @Test("The manager's recovery lifts the block and recomputes with the confirmed settings") func managerRecovers() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+        #expect(context.manager.isBlockedByFailedImport)
+        let confirmed = TherapyProfileFixtures.profile("Any", basal: [(0, 0.7)], carbratio: [(0, 8)])
+        context.recorder.events = []
+
+        try await context.manager.recoverLiveSettings(confirmed)
+
+        #expect(!context.manager.isBlockedByFailedImport)
+        #expect(context.manager.activeProfile() == confirmed.renamed("Default"))
+        #expect(context.recorder.events.contains(.liveChanged))
+        #expect(context.recorder.events.contains(.recompute))
+        #expect(context.recorder.pumpWrites == 0)
+        #expect(existingFiles(context) == failedFiles)
+    }
+
+    @Test("Onboarding's save is the way out while a failed import blocks the profiles") func onboardingSaveRecovers() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+        let confirmed = TherapyProfileFixtures.profile("Any", carbratio: [(0, 8)])
+
+        try await context.manager.storeLiveSettings(confirmed)
+
+        #expect(!context.manager.isBlockedByFailedImport)
+        #expect(try context.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
+    }
+
+    @Test("The manager refuses incomplete settings and stays blocked") func managerRecoverIncomplete() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+
+        await #expect(throws: TherapyProfileError.incompleteSettings) {
+            try await context.manager.recoverLiveSettings(TherapyProfileFixtures.profile("Any", sens: []))
+        }
+
+        #expect(context.manager.isBlockedByFailedImport)
+    }
 }

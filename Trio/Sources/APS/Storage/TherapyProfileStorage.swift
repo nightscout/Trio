@@ -55,6 +55,7 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
     case noActiveProfile
     /// The therapy settings of an earlier version could not be taken over, so the stored ones are not to be used.
     case legacyImportFailed(String)
+    case incompleteSettings
 
     var errorDescription: String? {
         switch self {
@@ -66,6 +67,8 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
             return String(localized: "No therapy profile is active.")
         case let .legacyImportFailed(cause):
             return String(localized: "Therapy settings could not be imported (\(cause)).")
+        case .incompleteSettings:
+            return String(localized: "The therapy settings are incomplete.")
         }
     }
 }
@@ -77,6 +80,11 @@ protocol TherapyProfileStorage {
     func storedProfiles() throws -> StoredTherapyProfiles
     /// Makes `storedProfiles` and every change throw `error` until the app restarts.
     func blockProfiles(_ error: TherapyProfileStorageError)
+    /// What the profiles are blocked by, nil when they are not blocked.
+    var blockedBy: TherapyProfileStorageError? { get }
+    /// The way out of blocked profiles: stores `profiles` as `storeProfiles` does and lifts the block once they are saved.
+    /// Throws `incompleteSettings` without changing anything when the active profile lacks one of its four schedules.
+    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles) async throws
     /// Reads the profiles from Core Data.
     func fetchProfiles() async throws -> StoredTherapyProfiles
     /// Replaces every stored profile and scheduled switch in one save. With `switchDate`, the same save records that
@@ -130,7 +138,9 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
     private let context: NSManagedObjectContext
     private let lock = NSLock()
     private var cachedProfiles: StoredTherapyProfiles?
-    private var blockedBy: TherapyProfileStorageError?
+    private var blockedError: TherapyProfileStorageError?
+
+    var blockedBy: TherapyProfileStorageError? { lock.withLock { blockedError } }
 
     init(contextProvider: (() -> NSManagedObjectContext)? = nil) {
         context = contextProvider?() ?? CoreDataStack.shared.newTaskContext()
@@ -138,7 +148,7 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
     }
 
     func storedProfiles() throws -> StoredTherapyProfiles {
-        let (cached, blockedBy) = lock.withLock { (cachedProfiles, self.blockedBy) }
+        let (cached, blockedBy) = lock.withLock { (cachedProfiles, blockedError) }
         if let blockedBy { throw blockedBy }
         if let cached { return cached }
         // Runs after the changes already queued on the context, so the result is current.
@@ -151,11 +161,11 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
     }
 
     func blockProfiles(_ error: TherapyProfileStorageError) {
-        lock.withLock { blockedBy = error }
+        lock.withLock { blockedError = error }
     }
 
     private func checkNotBlocked() throws {
-        if let blockedBy = lock.withLock({ blockedBy }) { throw blockedBy }
+        if let blockedBy { throw blockedBy }
     }
 
     func fetchProfiles() async throws -> StoredTherapyProfiles {
@@ -188,8 +198,27 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
         switchDate: Date?,
         switchTrigger: TherapyProfileSwitch.Trigger?
     ) async throws {
+        try await store(profiles, switchDate: switchDate, switchTrigger: switchTrigger, liftingBlock: false)
+    }
+
+    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles) async throws {
+        try await store(profiles, switchDate: nil, switchTrigger: nil, liftingBlock: true)
+    }
+
+    private func store(
+        _ profiles: StoredTherapyProfiles,
+        switchDate: Date?,
+        switchTrigger: TherapyProfileSwitch.Trigger?,
+        liftingBlock: Bool
+    ) async throws {
         do {
-            try checkNotBlocked()
+            if liftingBlock {
+                guard let values = profiles.activeProfileValues, !values.basal.isEmpty, !values.carbRatio.isEmpty,
+                      !values.sensitivity.isEmpty, !values.target.isEmpty
+                else { throw TherapyProfileStorageError.incompleteSettings }
+            } else {
+                try checkNotBlocked()
+            }
             try Self.validate(profiles)
         } catch {
             warning(.storage, "Therapy profiles not saved", error: error)
@@ -226,7 +255,10 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
                 try context.save()
                 // As a fetch returns them, so the copy in memory equals the next launch's.
                 let stored = try Self.fetch(in: context)
-                lock.withLock { self.cachedProfiles = stored }
+                lock.withLock {
+                    self.cachedProfiles = stored
+                    if liftingBlock { self.blockedError = nil }
+                }
             } catch {
                 context.rollback()
                 warning(.storage, "Saving therapy profiles failed", error: error)

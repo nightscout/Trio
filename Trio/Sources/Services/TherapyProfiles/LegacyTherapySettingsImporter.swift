@@ -20,6 +20,27 @@ enum LegacyTherapySettingsImportError: Error, LocalizedError, Equatable {
     }
 }
 
+/// What is left of the therapy settings after a failed import, for the user to complete and confirm.
+struct RecoverableTherapySettings: Equatable, Sendable {
+    enum Source: Equatable, Sendable {
+        /// Read from the settings file of the earlier version.
+        case legacyFile
+        /// Stored with the active profile in Core Data.
+        case stored
+    }
+
+    struct Schedule<Entry: Equatable & Sendable>: Equatable, Sendable {
+        let entries: [Entry]
+        let source: Source
+    }
+
+    /// Nil when neither the settings file nor Core Data holds the schedule.
+    var basal: Schedule<TherapyScheduleEntry>?
+    var carbRatio: Schedule<TherapyScheduleEntry>?
+    var sensitivity: Schedule<TherapyScheduleEntry>?
+    var target: Schedule<TherapyTargetEntry>?
+}
+
 /// Earlier versions kept the basal rates, carb ratios, insulin sensitivities and glucose targets in use in settings files.
 /// This takes them over as the active profile's values in Core Data, once, and moves the files aside.
 struct LegacyTherapySettingsImporter {
@@ -37,6 +58,11 @@ struct LegacyTherapySettingsImporter {
     /// `settings/basal_profile.json` becomes `settings/basal_profile.migrated.json`.
     static func migratedName(_ name: String) -> String {
         name.hasSuffix(".json") ? String(name.dropLast(".json".count)) + ".migrated.json" : name + ".migrated"
+    }
+
+    /// `settings/basal_profile.json` becomes `settings/basal_profile.failed.json`.
+    static func failedName(_ name: String) -> String {
+        name.hasSuffix(".json") ? String(name.dropLast(".json".count)) + ".failed.json" : name + ".failed"
     }
 
     /// Returns true when settings files were there and are imported. The files are moved aside only after their values
@@ -94,6 +120,67 @@ struct LegacyTherapySettingsImporter {
         }
         info(.storage, "Imported legacy therapy settings from \(present.count) files")
         return true
+    }
+
+    // MARK: - Recovery after a failed import
+
+    /// Each schedule from its settings file when that can be read and holds entries within the day, otherwise from the
+    /// stored active profile, otherwise nil.
+    func recoverableSettings() async -> RecoverableTherapySettings {
+        let stored = (try? await profileStorage.fetchProfiles())?.activeProfile
+        let day = 0 ..< 24 * 3600
+
+        func schedule<Entry: Equatable & Sendable>(
+            _ name: String,
+            _ entries: KeyPath<TrioTherapyProfile, [Entry]>,
+            seconds: KeyPath<Entry, Int>
+        ) -> RecoverableTherapySettings.Schedule<Entry>? {
+            if fileStorage.exists(name),
+               let fromFile = (try? legacySettings(present: [name], fallback: .bundledDefaults))?[keyPath: entries],
+               !fromFile.isEmpty, fromFile.allSatisfy({ day.contains($0[keyPath: seconds]) })
+            {
+                return .init(entries: fromFile, source: .legacyFile)
+            }
+            if let fromStore = stored?[keyPath: entries], !fromStore.isEmpty {
+                return .init(entries: fromStore, source: .stored)
+            }
+            return nil
+        }
+
+        return RecoverableTherapySettings(
+            basal: schedule(OpenAPS.Settings.basalProfile, \.basal, seconds: \.seconds),
+            carbRatio: schedule(OpenAPS.Settings.carbRatios, \.carbRatio, seconds: \.seconds),
+            sensitivity: schedule(OpenAPS.Settings.insulinSensitivities, \.sensitivity, seconds: \.seconds),
+            target: schedule(OpenAPS.Settings.bgTargets, \.target, seconds: \.seconds)
+        )
+    }
+
+    /// The way out after a failed import: stores `settings`, which the user confirmed, as the active profile's values,
+    /// lifts the block and moves the settings files aside so that the next launch does not import them. The other stored
+    /// profiles and the scheduled switches stay as they are. A throw before the save leaves the profiles blocked.
+    func recover(with settings: TrioTherapyProfile) async throws {
+        var recovered = try await profileStorage.fetchProfiles()
+        let activeName = recovered.activeProfileName ?? TrioTherapyProfile.defaultName
+        recovered.activeProfileName = activeName
+        recovered.activeProfileValues = settings.renamed(activeName)
+
+        try await profileStorage.storeProfilesLiftingBlock(recovered)
+        info(.storage, "Therapy settings confirmed after a failed legacy import")
+
+        for name in Self.files where fileStorage.exists(name) {
+            let failedName = Self.failedName(name)
+            if fileStorage.exists(failedName) {
+                fileStorage.remove(failedName)
+            }
+            fileStorage.rename(name, to: failedName)
+            // A file left in place would be imported on the next launch.
+            if fileStorage.exists(name) {
+                fileStorage.remove(name)
+            }
+            guard !fileStorage.exists(name) else {
+                throw LegacyTherapySettingsImportError.fileNotRemoved(name)
+            }
+        }
     }
 
     /// The settings as the files hold them, glucose values in mg/dL. A file that is not there takes `fallback`'s values.

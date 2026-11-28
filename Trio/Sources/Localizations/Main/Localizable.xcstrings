@@ -1095,6 +1095,9 @@
     "A therapy setting is out of range (%@)." : {
 
     },
+    "Basal rates, carb ratios, insulin sensitivities and glucose targets are all required." : {
+
+    },
     "I understand" : {
 
     },
@@ -1102,6 +1105,12 @@
 
     },
     "No therapy profile is active." : {
+
+    },
+    "The therapy settings are incomplete." : {
+
+    },
+    "The therapy settings are saved, but the old settings file %@ could not be moved aside. Trio will try to import it again on the next launch." : {
 
     },
     "Therapy settings could not be imported" : {
