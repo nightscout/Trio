@@ -465,6 +465,17 @@ extension Notification.Name {
                     presentDevelopmentBranchWarningIfNeeded()
                 }
             }
+            // The warning waits for the therapy settings screens of the legacy import, so raise it as they go away.
+            .onChange(of: showTherapySettingsConfirmation) { _, isShowing in
+                if !isShowing {
+                    presentDevelopmentBranchWarningIfNeeded()
+                }
+            }
+            .onChange(of: showTherapySettingsImportError) { _, isShowing in
+                if !isShowing {
+                    presentDevelopmentBranchWarningIfNeeded()
+                }
+            }
             .developmentBranchWarning(developmentBranchAlerter)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
@@ -494,9 +505,13 @@ extension Notification.Name {
     /// Warns the user if this build did not come from the released `main` branch.
     ///
     /// Held back until Core Data has loaded and onboarding is behind us, so the warning never lands
-    /// on the launch splash or interrupts first-time setup.
+    /// on the launch splash or interrupts first-time setup. It also waits for the therapy settings
+    /// screens of the legacy import.
     @MainActor private func presentDevelopmentBranchWarningIfNeeded() {
         guard initState.complete, !onboardingManager.shouldShowOnboarding else {
+            return
+        }
+        guard !showTherapySettingsConfirmation, !showTherapySettingsImportError else {
             return
         }
 

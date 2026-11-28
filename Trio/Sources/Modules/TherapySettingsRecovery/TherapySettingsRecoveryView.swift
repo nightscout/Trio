@@ -78,7 +78,7 @@ struct TherapySettingsRecoveryView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Trio will use these settings. The basal rates are not sent to your pump.")
+                Text("Trio will use these settings.")
             }
             .alert(
                 model.isRecovered ? "Therapy Settings Saved" : "Unable to Save",
