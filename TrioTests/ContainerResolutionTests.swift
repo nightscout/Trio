@@ -62,4 +62,17 @@ import Testing
                 resolver.resolve(CarbEntryMutationService.self) as AnyObject
         )
     }
+
+    @Test("Resolvers handed to factories are safe to use from any thread") @MainActor func testFactoryResolverThreadSafety() throws {
+        // Home resolves on main through BaseRouter's factory resolver
+        let router = try #require(TrioApp.resolver.resolve(Router.self))
+        let factoryResolver = try #require(Mirror(reflecting: router).descendant("resolver") as? Resolver)
+        // Sharing across threads is the point, Swinject's lock makes it safe
+        nonisolated(unsafe) let resolvers = [TrioApp.resolver, factoryResolver]
+
+        // Enough overlapping resolves to crash reliably if either resolver skips the lock
+        DispatchQueue.concurrentPerform(iterations: 100_000) { i in
+            _ = resolvers[i % 2].resolve(Router.self)
+        }
+    }
 }
