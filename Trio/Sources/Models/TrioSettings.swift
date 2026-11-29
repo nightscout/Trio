@@ -59,6 +59,8 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var showForecastWatch: Bool = false
     /// The watch’s own urgent low alarm sounds through Silent Mode.
     var useCriticalAlertsWatch: Bool = false
+    /// The watch uploads the readings it takes itself (Read on Apple Watch) to Nightscout while the phone's have stopped.
+    var uploadWatchReadingsToNightscout: Bool = false
     var watchComplicationCornerValue: WatchComplicationValue = WatchComplicationDefaults.cornerValue
     var watchComplicationSecondaryValue: WatchComplicationValue = WatchComplicationDefaults.secondaryValue
     var watchComplicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
@@ -328,6 +330,10 @@ extension TrioSettings: Decodable {
 
         if let useCriticalAlertsWatch = try? container.decode(Bool.self, forKey: .useCriticalAlertsWatch) {
             settings.useCriticalAlertsWatch = useCriticalAlertsWatch
+        }
+
+        if let value = try? container.decode(Bool.self, forKey: .uploadWatchReadingsToNightscout) {
+            settings.uploadWatchReadingsToNightscout = value
         }
 
         if let value = try? container.decode(WatchComplicationValue.self, forKey: .watchComplicationCornerValue) {

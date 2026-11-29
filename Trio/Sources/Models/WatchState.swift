@@ -44,6 +44,8 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     var watchSensorConfiguration: Data? = nil
     var watchReadsSensor: Bool = false
     var useCriticalAlertsWatch: Bool = false
+    /// Where the watch uploads its own readings; nil while Upload Watch Readings to Nightscout is off.
+    var watchNightscout: WatchNightscoutCredentials? = nil
     /// The range and color scheme the watch colors its own readings by.
     var glucoseRangeLow: Decimal = 70
     var glucoseRangeHigh: Decimal = 180
@@ -61,6 +63,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         let watchSensorIsEqual = lhs.watchSensorConfiguration == rhs.watchSensorConfiguration &&
             lhs.watchReadsSensor == rhs.watchReadsSensor &&
             lhs.useCriticalAlertsWatch == rhs.useCriticalAlertsWatch &&
+            lhs.watchNightscout == rhs.watchNightscout &&
             lhs.glucoseRangeLow == rhs.glucoseRangeLow &&
             lhs.glucoseRangeHigh == rhs.glucoseRangeHigh &&
             lhs.glucoseRangeTarget == rhs.glucoseRangeTarget &&
@@ -142,6 +145,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         hasher.combine(watchSensorConfiguration)
         hasher.combine(watchReadsSensor)
         hasher.combine(useCriticalAlertsWatch)
+        hasher.combine(watchNightscout)
         hasher.combine(glucoseRangeLow)
         hasher.combine(glucoseRangeHigh)
         hasher.combine(glucoseRangeTarget)
