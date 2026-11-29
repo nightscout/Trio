@@ -111,7 +111,7 @@ import UserNotifications
             TrioAlertCategory.occlusion, .reservoirLow, .reservoirEmpty, .batteryLow, .batteryEmpty,
             .hardwareFault, .deliveryUncertain, .deviceExpirationReminder, .deviceExpired,
             .podShutdownImminent, .suspendTimeExpired, .bolusFailed, .manualTempBasalActive,
-            .notLooping, .sensorFailure, .glucoseDataStale, .algorithmError, .commsTransient
+            .sensorFailure, .glucoseDataStale, .algorithmError, .commsTransient
         ]
     ) func everyAPSCategoryCatalogued(category: TrioAlertCategory) {
         let entry = AlertCatalogRegistry.lookup(

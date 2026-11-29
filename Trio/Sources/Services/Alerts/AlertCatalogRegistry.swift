@@ -365,7 +365,6 @@ private extension AlertCatalogRegistry {
         apsEntry(.deviceExpired, "Device Expired", "Lifecycle", .deviceExpired),
         apsEntry(.podShutdownImminent, "Shutdown Imminent", "Lifecycle", .deviceShutdownImminent),
         apsEntry(.sensorFailure, "Sensor Failure", "Sensor", .cgmReplacementNeeded),
-        apsEntry(.notLooping, "Trio Not Looping", "Algorithm", .notLooping),
         apsEntry(.commsTransient, "Pump Communication Error", "Connectivity", .pumpCommunication)
     ]
 
