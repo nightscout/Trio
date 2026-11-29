@@ -8,9 +8,11 @@ import UIKit
 
 protocol NightscoutManager: GlucoseSource {
     func fetchGlucose(since date: Date) async -> [BloodGlucose]
-    func fetchCarbs() async -> [CarbsEntry]
+    /// Carb entries from Nightscout and the site URL they were fetched from.
+    func fetchCarbs() async -> (entries: [CarbsEntry], siteURL: String?)
     func fetchTempTargets() async -> [TempTarget]
-    func deleteCarbs(withID id: String) async
+    /// Returns false when Nightscout rejected the delete; unconfigured or upload-disabled Nightscout counts as success.
+    func deleteCarbs(withID id: String) async -> Bool
     func deleteInsulin(withID id: String) async
     func deleteGlucose(withID id: String, withDate date: Date) async
     func uploadCarbs() async
@@ -18,7 +20,9 @@ protocol NightscoutManager: GlucoseSource {
     func uploadTempTargets() async
     func uploadProfiles() async throws
     @discardableResult func uploadNoteTreatment(note: String) async -> Bool
-    func importSettings() async -> ScheduledNightscoutProfile?
+    /// Uploads the profile switches and the profile document that have not reached Nightscout yet.
+    func uploadTherapyProfiles() async
+    func importSettings() async -> FetchedNightscoutProfileStore?
     var cgmURL: URL? { get }
 }
 
@@ -30,6 +34,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     @Injected() private var overridesStorage: OverrideStorage!
     @Injected() private var carbsStorage: CarbsStorage!
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
+    @Injected() private var pumpStatusStorage: PumpStatusStorage!
     @Injected() private var storage: FileStorage!
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var broadcaster: Broadcaster!
@@ -37,6 +42,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     @Injected() var healthkitManager: HealthKitManager!
     @Injected() private var bolusCalculationManager: BolusCalculationManager!
     @Injected() private var apsManager: APSManager!
+    @Injected() private var therapyProfileStorage: TherapyProfileStorage!
+    @Injected() private var deviceDataManager: DeviceDataManager!
 
     private let processQueue = DispatchQueue(label: "BaseNetworkManager.processQueue")
     private var ping: TimeInterval?
@@ -68,7 +75,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         case .glucose: await performUploadGlucose()
         case .deviceStatus:
             do { try await performUploadDeviceStatus() }
-            catch { debug(.nightscout, "deviceStatus upload failed: \(error)") }
+            catch { warning(.nightscout, "Device status upload failed", error: error) }
+        case .profiles: await performUploadTherapyProfiles()
         }
     }
 
@@ -89,13 +97,18 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     }
 
     private var nightscoutAPI: NightscoutAPI? {
+        nightscoutSite?.api
+    }
+
+    /// The API for the configured site and the URL string it was built from.
+    private var nightscoutSite: (api: NightscoutAPI, url: String)? {
         guard let urlString = keychain.getValue(String.self, forKey: NightscoutConfig.Config.urlKey),
               let url = URL(string: urlString),
               let secret = keychain.getValue(String.self, forKey: NightscoutConfig.Config.secretKey)
         else {
             return nil
         }
-        return NightscoutAPI(url: url, secret: secret)
+        return (NightscoutAPI(url: url, secret: secret), urlString)
     }
 
     private var lastEnactedDetermination: Determination?
@@ -265,6 +278,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     init(resolver: Resolver) {
         injectServices(resolver)
 
+        NightscoutObjectIdStore.shared.snapshot()
+
         uploadSerializer = NightscoutUploadSerializer { [weak self] pipeline in
             await self?.performUpload(for: pipeline)
         }
@@ -288,17 +303,14 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 self.lastEnactedDetermination = await determinationStorage
                     .getOrefDeterminationNotYetUploadedToNightscout(lastEnactedDeterminationID)
             } catch {
-                debug(
-                    .default,
-                    "\(DebuggingIdentifiers.failed) failed to fetch last enacted determination: \(error)"
-                )
+                warning(.storage, "Failed to fetch last enacted determination", error: error)
             }
         }
     }
 
     private func subscribe() {
         _ = reachabilityManager.startListening(onQueue: processQueue) { status in
-            debug(.nightscout, "Network status: \(status)")
+            debug(.nightscout, "Network reachability changed: \(status)")
         }
     }
 
@@ -379,7 +391,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             }
             return glucose
         } catch {
-            print(error.localizedDescription)
+            warning(.nightscout, "Glucose fetch failed", error: error)
             return []
         }
     }
@@ -406,18 +418,18 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         fetch(nil)
     }
 
-    func fetchCarbs() async -> [CarbsEntry] {
-        guard let nightscout = nightscoutAPI, isNetworkReachable, isDownloadEnabled else {
-            return []
+    func fetchCarbs() async -> (entries: [CarbsEntry], siteURL: String?) {
+        guard let site = nightscoutSite, isNetworkReachable, isDownloadEnabled else {
+            return ([], nil)
         }
 
         let since = carbsStorage.syncDate()
         do {
-            let carbs = try await nightscout.fetchCarbs(sinceDate: since)
-            return carbs
+            let carbs = try await site.api.fetchCarbs(sinceDate: since)
+            return (carbs, site.url)
         } catch {
-            debug(.nightscout, "Error fetching carbs: \(error)")
-            return []
+            warning(.nightscout, "Carbs fetch failed", error: error)
+            return ([], nil)
         }
     }
 
@@ -431,22 +443,21 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             let tempTargets = try await nightscout.fetchTempTargets(sinceDate: since)
             return tempTargets
         } catch {
-            debug(.nightscout, "Error fetching temp targets: \(error)")
+            warning(.nightscout, "Temp targets fetch failed", error: error)
             return []
         }
     }
 
-    func deleteCarbs(withID id: String) async {
-        guard let nightscout = nightscoutAPI, isUploadEnabled else { return }
+    func deleteCarbs(withID id: String) async -> Bool {
+        guard let nightscout = nightscoutAPI, isUploadEnabled else { return true }
 
         do {
             try await nightscout.deleteCarbs(withId: id)
-            debug(.nightscout, "Carbs deleted")
+            debug(.nightscout, "Carb entry deleted")
+            return true
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) Failed to delete Carbs from Nightscout with error: \(error)"
-            )
+            warning(.nightscout, "Carb entry deletion failed", error: error)
+            return false
         }
     }
 
@@ -455,12 +466,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
         do {
             try await nightscout.deleteInsulin(withId: id)
-            debug(.nightscout, "Insulin deleted")
+            debug(.nightscout, "Insulin entry deleted")
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) Failed to delete Insulin from Nightscout with error: \(error)"
-            )
+            warning(.nightscout, "Insulin entry deletion failed", error: error)
         }
     }
 
@@ -469,12 +477,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
         do {
             try await nightscout.deleteGlucose(withId: id, withDate: date)
-            debug(.nightscout, "Glucose deleted")
+            debug(.nightscout, "Glucose entry deleted")
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) Failed to delete Glucose from Nightscout with error: \(error)"
-            )
+            warning(.nightscout, "Glucose entry deletion failed", error: error)
         }
     }
 
@@ -491,9 +496,6 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                     let display: Bool? = last.display
 
                     if let status {
-                        debugPrint(
-                            "NightscoutManager: \(#function) \(DebuggingIdentifiers.succeeded) setup battery from core data successfully"
-                        )
                         return Battery(
                             percent: percent,
                             voltage: voltage,
@@ -502,17 +504,48 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                         )
                     }
                 }
-                debugPrint(
-                    "NightscoutManager: \(#function) \(DebuggingIdentifiers.succeeded) successfully fetched; but no battery data available. Returning fallback default."
-                )
+                debug(.storage, "No pump battery data from the last 30 min")
                 return Battery(percent: nil, voltage: nil, string: BatteryState.error, display: nil)
             } catch {
-                debugPrint(
-                    "NightscoutManager: \(#function) \(DebuggingIdentifiers.failed) failed to setup battery from core data"
-                )
+                warning(.storage, "Pump battery fetch failed", error: error)
                 return Battery(percent: nil, voltage: nil, string: BatteryState.error, display: nil)
             }
         }
+    }
+
+    /// The pump status at upload time, read from the pump manager, or the last stored status without one.
+    private func pumpStatusForUpload() async -> PumpStatus? {
+        guard let liveStatus = apsManager.pumpManager?.status else {
+            return await pumpStatusStorage.lastPumpStatus()
+        }
+        let deliveryState = PumpStatusStored.DeliveryState(liveStatus.basalDeliveryState)
+        let pumpStatus = PumpStatus(deliveryState: deliveryState, bolusing: liveStatus.bolusState != .noBolus, timestamp: Date())
+        // The suspend lookback applies to delivery active since a real date.
+        guard deliveryState == .active, case let .active(deliveryActiveSince) = liveStatus.basalDeliveryState else {
+            return pumpStatus
+        }
+
+        let context = CoreDataStack.shared.newTaskContext()
+        context.name = "pumpStatusForUpload"
+        let eventTypes: [PumpEventStored.EventType] = [.pumpSuspend, .pumpResume, .tempBasal, .bolus]
+        let predicate = NSPredicate(
+            format: "timestamp >= %@ AND type IN %@ AND \(NSPredicate.notScheduledBasal) AND (bolus == nil OR bolus.isExternal == NO)",
+            Date.oneDayAgo as NSDate,
+            eventTypes.map(\.rawValue)
+        )
+        let lastEvent: (type: String, date: Date)? = await context.perform {
+            do {
+                let request = PumpEventStored.fetch(predicate, ascending: false, fetchLimit: 1)
+                guard let event = try context.fetch(request).first, let type = event.type, let date = event.timestamp
+                else { return nil }
+                return (type, date)
+            } catch {
+                warning(.storage, "Pump event fetch for the upload status failed", error: error)
+                return nil
+            }
+        }
+
+        return pumpStatus.includingSuspend(deliveryActiveSince: deliveryActiveSince, lastPumpEvent: lastEvent)
     }
 
     /// Asynchronously uploads the current status to Nightscout, including OpenAPS status, pump status, and uploader details.
@@ -534,7 +567,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     /// - Note: Ensure `nightscoutAPI` is initialized and `isUploadEnabled` is set to `true` before invoking this function.
     private func performUploadDeviceStatus() async throws {
         guard let nightscout = nightscoutAPI, isUploadEnabled else {
-            debug(.nightscout, "NS API not available or upload disabled. Aborting NS Status upload.")
+            debug(.nightscout, "Device status upload skipped: Nightscout not set up or upload disabled")
             return
         }
 
@@ -561,9 +594,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
         // OpenAPS Status
         async let fetchedBattery = fetchBattery()
-        async let fetchedReservoir = Decimal(from: storage.retrieveRawAsync(OpenAPS.Monitor.reservoir) ?? "0")
         async let fetchedIOBEntry = storage.retrieveAsync(OpenAPS.Monitor.iob, as: [IOBEntry].self)
-        async let fetchedPumpStatus = storage.retrieveAsync(OpenAPS.Monitor.status, as: PumpStatus.self)
+        async let fetchedPumpStatus = pumpStatusForUpload()
 
         var (fetchedEnactedDetermination, fetchedSuggestedDetermination) = try await (
             determinationStorage.getOrefDeterminationNotYetUploadedToNightscout(enactedDeterminationID),
@@ -572,10 +604,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
         // Guard to ensure both determinations are not nil
         guard fetchedEnactedDetermination != nil || fetchedSuggestedDetermination != nil else {
-            debug(
-                .nightscout,
-                "Both fetchedEnactedDetermination and fetchedSuggestedDetermination are nil. Aborting NS Status upload."
-            )
+            debug(.nightscout, "Device status upload skipped: no new determination")
             return
         }
 
@@ -657,19 +686,23 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             enacted: settingsManager.settings.dosingMode.automation != .off ? enactedToUpload : nil,
             version: Bundle.main.releaseVersionNumber ?? "Unknown",
             recommendedBolus: recommendedBolus,
-            dosingMode: settingsManager.settings.dosingMode.rawValue
+            dosingMode: settingsManager.settings.dosingMode.rawValue,
+            iobForecast: iob.flatMap { $0.count > 1 ? NightscoutIOBForecast($0) : nil }
         )
 
-        debug(.nightscout, "To be uploaded openapsStatus: \(openapsStatus)")
+        debug(
+            .nightscout,
+            "Device status ready: enacted \(openapsStatus.enacted != nil), suggested \(openapsStatus.suggested != nil), recommended bolus \(recommendedBolus) U"
+        )
 
         // Gather all relevant data for NS Status
         let battery = await fetchedBattery
-        let reservoir = await fetchedReservoir
+        let reservoir = apsManager.pumpManager?.currentReservoir
         let pumpStatus = await fetchedPumpStatus
         let pump = NSPumpStatus(
             clock: Date(),
             battery: battery,
-            reservoir: reservoir != 0xDEAD_BEEF ? reservoir : nil,
+            reservoir: reservoir.flatMap { $0 != 0xDEAD_BEEF ? $0 : nil },
             status: pumpStatus,
             bolusIncrement: bolusIncrement
         )
@@ -690,16 +723,16 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
         do {
             try await nightscout.uploadDeviceStatus(status)
-            debug(.nightscout, "NSDeviceStatus with Determination uploaded")
+            info(.nightscout, "Device status uploaded")
 
             if let enacted = fetchedEnactedDetermination {
                 await updateOrefDeterminationAsUploaded([enacted])
-                debug(.nightscout, "Flagged last fetched enacted determination as uploaded")
+                debug(.nightscout, "Enacted determination marked as uploaded")
             }
 
             if let suggested = fetchedSuggestedDetermination {
                 await updateOrefDeterminationAsUploaded([suggested])
-                debug(.nightscout, "Flagged last fetched suggested determination as uploaded")
+                debug(.nightscout, "Suggested determination marked as uploaded")
             }
 
             if let lastEnactedDetermination = fetchedEnactedDetermination {
@@ -710,7 +743,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 self.lastSuggestedDetermination = lastSuggestedDetermination
             }
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Device status upload failed", error: error)
         }
     }
 
@@ -731,9 +764,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark determinations as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -745,63 +776,26 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                     OpenAPS.Settings.insulinSensitivities,
                     as: InsulinSensitivities.self
                 ) else {
-                    debug(.nightscout, "NightscoutManager uploadProfile: error loading insulinSensitivities")
+                    warning(.nightscout, "Profile upload skipped: insulin sensitivities could not be loaded")
                     return
                 }
                 guard let targets = await storage.retrieveAsync(OpenAPS.Settings.bgTargets, as: BGTargets.self) else {
-                    debug(.nightscout, "NightscoutManager uploadProfile: error loading bgTargets")
+                    warning(.nightscout, "Profile upload skipped: glucose targets could not be loaded")
                     return
                 }
                 guard let carbRatios = await storage.retrieveAsync(OpenAPS.Settings.carbRatios, as: CarbRatios.self) else {
-                    debug(.nightscout, "NightscoutManager uploadProfile: error loading carbRatios")
+                    warning(.nightscout, "Profile upload skipped: carb ratios could not be loaded")
                     return
                 }
                 guard let basalProfile = await storage.retrieveAsync(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
                 else {
-                    debug(.nightscout, "NightscoutManager uploadProfile: error loading basalProfile")
+                    warning(.nightscout, "Profile upload skipped: basal profile could not be loaded")
                     return
                 }
 
-                let shouldParseToMmolL = settingsManager.settings.units == .mmolL
-
-                let sens = sensitivities.sensitivities.map { item in
-                    NightscoutTimevalue(
-                        time: String(item.start.prefix(5)),
-                        value: !shouldParseToMmolL ? item.sensitivity : item.sensitivity.asMmolL,
-                        timeAsSeconds: item.offset * 60
-                    )
-                }
-                let targetLow = targets.targets.map { item in
-                    NightscoutTimevalue(
-                        time: String(item.start.prefix(5)),
-                        value: !shouldParseToMmolL ? item.low : item.low.asMmolL,
-                        timeAsSeconds: item.offset * 60
-                    )
-                }
-                let targetHigh = targets.targets.map { item in
-                    NightscoutTimevalue(
-                        time: String(item.start.prefix(5)),
-                        value: !shouldParseToMmolL ? item.high : item.high.asMmolL,
-                        timeAsSeconds: item.offset * 60
-                    )
-                }
-                let cr = carbRatios.schedule.map { item in
-                    NightscoutTimevalue(
-                        time: String(item.start.prefix(5)),
-                        value: item.ratio,
-                        timeAsSeconds: item.offset * 60
-                    )
-                }
-                let basal = basalProfile.map { item in
-                    NightscoutTimevalue(
-                        time: String(item.start.prefix(5)),
-                        value: item.rate,
-                        timeAsSeconds: item.minutes * 60
-                    )
-                }
-
+                let units = settingsManager.settings.units
                 let nsUnits: String = {
-                    switch settingsManager.settings.units {
+                    switch units {
                     case .mgdL:
                         return "mg/dl"
                     case .mmolL:
@@ -809,28 +803,30 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                     }
                 }()
 
-                var carbsHr: Decimal = 0
-                if let isf = sensitivities.sensitivities.map(\.sensitivity).first,
-                   let cr = carbRatios.schedule.map(\.ratio).first,
-                   isf > 0, cr > 0
-                {
-                    carbsHr = settingsManager.preferences.min5mCarbimpact * 12 / isf * cr
-                    carbsHr = Decimal(round(Double(carbsHr) * 10.0)) / 10
-                }
-
-                let scheduledProfile = ScheduledNightscoutProfile(
-                    dia: settingsManager.pumpSettings.insulinActionCurve,
-                    carbs_hr: Int(carbsHr),
-                    delay: 0,
-                    timezone: TimeZone.current.identifier,
-                    target_low: targetLow,
-                    target_high: targetHigh,
-                    sens: sens,
-                    basal: basal,
-                    carbratio: cr,
-                    units: nsUnits
+                let storedProfiles = try await therapyProfileStorage.fetchProfiles()
+                let activeProfile = TrioTherapyProfile(
+                    name: storedProfiles.activeProfileName ?? TrioTherapyProfile.defaultName,
+                    basalProfile: basalProfile,
+                    carbRatios: carbRatios,
+                    insulinSensitivities: sensitivities,
+                    bgTargets: targets
                 )
-                let defaultProfile = "default"
+                let store = ScheduledNightscoutProfile.store(
+                    profiles: storedProfiles.inactiveProfiles + [activeProfile],
+                    units: units,
+                    dia: settingsManager.pumpSettings.insulinActionCurve,
+                    min5mCarbimpact: settingsManager.preferences.min5mCarbimpact,
+                    timezone: TimeZone.current.identifier
+                )
+                let defaultProfile = activeProfile.storeKey
+                let scheduledSwitches = storedProfiles.scheduledSwitches.withStoreKeys
+                let profileEditLimits = NightscoutProfileEditLimits(
+                    units: units,
+                    basalLimits: TherapyBasalLimits(
+                        pumpManager: deviceDataManager.pumpManager,
+                        maxBasal: settingsManager.pumpSettings.maxBasal
+                    )
+                )
 
                 let now = Date()
 
@@ -840,6 +836,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 let presetOverrides = try await overridesStorage.getPresetOverridesForNightscout()
                 let teamID = Bundle.main.object(forInfoDictionaryKey: "TeamID") as? String ?? ""
                 let expireDate = BuildDetails.shared.calculateExpirationDate()
+                let remoteCommands = TrioRemoteControl.CommandType.supported.map(\.rawValue)
 
                 let profileStore = NightscoutProfileStore(
                     defaultProfile: defaultProfile,
@@ -847,47 +844,54 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                     mills: Int(now.timeIntervalSince1970) * 1000,
                     units: nsUnits,
                     enteredBy: NightscoutTreatment.local,
-                    store: [defaultProfile: scheduledProfile],
+                    store: store,
                     bundleIdentifier: bundleIdentifier,
                     deviceToken: deviceToken,
                     isAPNSProduction: isAPNSProduction,
                     overridePresets: presetOverrides,
                     teamID: teamID,
-                    expirationDate: expireDate
+                    expirationDate: expireDate,
+                    remoteCommands: remoteCommands,
+                    profileEditLimits: profileEditLimits,
+                    scheduledSwitches: scheduledSwitches,
+                    scheduledSwitchesFingerprint: scheduledSwitches.fingerprint
                 )
 
                 guard let nightscout = nightscoutAPI, isNetworkReachable else {
                     if !isNetworkReachable {
-                        debug(.nightscout, "Network issues; aborting upload")
+                        debug(.nightscout, "Profile upload skipped: network unreachable")
+                    } else {
+                        debug(.nightscout, "Profile upload skipped: Nightscout not set up")
                     }
-                    debug(.nightscout, "Nightscout API service not available; aborting upload")
                     return
                 }
 
                 try await nightscout.uploadProfile(profileStore)
+                try await therapyProfileStorage.markProfilesUploaded(storedProfiles)
 
                 BuildDetails.shared.recordUploadedExpireDate(expireDate: expireDate)
+                BuildDetails.shared.recordUploadedRemoteCommands(remoteCommands)
 
-                debug(.nightscout, "Profile uploaded")
+                info(.nightscout, "Profile uploaded")
             } catch {
-                debug(.nightscout, "NightscoutManager uploadProfile: \(error)")
+                warning(.nightscout, "Profile upload failed", error: error)
                 throw error
             }
         } else {
-            debug(.nightscout, "Upload to NS disabled; aborting profile uploaded")
+            debug(.nightscout, "Profile upload skipped: upload disabled")
         }
     }
 
-    func importSettings() async -> ScheduledNightscoutProfile? {
+    func importSettings() async -> FetchedNightscoutProfileStore? {
         guard let nightscout = nightscoutAPI else {
-            debug(.nightscout, "NS API not available. Aborting NS Status upload.")
+            debug(.nightscout, "Settings import skipped: Nightscout not set up")
             return nil
         }
 
         do {
             return try await nightscout.importSettings()
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Settings import failed", error: error)
             return nil
         }
     }
@@ -897,10 +901,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             try await uploadGlucose(glucoseStorage.getGlucoseNotYetUploadedToNightscout())
             try await uploadNonCoreDataTreatments(glucoseStorage.getCGMStateNotYetUploadedToNightscout())
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) failed to upload glucose with error: \(error)"
-            )
+            warning(.nightscout, "Failed to load pending glucose for upload", error: error)
         }
     }
 
@@ -908,10 +909,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         do {
             try await uploadPumpHistory(pumpHistoryStorage.getPumpHistoryNotYetUploadedToNightscout())
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) failed to upload pump history with error: \(error)"
-            )
+            warning(.nightscout, "Failed to load pending pump history for upload", error: error)
         }
     }
 
@@ -924,10 +922,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             try await uploadCarbs(carbsStorage.getCarbsNotYetUploadedToNightscout())
             try await uploadCarbs(carbsStorage.getFPUsNotYetUploadedToNightscout())
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) failed to upload carbs with error: \(error)"
-            )
+            warning(.nightscout, "Failed to load pending carbs for upload", error: error)
         }
     }
 
@@ -940,10 +935,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             try await uploadOverrides(overridesStorage.getOverridesNotYetUploadedToNightscout())
             try await uploadOverrideRuns(overridesStorage.getOverrideRunsNotYetUploadedToNightscout())
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) failed to upload overrides with error: \(error)"
-            )
+            warning(.nightscout, "Failed to load pending overrides for upload", error: error)
         }
     }
 
@@ -956,10 +948,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             try await uploadTempTargets(await tempTargetsStorage.getTempTargetsNotYetUploadedToNightscout())
             try await uploadTempTargetRuns(await tempTargetsStorage.getTempTargetRunsNotYetUploadedToNightscout())
         } catch {
-            debug(
-                .nightscout,
-                "\(DebuggingIdentifiers.failed) failed to upload temp targets with error: \(error)"
-            )
+            warning(.nightscout, "Failed to load pending temp targets for upload", error: error)
         }
     }
 
@@ -977,9 +966,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             // If successful, update the isUploadedToNS property of the GlucoseStored objects
             await updateGlucoseAsUploaded(glucose)
 
-            debug(.nightscout, "Glucose uploaded")
+            info(.nightscout, "Uploaded \(glucose.count) glucose values")
         } catch {
-            debug(.nightscout, "Upload of glucose failed: \(error)")
+            warning(.nightscout, "Upload of \(glucose.count) glucose values failed", error: error)
         }
     }
 
@@ -1000,9 +989,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark glucose as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -1018,29 +1005,43 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 try await nightscout.uploadTreatments(Array(chunk))
             }
 
-            debug(.nightscout, "Treatments uploaded")
+            info(.nightscout, "Uploaded \(treatments.count) treatments")
             return true
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Upload of \(treatments.count) treatments failed", error: error)
             return false
         }
     }
 
     private func uploadPumpHistory(_ treatments: [NightscoutTreatment]) async {
-        guard !treatments.isEmpty, let nightscout = nightscoutAPI, isUploadEnabled else {
+        guard !treatments.isEmpty, let site = nightscoutSite, isUploadEnabled else {
             return
         }
 
         do {
             for chunk in treatments.chunks(ofCount: 100) {
-                try await nightscout.uploadTreatments(Array(chunk))
+                let response = try await site.api.uploadTreatments(Array(chunk))
+                let bolusIds = Set(chunk.filter { $0.insulin != nil }.compactMap(\.id))
+                NightscoutObjectIdStore.shared.record(
+                    NightscoutObjectIdCache.mappings(fromUploadResponse: response, localIds: bolusIds),
+                    fromSite: site.url
+                )
             }
+            await resolveMissingObjectIds(localIds: treatments.filter { $0.insulin != nil }.compactMap(\.id), site: site)
 
             await updatePumpEventStoredsAsUploaded(treatments)
 
-            debug(.nightscout, "Treatments uploaded")
+            info(.nightscout, "Uploaded \(treatments.count) pump events")
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Upload of \(treatments.count) pump events failed", error: error)
+        }
+    }
+
+    /// Looks up on `site` the `_id`s an upload response did not return, by the uploaded local ids.
+    private func resolveMissingObjectIds(localIds: [String], site: (api: NightscoutAPI, url: String)) async {
+        let createdSince = Date().addingTimeInterval(-NightscoutObjectIdCache.retention)
+        await NightscoutObjectIdStore.shared.resolveMissing(localIds: localIds, fromSite: site.url) { localId in
+            try await site.api.fetchObjectId(forLocalId: localId, createdSince: createdSince)
         }
     }
 
@@ -1073,9 +1074,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark pump events as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -1085,6 +1084,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         switch event.type {
         case PumpEventStored.EventType.bolus.rawValue:
             return treatment.insulin == event.bolus?.amount as Decimal?
+                && (treatment.isProgrammedByPumpUI ?? false) == (event.bolus?.isProgrammedByPumpUI ?? false)
         case PumpEventStored.EventType.tempBasal.rawValue:
             return treatment.rate == event.tempBasal?.rate as Decimal?
                 && treatment.duration == Int(event.tempBasal?.duration ?? 0)
@@ -1094,21 +1094,26 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     }
 
     private func uploadCarbs(_ treatments: [NightscoutTreatment]) async {
-        guard !treatments.isEmpty, let nightscout = nightscoutAPI, isUploadEnabled else {
+        guard !treatments.isEmpty, let site = nightscoutSite, isUploadEnabled else {
             return
         }
 
         do {
             for chunk in treatments.chunks(ofCount: 100) {
-                try await nightscout.uploadTreatments(Array(chunk))
+                let response = try await site.api.uploadTreatments(Array(chunk))
+                NightscoutObjectIdStore.shared.record(
+                    NightscoutObjectIdCache.mappings(fromUploadResponse: response, localIds: Set(chunk.compactMap(\.id))),
+                    fromSite: site.url
+                )
             }
+            await resolveMissingObjectIds(localIds: treatments.compactMap(\.id), site: site)
 
             // If successful, update the isUploadedToNS property of the CarbEntryStored objects
             await updateCarbsAsUploaded(treatments)
 
-            debug(.nightscout, "Treatments uploaded")
+            info(.nightscout, "Uploaded \(treatments.count) carb entries")
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Upload of \(treatments.count) carb entries failed", error: error)
         }
     }
 
@@ -1129,9 +1134,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark carb entries as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -1167,9 +1170,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             // If successful, update the isUploadedToNS property of the OverrideStored objects
             await updateOverridesAsUploaded(processedOverrides)
 
-            debug(.nightscout, "Overrides uploaded")
+            info(.nightscout, "Uploaded \(processedOverrides.count) overrides")
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Upload of \(overrides.count) overrides failed", error: error)
         }
     }
 
@@ -1190,9 +1193,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark overrides as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -1225,9 +1226,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             // If successful, update the isUploadedToNS property of the OverrideRunStored objects
             await updateOverrideRunsAsUploaded(overrideRuns)
 
-            debug(.nightscout, "Overrides uploaded")
+            info(.nightscout, "Uploaded \(processedOverrideRuns.count) override runs")
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Upload of \(overrideRuns.count) override runs failed", error: error)
         }
     }
 
@@ -1248,9 +1249,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark override runs as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -1268,9 +1267,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             // If successful, update the isUploadedToNS property of the TempTargetStored objects
             await updateTempTargetsAsUploaded(tempTargets)
 
-            debug(.nightscout, "Temp Targets uploaded")
+            info(.nightscout, "Uploaded \(tempTargets.count) temp targets")
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Upload of \(tempTargets.count) temp targets failed", error: error)
         }
     }
 
@@ -1291,9 +1290,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS for TempTargetStored: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark temp targets as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -1311,9 +1308,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             // If successful, update the isUploadedToNS property of the TempTargetRunStored objects
             await updateTempTargetRunsAsUploaded(tempTargetRuns)
 
-            debug(.nightscout, "Temp Target Runs uploaded")
+            info(.nightscout, "Uploaded \(tempTargetRuns.count) temp target runs")
         } catch {
-            debug(.nightscout, String(describing: error))
+            warning(.nightscout, "Upload of \(tempTargetRuns.count) temp target runs failed", error: error)
         }
     }
 
@@ -1334,9 +1331,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to update isUploadedToNS for TempTargetRunStored: \(error.userInfo)"
-                )
+                warning(.storage, "Failed to mark temp target runs as uploaded to Nightscout", error: error)
             }
         }
     }
@@ -1360,6 +1355,37 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 //            await uploadTreatments([noteTreatment], fileToSave: OpenAPS.Nightscout.uploadedNotes)
         }
         return false
+    }
+
+    func uploadTherapyProfiles() async {
+        await uploadSerializer.run(.profiles)
+    }
+
+    private func performUploadTherapyProfiles() async {
+        do {
+            for profileSwitch in try await therapyProfileStorage.profileSwitchesNotYetUploaded() {
+                let profileName = profileSwitch.name == TrioTherapyProfile.defaultName
+                    ? TrioTherapyProfile.defaultStoreKey : profileSwitch.name
+                let treatment = NightscoutTreatment(
+                    duration: 0,
+                    eventType: .nsProfileSwitch,
+                    createdAt: profileSwitch.date,
+                    enteredBy: NightscoutTreatment.local,
+                    notes: profileSwitch.trigger?.nightscoutNote,
+                    targetTop: nil,
+                    targetBottom: nil,
+                    profile: profileName
+                )
+                guard await uploadNonCoreDataTreatments([treatment]) else { return }
+                try await therapyProfileStorage.markSwitchUploaded(profileSwitch)
+                info(.nightscout, "Profile switch of \(profileSwitch.date) uploaded")
+            }
+            if try await therapyProfileStorage.profilesNotYetUploaded() {
+                try await uploadProfiles()
+            }
+        } catch {
+            warning(.nightscout, "Therapy profile upload failed", error: error)
+        }
     }
 }
 

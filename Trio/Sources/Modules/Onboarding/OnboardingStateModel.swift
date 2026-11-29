@@ -19,6 +19,7 @@ extension Onboarding {
         @ObservationIgnored @Injected() var notificationsManager: UserNotificationsManager!
         @ObservationIgnored @Injected() var bluetoothManager: BluetoothStateManager!
         @ObservationIgnored @Injected() var apsManager: APSManager!
+        @ObservationIgnored @Injected() var therapyProfileManager: TherapyProfileManager!
 
         private let settingsProvider = PickerSettingsProvider.shared
 
@@ -49,7 +50,7 @@ extension Onboarding {
 
                 // Expect exactly 2 entries: "logs" and the preferences file
                 guard contents.count == 2 else {
-                    debug(.default, "Trio install is not fresh; returning user.")
+                    debug(.settings, "Existing install")
                     return false
                 }
 
@@ -58,12 +59,12 @@ extension Onboarding {
                 let actualSet = Set(contents)
 
                 let isFreshInstall = expectedSet == actualSet
-                debug(.default, "Trio install is fresh; new user.")
+                debug(.settings, isFreshInstall ? "Fresh install" : "Existing install")
 
                 return isFreshInstall
 
             } catch {
-                debug(.default, "Cannot determine Initial Build State. Failed to read documents directory: \(error)")
+                warning(.settings, "Reading documents directory to detect a fresh install failed", error: error)
                 return false
             }
         }
@@ -80,6 +81,11 @@ extension Onboarding {
         var isConnectedToNS: Bool = false
         var nightscoutImportError: NightscoutImportError?
         var nightscoutImportStatus: ImportStatus = .none
+        /// The profiles of the imported Nightscout profile document, stored when onboarding completes.
+        @ObservationIgnored var importedTherapyProfiles: NightscoutProfileImport?
+        var skippedImportedProfiles: [NightscoutProfileImport.Skipped] = []
+        /// Moves on from the import step once the skipped profiles are acknowledged.
+        @ObservationIgnored var continueAfterImport: (() -> Void)?
         var isUploadEnabled: Bool = true
         var uploadGlucose: Bool = true
         var uploadCGMSensorStates: Bool = true
@@ -314,7 +320,7 @@ extension Onboarding {
                 let newTimeIndex = closestIndex(for: originalTime, in: basalProfileTimeValues)
 
                 if safeRateIndex != item.rateIndex {
-                    debug(.default, "⚠️ rateIndex \(item.rateIndex) out of bounds; clamped to \(safeRateIndex)")
+                    warning(.settings, "Basal rate index \(item.rateIndex) out of range, clamped to \(safeRateIndex)")
                 }
 
                 return BasalProfileEditor.Item(rateIndex: newRateIndex, timeIndex: newTimeIndex)
@@ -699,6 +705,23 @@ extension Onboarding {
             saveBasalProfile()
             saveCarbRatios()
             saveISFValues()
+            saveImportedTherapyProfiles()
+        }
+
+        /// Stores the profiles imported from Nightscout. The active one holds the therapy settings saved above.
+        func saveImportedTherapyProfiles() {
+            guard nightscoutImportOption == .useImport, let imported = importedTherapyProfiles else { return }
+            Task {
+                do {
+                    try await therapyProfileManager.replaceProfiles(
+                        imported.profiles,
+                        activeProfileName: imported.activeProfileName,
+                        scheduledSwitches: imported.scheduledSwitches
+                    )
+                } catch {
+                    warning(.settings, "Storing the therapy profiles imported from Nightscout failed", error: error)
+                }
+            }
         }
 
         /// Applies the selected glucose units to the app's settings.

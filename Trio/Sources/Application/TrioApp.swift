@@ -35,7 +35,7 @@ extension Notification.Name {
     let initState = InitState()
 
     @State private var appState = AppState()
-    @StateObject private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
+    @State private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
     @State private var showLoadingView = true
     @State private var showLoadingError = false
     @State private var showOnboardingCompletedSplash = false
@@ -128,6 +128,7 @@ extension Notification.Name {
     }
 
     init() {
+        TrioLogger.install(AppLogStore.shared)
         FileProtectionFixer.fixFlagFileProtectionForPropertyPersistentFlags() // TODO: ‼️ REMOVE ME BEFORE PUBLIC BETA / RELEASE
 
         let notificationCenter = Foundation.NotificationCenter.default
@@ -153,10 +154,6 @@ extension Notification.Name {
             showOnboardingCompletedSplash = true
         }
 
-        let submodulesInfo = BuildDetails.shared.submodules.map { key, value in
-            "\(key): \(value.branch) \(value.commitSHA)"
-        }.joined(separator: ", ")
-
         /// The current development version of the app.
         ///
         /// Follows a semantic pattern where release versions are like `0.5.0`, and
@@ -171,9 +168,13 @@ extension Notification.Name {
         /// If the dev version is unavailable, `"unknown"` is returned.
         let devVersion = Bundle.main.appDevVersion ?? "unknown"
 
-        debug(
-            .default,
-            "Trio Started: v\(devVersion)(\(Bundle.main.buildVersionNumber ?? "")) [buildDate: \(String(describing: BuildDetails.shared.buildDate()))] [buildExpires: \(String(describing: BuildDetails.shared.calculateExpirationDate()))] [Branch: \(BuildDetails.shared.branchAndSha)] [submodules: \(submodulesInfo)]"
+        // Submodules can change between launches within one exported window
+        let submodules = BuildDetails.shared.submodules.sorted { $0.key < $1.key }
+            .map { "\($0.key) \($0.value.commitSHA.prefix(7))" }
+            .joined(separator: ", ")
+        info(
+            .lifecycle,
+            "Trio started: v\(devVersion) (\(Bundle.main.buildVersionNumber ?? "")) \(BuildDetails.shared.branchAndSha); \(submodules)"
         )
         // Fix bug in iOS 18 related to the translucent tab bar
         configureTabBarAppearance()
@@ -196,6 +197,7 @@ extension Notification.Name {
                 await Task { @MainActor in
                     // Only load services after successful Core Data initialization
                     loadServices()
+                    await resolver.resolve(TherapyProfileManager.self)?.completeInterruptedSwitch()
 
                     // Clear the persistentHistory and the NSManagedObjects that are older than 90 days every time the app starts
                     cleanupOldData()
@@ -212,14 +214,13 @@ extension Notification.Name {
                     do {
                         try await BuildDetails.shared.handleExpireDateChange()
                     } catch {
-                        debug(.default, "Failed to handle expire date change: \(error)")
+                        warning(.nightscout, "Uploading profile after build change failed", error: error)
                     }
+                    requestNightscoutUpload([.profiles], source: "TrioApp")
+                    await resolver.resolve(TherapyProfileManager.self)?.runDueScheduledSwitch()
                 }.value
-            } catch {
-                debug(
-                    .coreData,
-                    "\(DebuggingIdentifiers.failed) Failed to initialize Core Data Stack: \(error)"
-                )
+            } catch let initError {
+                error(.storage, "Core Data stack could not be initialized", error: initError)
 
                 await MainActor.run {
                     self.initState.error = true
@@ -238,21 +239,21 @@ extension Notification.Name {
         } catch {
             importErrors
                 .append(String(localized: "Failed to import glucose history."))
-            debug(.coreData, "❌ Failed to import JSON-based Glucose History: \(error)")
+            warning(.storage, "Importing legacy glucose history failed", error: error)
         }
 
         do {
             try await importer.importPumpHistoryIfNeeded()
         } catch {
             importErrors.append(String(localized: "Failed to import pump history."))
-            debug(.coreData, "❌ Failed to import JSON-based Pump History: \(error)")
+            warning(.storage, "Importing legacy pump history failed", error: error)
         }
 
         do {
             try await importer.importCarbHistoryIfNeeded()
         } catch {
             importErrors.append(String(localized: "Failed to import algorithm data."))
-            debug(.coreData, "❌ Failed to import JSON-based Carb History: \(error)")
+            warning(.storage, "Importing legacy carb history failed", error: error)
         }
 
         do {
@@ -262,7 +263,7 @@ extension Notification.Name {
                 .append(
                     String(localized: "Migration of JSON-based OpenAPS Determination Data failed: \(error.localizedDescription)")
                 )
-            debug(.coreData, "❌ Failed to import JSON-based OpenAPS Determination Data: \(error)")
+            warning(.storage, "Importing legacy determinations failed", error: error)
         }
 
         initState.migrationErrors = importErrors
@@ -389,6 +390,7 @@ extension Notification.Name {
             .onChange(of: showLoadingView) { _, isLoading in
                 if !isLoading {
                     presentDevelopmentBranchWarningIfNeeded()
+                    requestAlarmAuthorizationIfNeeded()
                 }
             }
             // A first-time user is still in onboarding when the loading screen goes away, so the
@@ -401,7 +403,7 @@ extension Notification.Name {
             .developmentBranchWarning(developmentBranchAlerter)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
-            debug(.default, "APPLICATION PHASE: \(newScenePhase)")
+            info(.lifecycle, "Scene phase changed to \(newScenePhase)")
 
             /// If the App goes to the background we should ensure that all the changes are saved from the viewContext to the Persistent Container
             if newScenePhase == .background {
@@ -416,6 +418,7 @@ extension Notification.Name {
                     AppVersionChecker.shared.checkAndNotifyVersionStatus(in: rootVC)
                 }
                 presentDevelopmentBranchWarningIfNeeded()
+                requestAlarmAuthorizationIfNeeded()
                 if initState.complete {
                     performCleanupIfNecessary()
                 }
@@ -433,6 +436,16 @@ extension Notification.Name {
         }
 
         developmentBranchAlerter.alertIfNeeded()
+    }
+
+    /// Onboarding asks for AlarmKit, but users who onboarded before it existed were never asked,
+    /// leaving critical alarms on the in-app audio fallback. No-op once decided or below iOS 26.
+    @MainActor private func requestAlarmAuthorizationIfNeeded() {
+        guard initState.complete, !onboardingManager.shouldShowOnboarding else {
+            return
+        }
+
+        Task { await CriticalAlertAlarmScheduler.requestAuthorization() }
     }
 
     func configureTabBarAppearance() {
@@ -500,6 +513,7 @@ extension Notification.Name {
         async let determinationDeletion: () = coreDataStack
             .batchDeleteOlderThan(OrefDetermination.self, dateKey: "deliverAt", days: 90)
         async let batteryDeletion: () = coreDataStack.batchDeleteOlderThan(OpenAPS_Battery.self, dateKey: "date", days: 90)
+        async let pumpStatusDeletion: () = resolver.resolve(PumpStatusStorage.self)!.deleteStatuses(olderThan: 90)
         async let carbEntryDeletion: () = coreDataStack.batchDeleteOlderThan(CarbEntryStored.self, dateKey: "date", days: 90)
         async let forecastDeletion: () = coreDataStack.batchDeleteOlderThan(Forecast.self, dateKey: "date", days: 2)
         async let forecastValueDeletion: () = coreDataStack.batchDeleteOlderThan(
@@ -513,6 +527,8 @@ extension Notification.Name {
             .batchDeleteOlderThan(OverrideStored.self, dateKey: "date", days: 3, isPresetKey: "isPreset")
         async let overrideRunDeletion: () = coreDataStack
             .batchDeleteOlderThan(OverrideRunStored.self, dateKey: "startDate", days: 3)
+        async let profileSwitchDeletion: () = coreDataStack
+            .batchDeleteOlderThan(TherapyProfileSwitchStored.self, dateKey: "date", days: 90)
 
         // Await each task to ensure they are all completed
         try await glucoseDeletion
@@ -522,11 +538,13 @@ extension Notification.Name {
         try await tempBasalDeletion
         try await determinationDeletion
         try await batteryDeletion
+        await pumpStatusDeletion
         try await carbEntryDeletion
         try await forecastDeletion
         try await forecastValueDeletion
         try await overrideDeletion
         try await overrideRunDeletion
+        try await profileSwitchDeletion
     }
 
     private func handleURL(_ url: URL) {
