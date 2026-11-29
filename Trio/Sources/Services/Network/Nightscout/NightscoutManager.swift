@@ -984,10 +984,18 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         guard settingsManager.settings.uploadWatchReadingsToNightscout,
               let oldest = glucose.map(\.dateString).min()
         else { return glucose }
-        let sameReading: TimeInterval = 150
-        let existing = try await nightscout.fetchLastGlucose(sinceDate: oldest.addingTimeInterval(-sameReading))
+        let existing = try await nightscout.fetchLastGlucose(sinceDate: oldest.addingTimeInterval(-Self.sameReading))
             .map(\.dateString)
-        return glucose.filter { reading in
+        return Self.readings(glucose, notIn: existing)
+    }
+
+    /// Nightscout has the reading when it has one this close: the watch's copy of a reading carries a timestamp a few
+    /// seconds apart from the phone's, and readings are 5 minutes apart.
+    static let sameReading: TimeInterval = 150
+
+    /// The readings with no entry in `existing` within `sameReading`.
+    static func readings(_ glucose: [BloodGlucose], notIn existing: [Date]) -> [BloodGlucose] {
+        glucose.filter { reading in
             !existing.contains { abs($0.timeIntervalSince(reading.dateString)) < sameReading }
         }
     }
