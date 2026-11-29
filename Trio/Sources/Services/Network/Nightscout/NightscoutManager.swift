@@ -959,17 +959,36 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         }
 
         do {
+            let new = try await readingsNightscoutLacks(glucose, nightscout: nightscout)
+
             // Upload in Batches of 100
-            for chunk in glucose.chunks(ofCount: 100) {
+            for chunk in new.chunks(ofCount: 100) {
                 try await nightscout.uploadGlucose(Array(chunk))
             }
 
             // If successful, update the isUploadedToNS property of the GlucoseStored objects
             await updateGlucoseAsUploaded(glucose)
 
-            info(.nightscout, "Uploaded \(glucose.count) glucose values")
+            info(.nightscout, "Uploaded \(new.count) glucose values" + (new.count < glucose.count ?
+                    ", \(glucose.count - new.count) already in Nightscout from the watch" : ""))
         } catch {
             warning(.nightscout, "Upload of \(glucose.count) glucose values failed", error: error)
+        }
+    }
+
+    /// While the watch uploads the readings it takes itself (Upload Watch Readings to Nightscout), the readings
+    /// Nightscout doesn't have yet: one the watch uploaded while the phone's readings had stopped comes back to the
+    /// phone as the sensor's backfill, with a timestamp a few seconds apart, and Nightscout would keep both. Without
+    /// that setting, all of them, without asking Nightscout.
+    private func readingsNightscoutLacks(_ glucose: [BloodGlucose], nightscout: NightscoutAPI) async throws -> [BloodGlucose] {
+        guard settingsManager.settings.uploadWatchReadingsToNightscout,
+              let oldest = glucose.map(\.dateString).min()
+        else { return glucose }
+        let sameReading: TimeInterval = 150
+        let existing = try await nightscout.fetchLastGlucose(sinceDate: oldest.addingTimeInterval(-sameReading))
+            .map(\.dateString)
+        return glucose.filter { reading in
+            !existing.contains { abs($0.timeIntervalSince(reading.dateString)) < sameReading }
         }
     }
 
