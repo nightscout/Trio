@@ -718,7 +718,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             device: NightscoutTreatment.local,
             openaps: openapsStatus,
             pump: pump,
-            uploader: uploader
+            uploader: uploader,
+            watchBattery: WatchBattery.latest
         )
 
         do {
