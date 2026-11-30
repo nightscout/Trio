@@ -7,17 +7,18 @@ import Swinject
 protocol BolusSafetyValidator {
     /// Max bolus, max IOB, and the recent-bolus 20% check over the last
     /// `BolusSafetyEvaluator.recentBolusWindowMinutes`.
+    func validate(bolusAmount: Decimal) async throws -> BolusSafetyResult
+    /// Max bolus and max IOB only, for callers that check recent treatments themselves, and for Watch boluses,
+    /// which are entered by hand like those on the main bolus screen.
     /// - Parameter overriding: checks the user has seen fail and chosen to bolus through. Only checks whose
     ///   `canBeOverridden` is true are skipped.
-    func validate(bolusAmount: Decimal, overriding: Set<BolusSafetyCheck>) async throws -> BolusSafetyResult
-    /// Max bolus and max IOB only, for callers that check recent treatments themselves.
-    func validateLimits(bolusAmount: Decimal) -> BolusSafetyResult
+    func validateLimits(bolusAmount: Decimal, overriding: Set<BolusSafetyCheck>) -> BolusSafetyResult
     func fetchTotalRecentBolusAmount(since date: Date) async throws -> Decimal
 }
 
 extension BolusSafetyValidator {
-    func validate(bolusAmount: Decimal) async throws -> BolusSafetyResult {
-        try await validate(bolusAmount: bolusAmount, overriding: [])
+    func validateLimits(bolusAmount: Decimal) -> BolusSafetyResult {
+        validateLimits(bolusAmount: bolusAmount, overriding: [])
     }
 }
 
@@ -33,9 +34,9 @@ enum BolusSafetyCheck: String, CaseIterable {
         self != .maxBolus
     }
 
-    /// How long a user's confirmation past a failed check stays valid. It matches the recent-bolus window, so the
-    /// reason the user saw is at most about one loop cycle old.
-    static let overrideLifetimeMinutes = BolusSafetyEvaluator.recentBolusWindowMinutes
+    /// How long a user's confirmation past a failed check stays valid: about one loop cycle, so the IOB behind the
+    /// reason the user saw is still current.
+    static let overrideLifetimeMinutes = 6
 
     /// The checks a user confirmed to bolus through, or none if the confirmation has expired, so that every check
     /// runs again on current data.
@@ -134,22 +135,15 @@ enum BolusSafetyEvaluator {
         return .allowed
     }
 
-    /// - Parameter overriding: checks to skip; those that cannot be overridden are run regardless.
-    static func evaluate(
-        bolusAmount: Decimal,
-        inputs: BolusSafetyInputs,
-        overriding: Set<BolusSafetyCheck> = []
-    ) -> BolusSafetyResult {
+    static func evaluate(bolusAmount: Decimal, inputs: BolusSafetyInputs) -> BolusSafetyResult {
         let limits = evaluateLimits(
             bolusAmount: bolusAmount,
             maxBolus: inputs.maxBolus,
             maxIOB: inputs.maxIOB,
-            currentIOB: inputs.currentIOB,
-            overriding: overriding
+            currentIOB: inputs.currentIOB
         )
         guard limits == .allowed else { return limits }
-        let skipped = overriding.filter(\.canBeOverridden)
-        if !skipped.contains(.recentBolus), inputs.totalRecentBolus >= bolusAmount * recentBolusThreshold {
+        if inputs.totalRecentBolus >= bolusAmount * recentBolusThreshold {
             return .rejected(.recentBolusWithinWindow(totalRecent: inputs.totalRecentBolus))
         }
         return .allowed
@@ -164,16 +158,17 @@ final class BaseBolusSafetyValidator: BolusSafetyValidator, Injectable {
         injectServices(resolver)
     }
 
-    func validateLimits(bolusAmount: Decimal) -> BolusSafetyResult {
+    func validateLimits(bolusAmount: Decimal, overriding: Set<BolusSafetyCheck>) -> BolusSafetyResult {
         BolusSafetyEvaluator.evaluateLimits(
             bolusAmount: bolusAmount,
             maxBolus: settingsManager.pumpSettings.maxBolus,
             maxIOB: settingsManager.preferences.maxIOB,
-            currentIOB: iobService.currentIOB
+            currentIOB: iobService.currentIOB,
+            overriding: overriding
         )
     }
 
-    func validate(bolusAmount: Decimal, overriding: Set<BolusSafetyCheck>) async throws -> BolusSafetyResult {
+    func validate(bolusAmount: Decimal) async throws -> BolusSafetyResult {
         let windowStart = Date().addingTimeInterval(-Double(BolusSafetyEvaluator.recentBolusWindowMinutes * 60))
         let inputs = BolusSafetyInputs(
             maxBolus: settingsManager.pumpSettings.maxBolus,
@@ -181,7 +176,7 @@ final class BaseBolusSafetyValidator: BolusSafetyValidator, Injectable {
             currentIOB: iobService.currentIOB,
             totalRecentBolus: try await fetchTotalRecentBolusAmount(since: windowStart)
         )
-        return BolusSafetyEvaluator.evaluate(bolusAmount: bolusAmount, inputs: inputs, overriding: overriding)
+        return BolusSafetyEvaluator.evaluate(bolusAmount: bolusAmount, inputs: inputs)
     }
 
     func fetchTotalRecentBolusAmount(since date: Date) async throws -> Decimal {
