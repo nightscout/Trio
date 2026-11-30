@@ -13,12 +13,6 @@ extension BasalProfileEditor {
         @Environment(\.colorScheme) var colorScheme
         @Environment(AppState.self) var appState
 
-        private var rateFormatter: NumberFormatter {
-            let formatter = NumberFormatter()
-            formatter.numberStyle = .decimal
-            return formatter
-        }
-
         // Chart for visualizing basal profile
         private var basalProfileChart: some View {
             TherapyProfileChart(
@@ -91,7 +85,7 @@ extension BasalProfileEditor {
 
         var unsupportedRatesWarning: some View {
             Text(
-                "Some basal rates of this schedule are not rates your pump supports. Each is shown as the nearest supported rate. Check them before you save."
+                "Some basal rates of this schedule are above the max basal rate or are not rates your pump supports. Each is shown as the nearest rate that can be saved. Check them before you save."
             )
             .bold()
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,7 +103,7 @@ extension BasalProfileEditor {
                     Spacer()
 
                     HStack {
-                        Text(rateFormatter.string(from: state.total as NSNumber) ?? "0")
+                        Text(state.total.formatted(.insulin))
                         Text("U/day")
                             .foregroundStyle(Color.secondary)
                     }

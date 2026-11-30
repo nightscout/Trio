@@ -60,7 +60,7 @@ struct ForecastChart: View {
             HStack {
                 Image(systemName: "syringe.fill")
                 Text(
-                    "\(Formatter.bolusFormatter.string(from: state.amount as NSNumber) ?? state.amount.description) "
+                    "\(state.amount.formatted(.insulin)) "
                 ) + Text(String(localized: "U", comment: "Insulin unit"))
             }
 
@@ -223,7 +223,7 @@ struct ForecastChart: View {
             VStack(alignment: .leading) {
                 HStack {
                     Image(systemName: "clock")
-                    Text(selectedGlucose?.date?.formatted(.dateTime.hour().minute(.twoDigits)) ?? "")
+                    Text(selectedGlucose?.date?.formatted(.timeOfDay) ?? "")
                         .font(.footnote).bold()
                 }.font(.footnote).padding(.bottom, 5)
 
