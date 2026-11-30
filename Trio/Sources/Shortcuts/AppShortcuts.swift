@@ -78,10 +78,10 @@ struct AppShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: OpenTreatmentsIntent(),
             phrases: [
-                "Open \(.applicationName) Treatment View",
-                "Opens \(.applicationName) with treatment view open"
+                "Open treatments in \(.applicationName)",
+                "\(.applicationName) open treatments"
             ],
-            shortTitle: "Open Treatment View",
+            shortTitle: "Open Treatments",
             systemImageName: "plus.circle.fill"
         )
     }

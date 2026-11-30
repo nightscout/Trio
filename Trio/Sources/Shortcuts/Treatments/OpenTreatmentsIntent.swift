@@ -7,7 +7,7 @@ import Swinject
     static var title: LocalizedStringResource = "Open Treatments"
 
     // Description of the action in the Shortcuts app
-    static var description = IntentDescription("Opens Trio with the treatment view showing.")
+    static var description = IntentDescription("Opens the Treatments screen in Trio.")
 
     // Bring Trio to the foreground when the shortcut runs
     static var openAppWhenRun: Bool = true

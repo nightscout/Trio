@@ -226459,9 +226459,6 @@
         }
       }
     },
-    "Open Treatment View" : {
-
-    },
     "Open Treatments" : {
 
     },
@@ -228328,7 +228325,7 @@
         }
       }
     },
-    "Opens Trio with the treatment view showing." : {
+    "Opens the Treatments screen in Trio." : {
 
     },
     "Opt out" : {
