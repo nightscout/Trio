@@ -74,6 +74,43 @@ import Testing
         #expect(try await storage.fetchProfiles().inactiveProfiles == [profile])
     }
 
+    @Test("The copy kept in memory after a store is what the next launch reads") func copyInMemory() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        let storage = context.profileStorage
+        let settledAt = Date(timeIntervalSince1970: 1_800_000_000)
+        try await storage.storeProfiles(StoredTherapyProfiles(
+            activeProfileName: "Default",
+            inactiveProfiles: [TherapyProfileFixtures.profile("Night"), TherapyProfileFixtures.profile("Sport")],
+            activeProfileValues: TherapyProfileFixtures.profile("Default", basal: [(0, 1)]),
+            scheduledSwitches: [ScheduledProfileSwitch(id: "n", profileName: "Night", weekday: 3, time: 79200)]
+        ))
+        // Replaces rows of the same names, with schedules and profiles out of order.
+        try await storage.storeProfiles(
+            StoredTherapyProfiles(
+                activeProfileName: "Sport",
+                inactiveProfiles: [
+                    TherapyProfileFixtures.profile("Weekend", basal: [(43200, 0.8), (0, 0.6)]),
+                    TherapyProfileFixtures.profile("Default", target: [(28800, 110, 110), (0, 120, 130)])
+                ],
+                activeProfileValues: TherapyProfileFixtures.profile("x", basal: [(21600, 0.65), (0, 0.5)], sens: [(0, 70)]),
+                scheduledSwitches: [
+                    ScheduledProfileSwitch(id: "w", profileName: "Weekend", weekday: 7, time: 25200, paused: true),
+                    ScheduledProfileSwitch(id: "s", profileName: "Default", weekday: 2, time: 21600)
+                ],
+                scheduledSwitchesSettledAt: settledAt
+            ),
+            switchDate: settledAt,
+            switchTrigger: .local
+        )
+
+        let inMemory = try storage.storedProfiles()
+        #expect(inMemory.activeProfileName == "Sport")
+        #expect(inMemory.inactiveProfiles.map(\.name) == ["Default", "Weekend"])
+        #expect(inMemory.scheduledSwitches.count == 2)
+        #expect(inMemory == (try await storage.fetchProfiles()))
+        #expect(inMemory == (try context.relaunched().profileStorage.storedProfiles()))
+    }
+
     @Test("Scheduled switches and the settled instant are stored and replaced with the profiles") func scheduledSwitches() async throws {
         let settledAt = Date(timeIntervalSince1970: 1_800_000_000)
         let entries = [

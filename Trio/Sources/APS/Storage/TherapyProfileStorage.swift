@@ -261,9 +261,10 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
                 for entry in profiles.scheduledSwitches {
                     ScheduledProfileSwitchStored.insert(entry, into: context)
                 }
-                try context.save()
-                // As a fetch returns them, so the copy in memory equals the next launch's.
+                // As a fetch returns them, so the copy in memory equals the next launch's. Fetched before the save, with
+                // the pending changes, so that nothing can fail once the profiles are saved.
                 let stored = try Self.fetch(in: context)
+                try context.save()
                 lock.withLock {
                     self.cachedProfiles = stored
                     if liftingBlock { self.blockedError = nil }
