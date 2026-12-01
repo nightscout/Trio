@@ -217,6 +217,12 @@ extension Onboarding {
         var shouldDisplayBluetoothRequestAlert: Bool = false
         var hasBluetoothGranted = false
 
+        // MARK: - Saving
+
+        var isSavingOnboardingData = false
+        /// Why the therapy settings were not stored when onboarding was to complete.
+        var saveErrorMessage: String?
+
         // MARK: - Subscribe
 
         override func subscribe() {
@@ -713,10 +719,13 @@ extension Onboarding {
 
         /// Persists all onboarding data by applying settings and storing the therapy values as the active profile's.
         /// Returns false when the therapy values could not be stored; onboarding is not complete then.
+        /// Stores the therapy settings first and applies the other settings only once they are stored, so a failed save
+        /// leaves nothing half applied. False when the therapy settings were not stored or a save is already running.
         @MainActor func saveOnboardingData() async -> Bool {
-            applyToSettings()
-            applyToPreferences()
-            applyToPumpSettings()
+            guard !isSavingOnboardingData else { return false }
+            isSavingOnboardingData = true
+            defer { isSavingOnboardingData = false }
+
             let therapySettings = TrioTherapyProfile(
                 name: therapyProfileManager.activeProfileName,
                 basalProfile: basalProfileToSave(),
@@ -728,8 +737,13 @@ extension Onboarding {
                 try await therapyProfileManager.storeLiveSettings(therapySettings)
             } catch let storeError {
                 error(.settings, "Storing the therapy settings from onboarding failed", error: storeError)
+                saveErrorMessage = (storeError as? LocalizedError)?.errorDescription
+                    ?? String(localized: "The therapy settings could not be saved.")
                 return false
             }
+            applyToSettings()
+            applyToPreferences()
+            applyToPumpSettings()
             await saveImportedTherapyProfiles()
             return true
         }

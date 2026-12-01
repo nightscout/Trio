@@ -1167,6 +1167,12 @@
     "Trio is not looping." : {
 
     },
+    "Trio is not looping. Check your therapy settings and try again." : {
+
+    },
+    "The therapy settings could not be saved." : {
+
+    },
     "Use These Settings" : {
 
     },

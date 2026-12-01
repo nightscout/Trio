@@ -70,6 +70,8 @@ final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sen
     var failsToFetch = false
     /// Runs before every store; a throw stops the store.
     var beforeStore: (() throws -> Void)?
+    /// Awaited inside every store, to hold a save in flight.
+    var storeGate: (() async -> Void)?
 
     init(base: TherapyProfileStorage) {
         self.base = base
@@ -103,6 +105,7 @@ final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sen
     ) async throws {
         if failsToStore { throw TherapyProfileError.storageFailed }
         try beforeStore?()
+        await storeGate?()
         try await base.storeProfiles(profiles, switchDate: switchDate, switchTrigger: switchTrigger)
     }
 

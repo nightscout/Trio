@@ -512,6 +512,11 @@ struct OnboardingNavigationButtons: View {
     var navigationDirectionChanged: (OnboardingNavigationDirection) -> Void
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
+    /// Also while onboarding's settings are being saved, so a second tap starts no second save.
+    private var isNextButtonDisabled: Bool {
+        shouldDisableNextButton || state.isSavingOnboardingData
+    }
+
     var body: some View {
         HStack {
             if currentStep != .welcome {
@@ -528,6 +533,7 @@ struct OnboardingNavigationButtons: View {
                     .padding()
                     .foregroundColor(.primary)
                 }
+                .disabled(state.isSavingOnboardingData)
             }
 
             Spacer()
@@ -540,16 +546,33 @@ struct OnboardingNavigationButtons: View {
             }) {
                 HStack {
                     Text(currentStep == .completed ? "Get Started" : "Next")
-                    Image(systemName: "chevron.right")
+                    if state.isSavingOnboardingData {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "chevron.right")
+                    }
                 }
                 .padding()
                 .foregroundColor(.white)
-                .background(Capsule().fill(!shouldDisableNextButton ? Color.blue : Color(.systemGray)))
+                .background(Capsule().fill(!isNextButtonDisabled ? Color.blue : Color(.systemGray)))
             }
-            .disabled(shouldDisableNextButton)
+            .disabled(isNextButtonDisabled)
         }
         .padding(.horizontal)
         .padding(.bottom)
+        .alert(
+            "Unable to Save",
+            isPresented: Binding(
+                get: { state.saveErrorMessage != nil },
+                set: { if !$0 { state.saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(state.saveErrorMessage ?? "")
+                + Text(verbatim: "\n\n")
+                + Text("Trio is not looping. Check your therapy settings and try again.")
+        }
     }
 
     // MARK: - Navigation Logic
