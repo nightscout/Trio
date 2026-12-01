@@ -53,34 +53,34 @@
           "image-name" : "c2.svg",
           "name" : "c2",
           "position" : {
-            "scale" : 0.92,
+            "scale" : 0.6483,
             "translation-in-points" : [
-              -163.916,
-              36.033
+              -169.562,
+              42.651
             ]
           }
         },
         {
-          "glass" : false,
+          "glass" : true,
           "image-name" : "c1.svg",
           "name" : "c1",
           "position" : {
-            "scale" : 0.92,
+            "scale" : 0.6483,
             "translation-in-points" : [
-              110.426,
-              -161.183
+              98.76,
+              -154.379
             ]
           }
         },
         {
-          "glass" : false,
+          "glass" : true,
           "image-name" : "c3.svg",
           "name" : "c3",
           "position" : {
-            "scale" : 0.92,
+            "scale" : 0.6483,
             "translation-in-points" : [
-              150.575,
-              194.42
+              143.536,
+              191.269
             ]
           }
         }
