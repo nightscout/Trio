@@ -42,6 +42,23 @@ struct ForecastChart: View {
 
         return HStack {
             HStack {
+                Image(systemName: "syringe.fill")
+                Text(state.iob.formattedIOB() + String(localized: " U", comment: "Insulin unit"))
+            }
+            .font(.footnote)
+            .foregroundStyle(.blue)
+            .padding(8)
+            .background {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color.blue.opacity(0.2))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Insulin on board"))
+            .accessibilityValue(Text(state.iob.formattedIOB() + " " + UnitSpelling.spoken("U")))
+
+            Spacer()
+
+            HStack {
                 Image(systemName: "fork.knife")
                 Text(cobText)
             }
@@ -55,24 +72,6 @@ struct ForecastChart: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Carbs on board"))
             .accessibilityValue(Text(cobText))
-
-            Spacer()
-
-            HStack {
-                Image(systemName: "syringe.fill")
-                Text(state.iob.formattedIOB() + String(localized: " U", comment: "Insulin unit"))
-            }
-
-            .font(.footnote)
-            .foregroundStyle(.blue)
-            .padding(8)
-            .background {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.blue.opacity(0.2))
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Insulin on board"))
-            .accessibilityValue(Text(state.iob.formattedIOB() + " " + UnitSpelling.spoken("U")))
 
             Spacer()
 
