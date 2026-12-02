@@ -45,8 +45,11 @@ extension Notification.Name {
         TrioApp.resolver
     }
 
-    // Swinject passes this synchronized resolver to every factory as `r`, so stored resolvers are locked too
-    static let resolver: Resolver = {
+    static let resolver = makeResolver()
+
+    /// Swinject passes the synchronized resolver to every factory as `r`, so stored resolvers are locked too.
+    /// `extra` goes last so its registrations replace the app's; tests use it to swap in their CoreData stack.
+    static func makeResolver(adding extra: [Assembly] = []) -> Resolver {
         let container = Container(defaultObjectScope: .container)
         _ = Assembler([
             StorageAssembly(),
@@ -55,9 +58,9 @@ extension Notification.Name {
             NetworkAssembly(),
             UIAssembly(),
             SecurityAssembly()
-        ], container: container)
+        ] + extra, container: container)
         return container.synchronize()
-    }()
+    }
 
     private func loadServices() {
         resolver.resolve(AppearanceManager.self)!.setupGlobalAppearance()

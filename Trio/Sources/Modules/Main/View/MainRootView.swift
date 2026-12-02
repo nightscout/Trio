@@ -14,7 +14,7 @@ extension Main {
         }
 
         var body: some View {
-            Home.RootView(resolver: resolver)
+            router.view(for: .home)
                 .sheet(item: $state.modal) { modal in
                     NavigationView { modal.view }
                         .navigationViewStyle(StackNavigationViewStyle())

@@ -6,15 +6,7 @@ import Testing
 @Suite("Container Resolution Tests", .serialized) struct ContainerResolutionTests {
     private static func makeResolver() async throws -> Resolver {
         let coreDataStack = try await CoreDataStack.createForTests()
-        return Assembler([
-            StorageAssembly(),
-            ServiceAssembly(),
-            APSAssembly(),
-            NetworkAssembly(),
-            UIAssembly(),
-            SecurityAssembly(),
-            TestAssembly(testContext: coreDataStack.newTaskContext())
-        ]).resolver
+        return await TrioApp.makeResolver(adding: [TestAssembly(testContext: coreDataStack.newTaskContext())])
     }
 
     @Test("Every eagerly loaded service resolves") func testEagerServiceGraph() async throws {
@@ -63,16 +55,19 @@ import Testing
         )
     }
 
-    @Test("Resolvers handed to factories are safe to use from any thread") @MainActor func testFactoryResolverThreadSafety() throws {
-        // Home resolves on main through BaseRouter's factory resolver
-        let router = try #require(TrioApp.resolver.resolve(Router.self))
-        let factoryResolver = try #require(Mirror(reflecting: router).descendant("resolver") as? Resolver)
-        // Sharing across threads is the point, Swinject's lock makes it safe
-        nonisolated(unsafe) let resolvers = [TrioApp.resolver, factoryResolver]
+    @Test(
+        "Factories receive the synchronized resolver, so stored resolvers are locked"
+    ) @MainActor func testFactoriesReceiveSynchronizedResolver() throws {
+        let resolver = TrioApp.makeResolver(adding: [FactoryResolverProbe()])
+        let factoryResolver = try #require(resolver.resolve(Resolver.self, name: "factoryResolver"))
+        #expect(factoryResolver as AnyObject === resolver as AnyObject)
+    }
+}
 
-        // Enough overlapping resolves to crash reliably if either resolver skips the lock
-        DispatchQueue.concurrentPerform(iterations: 100_000) { i in
-            _ = resolvers[i % 2].resolve(Router.self)
-        }
+/// Hands back the resolver Swinject passes to factories as `r`
+private final class FactoryResolverProbe: Assembly {
+    func assemble(container: Container) {
+        // transient: a cached instance would be the container stored inside itself (retain cycle)
+        container.register(Resolver.self, name: "factoryResolver") { r in r }.inObjectScope(.transient)
     }
 }

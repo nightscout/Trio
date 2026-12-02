@@ -224,15 +224,17 @@ extension Home {
                 bottomControls()
             }
             .background(appState.trioBackgroundColor(for: colorScheme))
-            .task {
-                let checker = resolver.resolve(AlertPermissionsChecker.self)!
-                for await disabled in checker.$notificationsDisabled.values where disabled != notificationsDisabled {
-                    notificationsDisabled = disabled
-                    if disabled {
-                        debug(.alerts, "Notifications are disabled in iOS settings")
+            .onReceive(
+                resolver.resolve(AlertPermissionsChecker.self)!.$notificationsDisabled,
+                perform: {
+                    if notificationsDisabled != $0 {
+                        notificationsDisabled = $0
+                        if notificationsDisabled {
+                            debug(.alerts, "Notifications are disabled in iOS settings")
+                        }
                     }
                 }
-            }
+            )
         }
 
         @ViewBuilder private func dashboardContent(_ geo: GeometryProxy) -> some View {
