@@ -32,6 +32,11 @@ extension Alert {
         case pairingFailed
         case userBloodGlucoseReminder
         case basalProfileMismatch
+        // Trio-internal pump concepts, emitted by `APSManager` under `trio.aps`.
+        case deliveryUncertain
+        case bolusFailed
+        case manualTempBasalActive
+        case pumpCommunication
         // CGM-side concepts. Surface through `TrioAlertManager` via
         // `PluginSource.issueAlert(_:)`.
         case cgmExpiringSoon
@@ -46,6 +51,11 @@ extension Alert {
         // Service concepts. Surface through `TrioAlertManager` via
         // `TidepoolManager.issueAlert(_:)`.
         case tidepoolLoginRequired
+        // Trio-internal "Profiles" concepts. Emitted by `TherapyProfileManager`
+        // under the `trio.therapyProfiles` manager identifier.
+        case profileSwitched
+        case scheduledProfileSwitchNotDone
+        case profilesNotActivatable
         /// Plugin-unique alarm that doesn't merge with anything else.
         case unspecified
 
@@ -76,6 +86,10 @@ extension Alert {
             case .pairingFailed: return String(localized: "Pairing Failed")
             case .userBloodGlucoseReminder: return String(localized: "Blood Glucose Reminder")
             case .basalProfileMismatch: return String(localized: "Basal Profile Mismatch")
+            case .deliveryUncertain: return String(localized: "Delivery Uncertain")
+            case .bolusFailed: return String(localized: "Bolus Failed")
+            case .manualTempBasalActive: return String(localized: "Manual Temp Basal Active")
+            case .pumpCommunication: return String(localized: "Pump Communication Error")
             case .cgmExpiringSoon: return String(localized: "CGM Sensor Expires Soon")
             case .cgmExpired: return String(localized: "CGM Sensor Expired")
             case .cgmReplacementNeeded: return String(localized: "Replace CGM Sensor")
@@ -84,6 +98,9 @@ extension Alert {
             case .algorithmError: return String(localized: "Algorithm Error")
             case .glucoseDataStale: return String(localized: "Glucose Data Stale")
             case .tidepoolLoginRequired: return String(localized: "Tidepool Login Required")
+            case .profileSwitched: return String(localized: "Profile Switched")
+            case .scheduledProfileSwitchNotDone: return String(localized: "Scheduled Switch Not Done")
+            case .profilesNotActivatable: return String(localized: "Profiles Need Attention")
             case .unspecified: return ""
             }
         }
