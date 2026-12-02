@@ -13,6 +13,9 @@ enum Icon_: String, CaseIterable, Identifiable {
     case catWithPod
     case catWithPodWhite = "catWithPodWhiteBG"
     var id: String { rawValue }
+
+    /// Preview rendered from Resources/Icons/<name>.icon; namespaced so it can't clash with the icon itself.
+    var image: Image { Image("app_icon_images/\(rawValue)") }
 }
 
 @MainActor final class Icons: ObservableObject {
