@@ -111,4 +111,86 @@ import Testing
         )
         #expect(BolusSafetyEvaluator.evaluate(bolusAmount: 2, inputs: inputs) == .allowed)
     }
+
+    @Test("Overriding max IOB allows a bolus over max IOB") func testOverrideMaxIOB() {
+        let result = BolusSafetyEvaluator.evaluateLimits(
+            bolusAmount: 2.5,
+            maxBolus: 10,
+            maxIOB: 5,
+            currentIOB: 3,
+            overriding: [.maxIOB]
+        )
+        #expect(result == .allowed)
+    }
+
+    @Test("Max bolus cannot be overridden") func testOverrideMaxBolusIgnored() {
+        let result = BolusSafetyEvaluator.evaluateLimits(
+            bolusAmount: 6,
+            maxBolus: 5,
+            maxIOB: 10,
+            currentIOB: 0,
+            overriding: Set(BolusSafetyCheck.allCases)
+        )
+        #expect(result == .rejected(.exceedsMaxBolus(maxBolus: 5)))
+        #expect(!BolusSafetyCheck.maxBolus.canBeOverridden)
+    }
+
+    @Test("Overriding other checks still runs the max IOB check") func testOverrideOtherChecksKeepsMaxIOB() {
+        let result = BolusSafetyEvaluator.evaluateLimits(
+            bolusAmount: 2.5,
+            maxBolus: 10,
+            maxIOB: 5,
+            currentIOB: 3,
+            overriding: [.iobAvailable, .recentBolus]
+        )
+        #expect(result == .rejected(.exceedsMaxIOB(currentIOB: 3, maxIOB: 5)))
+    }
+
+    @Test("Overriding unavailable IOB also skips max IOB, which cannot run") func testOverrideIOBUnavailable() {
+        let blocked = BolusSafetyEvaluator.evaluateLimits(bolusAmount: 5, maxBolus: 10, maxIOB: 1, currentIOB: nil)
+        #expect(blocked == .rejected(.iobUnavailable))
+
+        let result = BolusSafetyEvaluator.evaluateLimits(
+            bolusAmount: 5,
+            maxBolus: 10,
+            maxIOB: 1,
+            currentIOB: nil,
+            overriding: [.iobAvailable]
+        )
+        #expect(result == .allowed)
+    }
+
+    @Test("Each rejection names the check that failed") func testRejectionCheck() {
+        #expect(BolusSafetyRejection.exceedsMaxBolus(maxBolus: 1).check == .maxBolus)
+        #expect(BolusSafetyRejection.iobUnavailable.check == .iobAvailable)
+        #expect(BolusSafetyRejection.exceedsMaxIOB(currentIOB: 1, maxIOB: 1).check == .maxIOB)
+        #expect(BolusSafetyRejection.recentBolusWithinWindow(totalRecent: 1).check == .recentBolus)
+    }
+
+    @Test("A confirmation past failed checks lasts 6 minutes") func testOverrideLifetime() {
+        let now = Date()
+        let rawValues = [BolusSafetyCheck.maxIOB.rawValue, BolusSafetyCheck.iobAvailable.rawValue]
+        let lifetime = TimeInterval(BolusSafetyCheck.overrideLifetimeMinutes * 60)
+
+        #expect(BolusSafetyCheck.overrideLifetimeMinutes == 6)
+        #expect(
+            BolusSafetyCheck.overridden(rawValues, issuedAt: now.timeIntervalSince1970 - 60, now: now) ==
+                [.maxIOB, .iobAvailable]
+        )
+        #expect(
+            BolusSafetyCheck.overridden(rawValues, issuedAt: now.timeIntervalSince1970 - lifetime, now: now) ==
+                [.maxIOB, .iobAvailable]
+        )
+        #expect(BolusSafetyCheck.overridden(rawValues, issuedAt: now.timeIntervalSince1970 - lifetime - 1, now: now).isEmpty)
+        #expect(BolusSafetyCheck.overridden(rawValues, issuedAt: now.timeIntervalSince1970 + 60, now: now).isEmpty)
+        #expect(BolusSafetyCheck.overridden(rawValues, issuedAt: nil, now: now).isEmpty)
+    }
+
+    @Test("Unknown check names in a confirmation are ignored") func testOverrideUnknownChecks() {
+        let now = Date()
+        #expect(
+            BolusSafetyCheck.overridden(["max_iob", "not_a_check"], issuedAt: now.timeIntervalSince1970, now: now) ==
+                [.maxIOB]
+        )
+    }
 }
