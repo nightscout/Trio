@@ -14,7 +14,6 @@ enum Icon_: String, CaseIterable, Identifiable {
     case catWithPodWhite = "catWithPodWhiteBG"
     var id: String { rawValue }
 
-    /// Preview rendered from Resources/Icons/<name>.icon; namespaced so it can't clash with the icon itself.
     var image: Image { Image("app_icon_images/\(rawValue)") }
 }
 
@@ -22,7 +21,6 @@ enum Icon_: String, CaseIterable, Identifiable {
     @Published private(set) var appIcon: Icon_
 
     init() {
-        // An icon removed or renamed in a later build falls back to the primary one.
         appIcon = UIApplication.shared.alternateIconName.flatMap(Icon_.init(rawValue:)) ?? .primary
     }
 
