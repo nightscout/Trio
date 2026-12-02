@@ -68,8 +68,39 @@ import WatchKit
             category: NotificationCategoryIdentifier.trioAlert.rawValue
         )
         // felt at once while the app runs; the notification may wait for the screen
-        WKInterfaceDevice.current().play(kind == "high" ? .notification : .failure)
+        Self.playTaps(for: kind)
         WatchLogger.shared.info(.data, "Watch alarm: \(title) \(body)")
+    }
+
+    /// The watch can't play the phone's alarm sounds, so the taps tell the alarms apart. Urgent low: three strong
+    /// taps, a pause, again, for about 30 s or until Trio is in front (it comes back every 5 minutes while it lasts).
+    /// High: two short taps. Low: one strong tap. Felt as long as watchOS keeps the app running.
+    static func playTaps(for kind: String) {
+        let device = WKInterfaceDevice.current()
+        switch kind {
+        case "urgentLow":
+            Task { @MainActor in
+                for burst in 0 ..< 8 {
+                    if burst > 0 {
+                        try? await Task.sleep(for: .milliseconds(2600))
+                        // once Trio is in front the alarm has been seen
+                        if WKApplication.shared().applicationState == .active { return }
+                    }
+                    for tap in 0 ..< 3 {
+                        if tap > 0 { try? await Task.sleep(for: .milliseconds(600)) }
+                        device.play(.failure)
+                    }
+                }
+            }
+        case "high":
+            Task { @MainActor in
+                device.play(.notification)
+                try? await Task.sleep(for: .milliseconds(600))
+                device.play(.notification)
+            }
+        default:
+            device.play(.failure)
+        }
     }
 
     func notify(
