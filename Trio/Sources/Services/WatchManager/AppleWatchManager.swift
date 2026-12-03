@@ -934,10 +934,6 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     }
 
     func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        if let battery = userInfo[WatchMessageKeys.watchBattery] as? [String: Any] {
-            WatchBattery.store(battery)
-            return
-        }
         if let logs = userInfo["watchLogs"] as? String {
             WatchLogIngest.legacyRecords(from: logs).forEach(TrioLogger.sink.accept)
         }
