@@ -271,6 +271,27 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                     )
                 }
 
+                // the watch reads the sensor itself while the CGM shares its configuration (G7: Read on Apple Watch),
+                // as LoopKit/Loop#2545's WatchDataManager does
+                let sharingCGM = self.fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing
+                watchState.watchReadsSensor = sharingCGM?.isConfigurationSharingEnabled ?? false
+                if let cgm = sharingCGM, cgm.isConfigurationSharingEnabled {
+                    // without the export's time, so an unchanged sensor leaves the watch state unchanged
+                    let export = cgm.exportConfiguration()
+                    let configuration = SharedDeviceConfiguration(
+                        managerIdentifier: export.managerIdentifier,
+                        asOf: .distantPast,
+                        deliveredUnits: nil,
+                        state: export.state
+                    )
+                    watchState.watchSensorConfiguration = try? PropertyListSerialization.data(
+                        fromPropertyList: configuration.rawValue,
+                        format: .binary,
+                        options: 0
+                    )
+                }
+                watchState.watchNightscout = self.watchNightscoutCredentials()
+
                 guard let latestGlucose = glucoseObjects.first else {
                     return watchState
                 }
@@ -396,27 +417,6 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 watchState.showForecast = self.settingsManager.settings.showForecastWatch
                 watchState.isForecastCone = self.settingsManager.settings.forecastDisplayType == .cone
 
-                // the watch reads the sensor itself while the CGM shares its configuration (G7: Read on Apple Watch),
-                // as LoopKit/Loop#2545's WatchDataManager does
-                let sharingCGM = self.fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing
-                watchState.watchReadsSensor = sharingCGM?.isConfigurationSharingEnabled ?? false
-                if let cgm = sharingCGM, cgm.isConfigurationSharingEnabled {
-                    // without the export's time, so an unchanged sensor leaves the watch state unchanged
-                    let export = cgm.exportConfiguration()
-                    let configuration = SharedDeviceConfiguration(
-                        managerIdentifier: export.managerIdentifier,
-                        asOf: .distantPast,
-                        deliveredUnits: nil,
-                        state: export.state
-                    )
-                    watchState.watchSensorConfiguration = try? PropertyListSerialization.data(
-                        fromPropertyList: configuration.rawValue,
-                        format: .binary,
-                        options: 0
-                    )
-                }
-                // an empty dictionary makes the watch drop its waiting readings
-                watchState.watchNightscout = self.watchNightscoutCredentials()
                 watchState.glucoseRangeLow = self.lowGlucose
                 watchState.glucoseRangeHigh = self.highGlucose
                 watchState.glucoseRangeTarget = currentGlucoseTarget

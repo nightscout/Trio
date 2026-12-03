@@ -6,6 +6,8 @@ actor WatchNightscoutUploader {
 
     private static let timeout: TimeInterval = 8
     private static let sameReading: TimeInterval = 150
+    // the phone, when online, uploads the same reading first
+    private static let holdFor: TimeInterval = 2 * 60
     private static let keepFor: TimeInterval = 24 * 60 * 60
     private static let batchSize = 100
 
@@ -28,7 +30,6 @@ actor WatchNightscoutUploader {
         guard new != credentials else { return }
         credentials = new
         Self.saveCredentials(new)
-        if new == nil { UserDefaults.standard.removeObject(forKey: Self.pendingKey) }
         WatchLogger.shared.info(
             .data,
             new == nil ? "Nightscout: the watch doesn't upload its readings" :
@@ -40,43 +41,52 @@ actor WatchNightscoutUploader {
         guard let credentials else { return }
         let pending = Self.merged(Self.loadPending(), readings, now: now)
         Self.savePending(pending)
-        guard !pending.isEmpty, !isUploading else { return }
+        let due = pending.filter { now.timeIntervalSince($0.dateString) >= Self.holdFor }.prefix(Self.batchSize)
+        guard let first = due.first, let last = due.last, !isUploading else { return }
         isUploading = true
         defer { isUploading = false }
 
         do {
-            let since = pending[0].dateString.addingTimeInterval(-Self.sameReading)
-            let existing = try await fetchEntryDates(since: since, credentials: credentials)
-            let known = { (reading: BloodGlucose) in
-                existing.contains { abs($0.timeIntervalSince(reading.dateString)) < Self.sameReading }
+            let existing = try await fetchEntryDates(
+                from: first.dateString.addingTimeInterval(-Self.sameReading),
+                to: last.dateString.addingTimeInterval(Self.sameReading),
+                credentials: credentials
+            )
+            let batch = due.filter { reading in
+                !existing.contains { abs($0.timeIntervalSince(reading.dateString)) < Self.sameReading }
             }
-            let batch = Array(pending.filter { !known($0) }.prefix(Self.batchSize))
             if !batch.isEmpty {
                 try await post(batch, credentials: credentials)
             }
-            let uploaded = Set(batch.map(\.dateString))
-            let left = Self.loadPending().filter { !uploaded.contains($0.dateString) && !known($0) }
+            let done = Set(due.map(\.dateString))
+            let left = Self.loadPending().filter { !done.contains($0.dateString) }
             Self.savePending(left)
             WatchLogger.shared.info(
                 .data,
-                "Nightscout: \(batch.count) watch reading(s) uploaded, \(pending.count - batch.count - left.count) already there, \(left.count) waiting"
+                "Nightscout: \(batch.count) watch reading(s) uploaded, \(due.count - batch.count) already there, \(left.count) waiting"
             )
         } catch {
-            WatchLogger.shared.warning(.data, "Nightscout: \(pending.count) watch reading(s) waiting, \(Self.describe(error))")
+            WatchLogger.shared.warning(.data, "Nightscout: \(pending.count) watch reading(s) waiting", error: Self.redacted(error))
         }
     }
 
-    private func fetchEntryDates(since: Date, credentials: WatchNightscoutCredentials) async throws -> [Date] {
+    private func fetchEntryDates(from: Date, to: Date, credentials: WatchNightscoutCredentials) async throws -> [Date] {
         var components = Self.components(credentials, path: "/api/v1/entries/sgv.json")
         components.queryItems = [
-            URLQueryItem(name: "count", value: "400"),
-            URLQueryItem(name: "find[dateString][$gte]", value: Formatter.iso8601withFractionalSeconds.string(from: since))
+            URLQueryItem(name: "count", value: "1000"),
+            URLQueryItem(name: "find[date][$gte]", value: String(Int64(from.timeIntervalSince1970 * 1000))),
+            URLQueryItem(name: "find[date][$lte]", value: String(Int64(to.timeIntervalSince1970 * 1000)))
         ]
         guard let url = components.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
         request.addValue(credentials.secretHash, forHTTPHeaderField: "api-secret")
         let data = try await send(request)
-        return try JSONCoding.decoder.decode([BloodGlucose].self, from: data).map(\.dateString)
+        let entries = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
+        return entries.compactMap { entry -> Date? in
+            if let date = entry["date"] as? NSNumber { return Date(timeIntervalSince1970: date.doubleValue / 1000) }
+            guard let string = entry["dateString"] as? String else { return nil }
+            return Formatter.iso8601withFractionalSeconds.date(from: string) ?? Formatter.iso8601.date(from: string)
+        }
     }
 
     private func post(_ readings: [BloodGlucose], credentials: WatchNightscoutCredentials) async throws {
@@ -105,30 +115,23 @@ actor WatchNightscoutUploader {
         return components
     }
 
-    private enum UploadError: Error {
+    private enum UploadError: LocalizedError, CustomNSError {
         case status(Int)
-    }
 
-    private static func describe(_ error: Error) -> String {
-        if case let UploadError.status(code) = error {
-            return code == 401 ? "Nightscout refused the API secret (401)" : "Nightscout answered \(code)"
-        }
-        if let urlError = error as? URLError {
-            switch urlError.code {
-            case .dataNotAllowed,
-                 .internationalRoamingOff,
-                 .networkConnectionLost,
-                 .notConnectedToInternet:
-                return "no connection"
-            case .timedOut: return "timed out"
-            case .cannotConnectToHost,
-                 .cannotFindHost,
-                 .dnsLookupFailed:
-                return "Nightscout not reachable"
-            default: return "network error \(urlError.code.rawValue)"
+        var errorCode: Int {
+            switch self {
+            case let .status(code): return code
             }
         }
-        return "upload error"
+
+        var errorDescription: String? {
+            "Nightscout answered \(errorCode)"
+        }
+    }
+
+    // without the URL
+    private static func redacted(_ error: Error) -> Error {
+        (error as? URLError).map { URLError($0.code) } ?? error
     }
 
     private static func merged(_ pending: [BloodGlucose], _ new: [BloodGlucose], now: Date) -> [BloodGlucose] {
