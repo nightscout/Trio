@@ -228,7 +228,7 @@ struct WatchConfigAppleWatchView: BaseView {
 
                 Section(
                     footer: Text(
-                        "While your iPhone’s readings have stopped, your watch uploads the readings it takes itself to Nightscout, so followers keep seeing them. Your watch needs a connection for this, through your iPhone, Wi-Fi or cellular; readings it takes without one go up once it has one again.\n\nNeeds Nightscout upload and Upload Glucose on. Your watch keeps your Nightscout address and a hash of your API secret."
+                        "When your iPhone stops getting readings, your watch sends its own readings to Nightscout, so your followers still see them.\n\nYour watch needs internet for this, through your iPhone, Wi-Fi or cellular. Without it, the watch sends the readings later, up to one day after they were taken."
                     ),
                     content: {
                         Toggle("Upload Watch Readings to Nightscout", isOn: $state.uploadWatchReadingsToNightscout)

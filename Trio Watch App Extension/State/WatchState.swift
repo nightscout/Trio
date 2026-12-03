@@ -937,14 +937,11 @@ import WidgetKit
         WatchBatteryReport.sendIfChanged()
     }
 
-    /// While the phone's readings have stopped, the watch uploads its own to Nightscout (Upload Watch Readings to
-    /// Nightscout): those newer than the phone's newest, which the phone has uploaded itself. Earlier ones still
-    /// waiting go up with them, also once the phone's readings are back.
     private func uploadOwnReadings(_ readings: [BloodGlucose], now: Date = Date()) {
         var new: [BloodGlucose] = []
         if !phoneReadingsAreFresh(at: now) {
             let phoneNewest = phoneNewestReading ?? .distantPast
-            // the phone's copy of a reading carries a timestamp a few seconds apart from the watch's
+            // the phone's copy of a reading is a few seconds off the watch's
             new = readings.filter { $0.dateString > phoneNewest.addingTimeInterval(150) }
         }
         Task { await WatchNightscoutUploader.shared.upload(adding: new, now: now) }

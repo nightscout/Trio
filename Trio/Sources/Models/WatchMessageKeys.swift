@@ -79,9 +79,7 @@ enum WatchMessageKeys {
     static let watchSensorConfiguration = "watchSensorConfiguration"
     /// The CGM's Read on Apple Watch; independent of whether the phone's CGM manager is loaded yet.
     static let watchReadsSensor = "watchReadsSensor"
-    /// `WatchNightscoutCredentials.dictionary` while Upload Watch Readings to Nightscout is on; empty to forget them.
     static let watchNightscout = "watchNightscout"
-    /// Watch to phone: the watch's battery (`percent`, `charging`, `date`), for the phone's Nightscout device status.
     static let watchBattery = "watchBattery"
     /// mg/dL bounds, target and color scheme the watch colors its own readings by.
     static let glucoseRangeLow = "glucoseRangeLow"

@@ -5,19 +5,15 @@ struct NightscoutStatus: JSON {
     let openaps: OpenAPSStatus
     let pump: NSPumpStatus
     let uploader: Uploader
-    /// The Apple Watch's battery, when the watch reported it within the last hour. LoopFollow shows it; Nightscout and
-    /// other followers ignore the field.
     var watchBattery: WatchBattery? = nil
 }
 
-/// The Apple Watch's battery as the watch last reported it (`WatchMessageKeys.watchBattery`).
 struct WatchBattery: JSON {
     let battery: Int
     let isCharging: Bool
     let timestamp: Date
 
     private static let key = "trio.watchBattery"
-    /// Older than this it is no longer worth showing.
     static let maxAge: TimeInterval = 60 * 60
 
     static func store(_ payload: [String: Any]) {

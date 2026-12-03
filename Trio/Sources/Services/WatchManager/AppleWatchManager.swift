@@ -415,7 +415,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                         options: 0
                     )
                 }
-                // also while the CGM manager is still loading: an empty one would make the watch forget its waiting readings
+                // an empty dictionary makes the watch drop its waiting readings
                 watchState.watchNightscout = self.watchNightscoutCredentials()
                 watchState.glucoseRangeLow = self.lowGlucose
                 watchState.glucoseRangeHigh = self.highGlucose
@@ -562,8 +562,6 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         }
     }
 
-    /// The phone's Nightscout address and the SHA-1 of its API secret, for the watch's upload of the readings it takes
-    /// itself; nil unless Upload Watch Readings to Nightscout, Nightscout upload and Upload Glucose are all on.
     private func watchNightscoutCredentials() -> WatchNightscoutCredentials? {
         let settings = settingsManager.settings
         guard settings.uploadWatchReadingsToNightscout, settings.isUploadEnabled, settings.uploadGlucose,
@@ -649,7 +647,6 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         dictionary[WatchMessageKeys.useCriticalAlertsWatch] = state.useCriticalAlertsWatch
         dictionary[WatchMessageKeys.watchSensorConfiguration] = state.watchSensorConfiguration
         dictionary[WatchMessageKeys.watchReadsSensor] = state.watchReadsSensor
-        // empty: the watch forgets what it had
         dictionary[WatchMessageKeys.watchNightscout] = state.watchNightscout?.dictionary ?? [String: String]()
         dictionary[WatchMessageKeys.glucoseRangeLow] = NSDecimalNumber(decimal: state.glucoseRangeLow).doubleValue
         dictionary[WatchMessageKeys.glucoseRangeHigh] = NSDecimalNumber(decimal: state.glucoseRangeHigh).doubleValue

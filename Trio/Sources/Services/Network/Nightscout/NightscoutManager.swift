@@ -976,10 +976,6 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         }
     }
 
-    /// While the watch uploads the readings it takes itself (Upload Watch Readings to Nightscout), the readings
-    /// Nightscout doesn't have yet: one the watch uploaded while the phone's readings had stopped comes back to the
-    /// phone as the sensor's backfill, with a timestamp a few seconds apart, and Nightscout would keep both. Without
-    /// that setting, all of them, without asking Nightscout.
     private func readingsNightscoutLacks(_ glucose: [BloodGlucose], nightscout: NightscoutAPI) async throws -> [BloodGlucose] {
         guard settingsManager.settings.uploadWatchReadingsToNightscout,
               let oldest = glucose.map(\.dateString).min()
@@ -989,11 +985,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         return Self.readings(glucose, notIn: existing)
     }
 
-    /// Nightscout has the reading when it has one this close: the watch's copy of a reading carries a timestamp a few
-    /// seconds apart from the phone's, and readings are 5 minutes apart.
     static let sameReading: TimeInterval = 150
 
-    /// The readings with no entry in `existing` within `sameReading`.
     static func readings(_ glucose: [BloodGlucose], notIn existing: [Date]) -> [BloodGlucose] {
         glucose.filter { reading in
             !existing.contains { abs($0.timeIntervalSince(reading.dateString)) < sameReading }

@@ -1,24 +1,12 @@
 import Foundation
 import Security
 
-/// Uploads the readings the watch takes from the sensor itself (Read on Apple Watch) to Nightscout while the phone's
-/// have stopped, so followers keep seeing them; the phone uploads its own as before. The watch uses whatever connection
-/// it has (through the iPhone, Wi-Fi or cellular). Readings wait on the watch, a day at most, until one takes them, and
-/// any Nightscout already has, from the phone, are left out.
-///
-/// The address and the API secret's SHA-1 come from the phone with the watch state and are kept in the watch's
-/// keychain; the secret itself never reaches the watch. Neither appears in the log.
 actor WatchNightscoutUploader {
     static let shared = WatchNightscoutUploader()
 
-    /// Within the background time a sensor wake gives.
     private static let timeout: TimeInterval = 8
-    /// Nightscout already has the reading when it has one this close: the phone's copy of a reading carries a timestamp
-    /// a few seconds apart from the watch's (`WatchState.applyOwnOverlay`).
     private static let sameReading: TimeInterval = 150
-    /// Readings older than this no longer go up.
     private static let keepFor: TimeInterval = 24 * 60 * 60
-    /// As the phone's batches.
     private static let batchSize = 100
 
     private static let pendingKey = "WatchNightscoutUploader.pending"
@@ -36,7 +24,6 @@ actor WatchNightscoutUploader {
         return URLSession(configuration: configuration)
     }()
 
-    /// From the phone's watch state; nil forgets them, and the readings still waiting.
     func setCredentials(_ new: WatchNightscoutCredentials?) {
         guard new != credentials else { return }
         credentials = new
@@ -49,8 +36,6 @@ actor WatchNightscoutUploader {
         )
     }
 
-    /// Adds `readings` to those waiting, then uploads the oldest waiting ones Nightscout doesn't have yet. A call while
-    /// an upload runs only adds: they go with the next.
     func upload(adding readings: [BloodGlucose], now: Date = Date()) async {
         guard let credentials else { return }
         let pending = Self.merged(Self.loadPending(), readings, now: now)
@@ -70,7 +55,6 @@ actor WatchNightscoutUploader {
                 try await post(batch, credentials: credentials)
             }
             let uploaded = Set(batch.map(\.dateString))
-            // readings added meanwhile stay
             let left = Self.loadPending().filter { !uploaded.contains($0.dateString) && !known($0) }
             Self.savePending(left)
             WatchLogger.shared.info(
@@ -82,9 +66,6 @@ actor WatchNightscoutUploader {
         }
     }
 
-    // MARK: - Requests
-
-    /// The times of the readings Nightscout has from `since`, from any uploader.
     private func fetchEntryDates(since: Date, credentials: WatchNightscoutCredentials) async throws -> [Date] {
         var components = Self.components(credentials, path: "/api/v1/entries/sgv.json")
         components.queryItems = [
@@ -98,7 +79,6 @@ actor WatchNightscoutUploader {
         return try JSONCoding.decoder.decode([BloodGlucose].self, from: data).map(\.dateString)
     }
 
-    /// As the phone's `NightscoutAPI.uploadGlucose`.
     private func post(_ readings: [BloodGlucose], credentials: WatchNightscoutCredentials) async throws {
         guard let url = Self.components(credentials, path: "/api/v1/entries.json").url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
@@ -116,7 +96,6 @@ actor WatchNightscoutUploader {
         return data
     }
 
-    /// As `NightscoutAPI`: the address's scheme, host and port with the API path.
     private static func components(_ credentials: WatchNightscoutCredentials, path: String) -> URLComponents {
         var components = URLComponents()
         components.scheme = credentials.url.scheme
@@ -130,7 +109,6 @@ actor WatchNightscoutUploader {
         case status(Int)
     }
 
-    /// For the log: the kind of failure, never the address.
     private static func describe(_ error: Error) -> String {
         if case let UploadError.status(code) = error {
             return code == 401 ? "Nightscout refused the API secret (401)" : "Nightscout answered \(code)"
@@ -153,9 +131,6 @@ actor WatchNightscoutUploader {
         return "upload error"
     }
 
-    // MARK: - Waiting readings
-
-    /// Oldest first, one per time, none older than a day.
     private static func merged(_ pending: [BloodGlucose], _ new: [BloodGlucose], now: Date) -> [BloodGlucose] {
         let known = Set(pending.map(\.dateString))
         return (pending + new.filter { !known.contains($0.dateString) })
@@ -175,8 +150,6 @@ actor WatchNightscoutUploader {
         }
         UserDefaults.standard.set(data, forKey: pendingKey)
     }
-
-    // MARK: - Keychain
 
     private static var query: [String: Any] {
         [
@@ -200,7 +173,7 @@ actor WatchNightscoutUploader {
         guard let credentials, let data = try? JSONEncoder().encode(credentials) else { return }
         var item = query
         item[kSecValueData as String] = data
-        // read in sensor wakes in the background, also with the watch locked
+        // read during background sensor wakes, also while locked
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
     }

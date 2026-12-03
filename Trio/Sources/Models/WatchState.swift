@@ -45,7 +45,6 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     var watchSensorConfiguration: Data? = nil
     var watchReadsSensor: Bool = false
     var useCriticalAlertsWatch: Bool = false
-    /// Where the watch uploads its own readings; nil while Upload Watch Readings to Nightscout is off.
     var watchNightscout: WatchNightscoutCredentials? = nil
     /// The range and color scheme the watch colors its own readings by.
     var glucoseRangeLow: Decimal = 70

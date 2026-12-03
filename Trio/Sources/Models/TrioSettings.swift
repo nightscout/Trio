@@ -69,7 +69,6 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var watchUsageMode: WatchUsageMode = .companion
     /// The watch’s own urgent low alarm sounds through Silent Mode.
     var useCriticalAlertsWatch: Bool = false
-    /// The watch uploads the readings it takes itself (Read on Apple Watch) to Nightscout while the phone's have stopped.
     var uploadWatchReadingsToNightscout: Bool = false
     var watchComplicationCornerValue: WatchComplicationValue = WatchComplicationDefaults.cornerValue
     var watchComplicationSecondaryValue: WatchComplicationValue = WatchComplicationDefaults.secondaryValue
