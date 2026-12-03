@@ -36,16 +36,31 @@ struct ForecastChart: View {
     }
 
     private var forecastChartLabels: some View {
-        // Check if this is a backdated entry by comparing with the default date using a tolerance
-        let isBackdated = abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0
-
-        // When backdated, display no carbs as this label is only supposed to show current entered carbs
-        let displayedCarbs = isBackdated ? 0 : state.carbs
+        let cobText = (Formatter.decimalFormatterWithTwoFractionDigits.string(
+            from: NSNumber(value: state.cob)
+        ) ?? "0") + String(localized: " g", comment: "gram of carbs")
 
         return HStack {
             HStack {
+                Image(systemName: "syringe.fill")
+                Text(state.iob.formattedIOB() + String(localized: " U", comment: "Insulin unit"))
+            }
+            .font(.footnote)
+            .foregroundStyle(.blue)
+            .padding(8)
+            .background {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color.blue.opacity(0.2))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Insulin on board"))
+            .accessibilityValue(Text(state.iob.formattedIOB() + " " + UnitSpelling.spoken("U")))
+
+            Spacer()
+
+            HStack {
                 Image(systemName: "fork.knife")
-                Text("\(displayedCarbs.description) g")
+                Text(cobText)
             }
             .font(.footnote)
             .foregroundStyle(.orange)
@@ -54,23 +69,9 @@ struct ForecastChart: View {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.orange.opacity(0.2))
             }
-
-            Spacer()
-
-            HStack {
-                Image(systemName: "syringe.fill")
-                Text(
-                    "\(state.amount.formatted(.insulin)) "
-                ) + Text(String(localized: "U", comment: "Insulin unit"))
-            }
-
-            .font(.footnote)
-            .foregroundStyle(.blue)
-            .padding(8)
-            .background {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.blue.opacity(0.2))
-            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Carbs on board"))
+            .accessibilityValue(Text(cobText))
 
             Spacer()
 

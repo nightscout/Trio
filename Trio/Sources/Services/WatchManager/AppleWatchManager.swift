@@ -44,6 +44,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     @Injected() private var tempTargetStorage: TempTargetsStorage!
     @Injected() private var adjustmentManager: AdjustmentManager!
     @Injected() private var bolusCalculationManager: BolusCalculationManager!
+    @Injected() private var bolusSafetyValidator: BolusSafetyValidator!
     @Injected() private var iobService: IOBService!
     @Injected() private var notificationsManager: UserNotificationsManager!
     @Injected() private var fetchGlucoseManager: FetchGlucoseManager!
@@ -716,17 +717,22 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         info(.watch, "Transferred new WatchState snapshot for the complication")
     }
 
-    func sendAcknowledgment(toWatch success: Bool, message: String = "", ackCode: AcknowledgmentCode) {
+    func sendAcknowledgment(
+        toWatch success: Bool,
+        message: String = "",
+        ackCode: AcknowledgmentCode,
+        details: [String: Any] = [:]
+    ) {
         guard let session = session, session.isReachable else {
             debug(.watch, "Watch not reachable, acknowledgment not sent")
             return
         }
 
-        let ackMessage: [String: Any] = [
+        let ackMessage: [String: Any] = details.merging([
             WatchMessageKeys.acknowledged: success,
             WatchMessageKeys.message: message,
             WatchMessageKeys.ackCode: ackCode.rawValue
-        ]
+        ]) { _, ack in ack }
 
         session.sendMessage(ackMessage, replyHandler: nil) { error in
             warning(.watch, "Sending acknowledgment to watch failed", error: error)
@@ -809,7 +815,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                       message[WatchMessageKeys.date] == nil
             {
                 info(.watch, "Watch requested bolus of \(bolusAmount) U")
-                self.handleBolusRequest(Decimal(bolusAmount))
+                self.handleBolusRequest(Decimal(bolusAmount), overriding: self.overriddenBolusChecks(in: message))
             } else if let carbsAmount = message[WatchMessageKeys.carbs] as? Int,
                       let timestamp = message[WatchMessageKeys.date] as? TimeInterval,
                       message[WatchMessageKeys.bolus] == nil
@@ -823,7 +829,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             {
                 let date = Date(timeIntervalSince1970: timestamp)
                 info(.watch, "Watch requested bolus of \(bolusAmount) U with \(carbsAmount) g carbs at \(date)")
-                self.handleCombinedRequest(bolusAmount: Decimal(bolusAmount), carbsAmount: Decimal(carbsAmount), date: date)
+                self.handleCombinedRequest(
+                    bolusAmount: Decimal(bolusAmount),
+                    carbsAmount: Decimal(carbsAmount),
+                    date: date,
+                    overriding: self.overriddenBolusChecks(in: message)
+                )
             } else if message[WatchMessageKeys.cancelOverride] == nil,
                       message[WatchMessageKeys.activateOverride] == nil,
                       message[WatchMessageKeys.cancelTempTarget] == nil,
@@ -956,9 +967,13 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     }
 
     /// Processes bolus requests received from the Watch
-    /// - Parameter amount: The requested bolus amount in units
-    private func handleBolusRequest(_ amount: Decimal) {
+    /// - Parameters:
+    ///   - amount: The requested bolus amount in units
+    ///   - overriding: Safety checks the user has confirmed on the Watch to bolus through
+    private func handleBolusRequest(_ amount: Decimal, overriding: Set<BolusSafetyCheck>) {
         Task {
+            guard passesBolusSafetyChecks(amount, overriding: overriding) else { return }
+
             await apsManager.enactBolus(amount: Double(amount), isSMB: false) { success, message in
                 // Acknowledge success or error of bolus
                 self.sendAcknowledgment(
@@ -969,6 +984,63 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             }
             debug(.bolus, "Watch bolus of \(amount) U handed to APS manager")
         }
+    }
+
+    /// Runs the shared bolus limits (max bolus, max IOB) on a bolus requested from the Watch, and tells the Watch
+    /// when one fails. There is no recent-bolus check: unlike a remote or Shortcuts bolus, a Watch bolus is entered
+    /// by hand, like one on the main bolus screen.
+    ///
+    /// A failed check the user may bolus through, like on the main bolus screen, is sent as `.bolusNeedsOverride`
+    /// with the checks to send back if they confirm. Max bolus blocks the bolus.
+    /// - Parameters:
+    ///   - amount: The requested bolus amount in units
+    ///   - overriding: Safety checks the user has already confirmed on the Watch to bolus through
+    /// - Returns: `true` if the bolus may be enacted
+    private func passesBolusSafetyChecks(_ amount: Decimal, overriding: Set<BolusSafetyCheck>) -> Bool {
+        let result = bolusSafetyValidator.validateLimits(bolusAmount: amount, overriding: overriding)
+
+        guard case let .rejected(reason) = result else {
+            if !overriding.isEmpty {
+                info(.bolus, "Watch bolus of \(amount) U confirmed past safety checks \(overriding.map(\.rawValue).sorted())")
+            }
+            return true
+        }
+
+        let message = reason.localizedMessage(requestedAmount: amount)
+        guard reason.check.canBeOverridden else {
+            info(.bolus, "Watch bolus of \(amount) U blocked: \(message)")
+            sendAcknowledgment(toWatch: false, message: message, ackCode: .genericFailure)
+            return false
+        }
+
+        info(.bolus, "Watch bolus of \(amount) U needs confirmation past safety check: \(message)")
+        sendAcknowledgment(
+            toWatch: false,
+            message: message,
+            ackCode: .bolusNeedsOverride,
+            details: [
+                WatchMessageKeys.bolus: NSDecimalNumber(decimal: amount),
+                WatchMessageKeys.overriddenBolusChecks: overriding.union([reason.check]).map(\.rawValue).sorted(),
+                WatchMessageKeys.bolusOverrideIssuedAt: Date().timeIntervalSince1970
+            ]
+        )
+        return false
+    }
+
+    /// Reads the safety checks a Watch bolus request says the user confirmed to bolus through. An expired
+    /// confirmation is dropped, so every check runs again on current data and the Watch asks again if one still fails.
+    private func overriddenBolusChecks(in message: [String: Any]) -> Set<BolusSafetyCheck> {
+        let rawValues = message[WatchMessageKeys.overriddenBolusChecks] as? [String] ?? []
+        guard !rawValues.isEmpty else { return [] }
+
+        let overriding = BolusSafetyCheck.overridden(
+            rawValues,
+            issuedAt: message[WatchMessageKeys.bolusOverrideIssuedAt] as? TimeInterval
+        )
+        if overriding.isEmpty {
+            info(.bolus, "Watch bolus confirmation past \(rawValues) expired, running every safety check again")
+        }
+        return overriding
     }
 
     /// Handles carbs entry requests received from the Watch
@@ -1027,7 +1099,13 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     ///   - bolusAmount: The bolus amount in units
     ///   - carbsAmount: The carbs amount in grams
     ///   - date: Timestamp for the carbs entry
-    private func handleCombinedRequest(bolusAmount: Decimal, carbsAmount: Decimal, date: Date) {
+    ///   - overriding: Safety checks the user has confirmed on the Watch to bolus through
+    private func handleCombinedRequest(
+        bolusAmount: Decimal,
+        carbsAmount: Decimal,
+        date: Date,
+        overriding: Set<BolusSafetyCheck>
+    ) {
         Task {
             let context = CoreDataStack.shared.newTaskContext()
 
@@ -1066,6 +1144,9 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                     try context.save()
                     debug(.treatments, "Saved \(carbsAmount) g carbs from watch")
                 }
+
+                // The carbs stay logged if the bolus is blocked or needs the user to confirm it
+                guard passesBolusSafetyChecks(bolusAmount, overriding: overriding) else { return }
 
                 // Notify Watch: "Enacting bolus..."
                 sendAcknowledgment(
@@ -1255,6 +1336,8 @@ extension BaseWatchManager {
         case tempTargetStopped = "temp_target_stopped"
         case genericSuccess = "success"
         case genericFailure = "failure"
+        /// A bolus failed a safety check the user may confirm on the Watch to bolus through.
+        case bolusNeedsOverride = "bolus_needs_override"
     }
 }
 
