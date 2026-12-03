@@ -538,10 +538,9 @@ final class OpenAPS {
 
         let clock = Date()
         do {
-            // Decode the raw settings into native models. The bundled-defaults
-            // fallback still happens in loadFileFromStorageAsync above, so decoding
-            // here preserves the same behavior it previously had inside makeProfile.
-            // The therapy settings come from the active therapy profile as native models.
+            // Decode the raw pump settings into a native model. Their bundled-defaults fallback happens in
+            // loadFileFromStorageAsync above. The therapy settings come from the active therapy profile as native
+            // models and have no such fallback.
             let pumpSettings = try JSONBridge.pumpSettings(from: pumpSettings)
             let bgTargets = therapySettings.bgTargets
             let basalProfile = therapySettings.basalProfileEntries
