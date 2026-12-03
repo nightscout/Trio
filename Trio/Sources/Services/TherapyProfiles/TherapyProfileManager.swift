@@ -225,6 +225,20 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
         self.now = now
         calendarOverride = calendar
         injectServices(resolver)
+        therapyProfileStorage.onReadableAgain { [weak self] in
+            Task { await self?.profilesBecameReadable() }
+        }
+    }
+
+    /// While the stored profiles could not be read, the getters showed Default with the bundled defaults.
+    private func profilesBecameReadable() async {
+        do {
+            let state = try loadState()
+            info(.settings, "Therapy profiles read after a failed read, notifying observers")
+            await notifyObservers(liveSettings: state.activeProfile)
+        } catch {
+            warning(.settings, "Therapy profiles became readable but could not be loaded", error: error)
+        }
     }
 
     /// Scheduled switches are wall-clock times in the time zone the profiles are uploaded with.

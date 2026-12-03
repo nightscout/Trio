@@ -317,6 +317,15 @@ import Testing
         relaunched.profileStorage.failsToFetch = false
         #expect(relaunched.manager.activeProfileName == "Sport")
         #expect(try relaunched.profileStorage.requireLiveSettings() == sport)
+
+        // The first read after the failed ones tells the observers, who showed the bundled defaults until now.
+        for _ in 0 ..< 200 where relaunched.recorder.events.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(relaunched.recorder.events == [.liveChanged, .profilesChanged])
+        _ = relaunched.manager.activeProfile()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(relaunched.recorder.events == [.liveChanged, .profilesChanged])
     }
 
     @Test("Blocked profiles give oref no settings and refuse every change until the next launch") func blocked() async throws {

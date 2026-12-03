@@ -83,6 +83,9 @@ protocol TherapyProfileStorage {
     /// this storage, so the copy in memory is current. Safe to call from any thread. Throws when the store cannot be read,
     /// and while the profiles are blocked.
     func storedProfiles() throws -> StoredTherapyProfiles
+    /// Calls `handler` when `storedProfiles` reads the store after a read of it failed. Readers got the bundled defaults
+    /// for display in between, so they have to be told that the stored values are there now.
+    func onReadableAgain(_ handler: @escaping @Sendable() -> Void)
     /// Makes `storedProfiles` and every change throw `error` until the app restarts.
     func blockProfiles(_ error: TherapyProfileStorageError)
     /// What the profiles are blocked by, nil when they are not blocked.
@@ -148,6 +151,8 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
     private let lock = NSLock()
     private var cachedProfiles: StoredTherapyProfiles?
     private var blockedError: TherapyProfileStorageError?
+    private var readFailed = false
+    private var readableAgainHandler: (@Sendable() -> Void)?
 
     var blockedBy: TherapyProfileStorageError? { lock.withLock { blockedError } }
 
@@ -161,12 +166,26 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
         if let blockedBy { throw blockedBy }
         if let cached { return cached }
         // Runs after the changes already queued on the context, so the result is current.
-        let fetched = try context.performAndWait { [context] in try Self.fetch(in: context) }
-        return lock.withLock {
-            if let cachedProfiles { return cachedProfiles }
-            cachedProfiles = fetched
-            return fetched
+        let fetched: StoredTherapyProfiles
+        do {
+            fetched = try context.performAndWait { [context] in try Self.fetch(in: context) }
+        } catch {
+            lock.withLock { readFailed = true }
+            throw error
         }
+        let (profiles, readableAgain) = lock.withLock { () -> (StoredTherapyProfiles, (@Sendable() -> Void)?) in
+            let handler = readFailed ? readableAgainHandler : nil
+            readFailed = false
+            if let cachedProfiles { return (cachedProfiles, handler) }
+            cachedProfiles = fetched
+            return (fetched, handler)
+        }
+        readableAgain?()
+        return profiles
+    }
+
+    func onReadableAgain(_ handler: @escaping @Sendable() -> Void) {
+        lock.withLock { readableAgainHandler = handler }
     }
 
     func blockProfiles(_ error: TherapyProfileStorageError) {
@@ -267,6 +286,8 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
                 try context.save()
                 lock.withLock {
                     self.cachedProfiles = stored
+                    // The caller of a store notifies the observers itself.
+                    self.readFailed = false
                     if liftingBlock { self.blockedError = nil }
                 }
             } catch {

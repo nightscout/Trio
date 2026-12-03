@@ -77,9 +77,25 @@ final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sen
         self.base = base
     }
 
+    private var readFailed = false
+    private var readableAgainHandler: (@Sendable() -> Void)?
+
     func storedProfiles() throws -> StoredTherapyProfiles {
-        if failsToFetch { throw TherapyProfileError.storageFailed }
-        return try base.storedProfiles()
+        if failsToFetch {
+            readFailed = true
+            throw TherapyProfileError.storageFailed
+        }
+        let profiles = try base.storedProfiles()
+        if readFailed {
+            readFailed = false
+            readableAgainHandler?()
+        }
+        return profiles
+    }
+
+    func onReadableAgain(_ handler: @escaping @Sendable() -> Void) {
+        readableAgainHandler = handler
+        base.onReadableAgain(handler)
     }
 
     func blockProfiles(_ error: TherapyProfileStorageError) {

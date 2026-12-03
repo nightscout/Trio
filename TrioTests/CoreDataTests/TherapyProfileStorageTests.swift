@@ -111,6 +111,13 @@ import Testing
         #expect(inMemory == (try context.relaunched().profileStorage.storedProfiles()))
     }
 
+    @Test("A first read that succeeds is not reported") func readableFromTheStart() async throws {
+        let reports = ReportCounter()
+        storage.onReadableAgain { reports.increment() }
+        _ = try storage.storedProfiles()
+        #expect(reports.total == 0)
+    }
+
     @Test("Scheduled switches and the settled instant are stored and replaced with the profiles") func scheduledSwitches() async throws {
         let settledAt = Date(timeIntervalSince1970: 1_800_000_000)
         let entries = [
@@ -262,4 +269,11 @@ import Testing
         #expect(try await rowCount(TherapyProfileStored.self) == 0)
         #expect(try await rowCount(ScheduledProfileSwitchStored.self) == 0)
     }
+}
+
+private final class ReportCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    var total: Int { lock.withLock { value } }
+    func increment() { lock.withLock { value += 1 } }
 }
