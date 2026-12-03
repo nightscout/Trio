@@ -65,8 +65,9 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
             lhs.glucoseRangeLow == rhs.glucoseRangeLow &&
             lhs.glucoseRangeHigh == rhs.glucoseRangeHigh &&
             lhs.glucoseRangeTarget == rhs.glucoseRangeTarget &&
-            lhs.glucoseColorScheme == rhs.glucoseColorScheme
-        guard watchSensorIsEqual, lhs.watchUsageMode == rhs.watchUsageMode else { return false }
+            lhs.glucoseColorScheme == rhs.glucoseColorScheme &&
+            lhs.watchUsageMode == rhs.watchUsageMode
+        guard watchSensorIsEqual else { return false }
         return lhs.date == rhs.date &&
             lhs.currentGlucose == rhs.currentGlucose &&
             lhs.trend == rhs.trend &&
