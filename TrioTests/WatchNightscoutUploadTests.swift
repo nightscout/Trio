@@ -26,14 +26,6 @@ import Testing
         #expect(!settings.uploadWatchReadingsToNightscout)
     }
 
-    @Test("The watch's battery goes into the device status while it is under an hour old") func watchBattery() {
-        WatchBattery.store(["percent": 42, "charging": true, "date": Date().timeIntervalSince1970])
-        #expect(WatchBattery.latest?.battery == 42)
-        #expect(WatchBattery.latest?.isCharging == true)
-        WatchBattery.store(["percent": 42, "charging": false, "date": Date().addingTimeInterval(-2 * 60 * 60).timeIntervalSince1970])
-        #expect(WatchBattery.latest == nil)
-    }
-
     private func reading(at date: Date) -> BloodGlucose {
         BloodGlucose(
             sgv: 120,

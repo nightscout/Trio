@@ -928,13 +928,11 @@ import WidgetKit
         ownReadings.sort { $0.dateString < $1.dateString }
         applyOwnOverlay()
         uploadOwnReadings(readings)
-        WatchBatteryReport.sendIfChanged()
     }
 
     /// Picks the reading shown again, as time passes: called when the watch app comes to the front.
     func refreshShownReading() {
         applyOwnOverlay()
-        WatchBatteryReport.sendIfChanged()
     }
 
     private func uploadOwnReadings(_ readings: [BloodGlucose], now: Date = Date()) {

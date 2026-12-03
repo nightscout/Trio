@@ -80,7 +80,6 @@ enum WatchMessageKeys {
     /// The CGM's Read on Apple Watch; independent of whether the phone's CGM manager is loaded yet.
     static let watchReadsSensor = "watchReadsSensor"
     static let watchNightscout = "watchNightscout"
-    static let watchBattery = "watchBattery"
     /// mg/dL bounds, target and color scheme the watch colors its own readings by.
     static let glucoseRangeLow = "glucoseRangeLow"
     static let glucoseRangeHigh = "glucoseRangeHigh"
