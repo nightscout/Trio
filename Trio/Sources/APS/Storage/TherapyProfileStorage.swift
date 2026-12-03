@@ -129,12 +129,12 @@ extension TherapyProfileStorage {
         try storedProfiles().liveSettings
     }
 
-    /// The therapy settings for display. The bundled defaults when the stored ones cannot be read.
+    /// The therapy settings for display. The bundled defaults when the stored ones cannot be read, which is logged
+    /// where it starts rather than on every read.
     var liveSettings: TrioTherapyProfile {
         do {
             return try requireLiveSettings()
         } catch {
-            warning(.storage, "Therapy settings could not be read, using the defaults", error: error)
             return TrioTherapyProfile.bundledDefaults
         }
     }
@@ -170,7 +170,13 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
         do {
             fetched = try context.performAndWait { [context] in try Self.fetch(in: context) }
         } catch {
-            lock.withLock { readFailed = true }
+            let firstFailure = lock.withLock { () -> Bool in
+                defer { readFailed = true }
+                return !readFailed
+            }
+            if firstFailure {
+                warning(.storage, "Therapy profiles could not be read, displays use the defaults", error: error)
+            }
             throw error
         }
         let (profiles, readableAgain) = lock.withLock { () -> (StoredTherapyProfiles, (@Sendable() -> Void)?) in
