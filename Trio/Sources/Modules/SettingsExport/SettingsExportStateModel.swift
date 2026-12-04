@@ -258,7 +258,7 @@ extension SettingsExport {
                         addSetting(
                             category: therapyCategory,
                             subcategory: glucoseTargetsSubcategory,
-                            name: String(localized: "Target (\(entry.start.formattedHourMinuteFromTimeString()))"),
+                            name: String(localized: "Target (\(Date(minuteOfDay: entry.offset).formatted(.timeOfDay)))"),
                             value: String(describing: targetValue),
                             unit: trioSettings.units.rawValue
                         )
@@ -271,7 +271,7 @@ extension SettingsExport {
                     addSetting(
                         category: therapyCategory,
                         subcategory: basalRatesSubcategory,
-                        name: String(localized: "Basal Rate (\(entry.start.formattedHourMinuteFromTimeString()))"),
+                        name: String(localized: "Basal Rate (\(Date(minuteOfDay: entry.minutes).formatted(.timeOfDay)))"),
                         value: String(describing: entry.rate),
                         unit: String(localized: "U/hr", comment: "Insulin unit per hour abbreviation")
                     )
@@ -284,7 +284,7 @@ extension SettingsExport {
                         addSetting(
                             category: therapyCategory,
                             subcategory: carbRatiosSubcategory,
-                            name: String(localized: "Carb Ratio (\(entry.start.formattedHourMinuteFromTimeString()))"),
+                            name: String(localized: "Carb Ratio (\(Date(minuteOfDay: entry.offset).formatted(.timeOfDay)))"),
                             value: String(describing: entry.ratio),
                             unit: String(localized: "g/U")
                         )
@@ -299,7 +299,7 @@ extension SettingsExport {
                         addSetting(
                             category: therapyCategory,
                             subcategory: insulinSensitivitiesSubcategory,
-                            name: String(localized: "ISF (\(entry.start.formattedHourMinuteFromTimeString()))"),
+                            name: String(localized: "ISF (\(Date(minuteOfDay: entry.offset).formatted(.timeOfDay)))"),
                             value: String(describing: isfValue),
                             unit: trioSettings.units.rawValue
                         )
@@ -313,7 +313,7 @@ extension SettingsExport {
                 let activeProfileName = therapyProfileManager.activeProfileName
 
                 func time(_ seconds: Int) -> String {
-                    TrioTherapyProfile.startString(seconds: seconds).formattedHourMinuteFromTimeString()
+                    Date(minuteOfDay: seconds / 60).formatted(.timeOfDay)
                 }
 
                 for profile in therapyProfileManager.profiles() {
@@ -736,6 +736,21 @@ extension SettingsExport {
                         name: String(localized: "Super Bolus Percentage"),
                         value: String(format: "%.0f", (trioSettings.sweetMealFactor as NSDecimalNumber).doubleValue * 100),
                         unit: "%"
+                    )
+                }
+                addSetting(
+                    category: featuresCategory,
+                    subcategory: treatmentsSubcategory,
+                    name: String(localized: "Enable Meal-Time Reminder Option"),
+                    value: trioSettings.mealTimeReminderEnabled ? String(localized: "Enabled") : String(localized: "Disabled")
+                )
+                if trioSettings.mealTimeReminderEnabled {
+                    addSetting(
+                        category: featuresCategory,
+                        subcategory: treatmentsSubcategory,
+                        name: String(localized: "Meal-Time Reminder Presets"),
+                        value: trioSettings.mealTimeReminderPresets.map(\.description).joined(separator: ", "),
+                        unit: String(localized: "min", comment: "Units for meal-time reminder lead time")
                     )
                 }
                 addSetting(

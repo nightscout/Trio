@@ -169,15 +169,11 @@ extension Home {
         }
 
         private func basalRateLabel(_ rate: Decimal) -> String {
-            let value = Formatter.decimalFormatterWithTwoFractionDigits
-                .string(from: NSDecimalNumber(decimal: rate)) ?? "\(rate)"
-            return value + String(localized: " U/hr", comment: "Unit per hour with space")
+            rate.formatted(.insulin) + String(localized: " U/hr", comment: "Unit per hour with space")
         }
 
         private func basalRateAccessibilityLabel(_ rate: Decimal) -> String {
-            let value = Formatter.decimalFormatterWithTwoFractionDigits
-                .string(from: NSDecimalNumber(decimal: rate)) ?? "\(rate)"
-            return value + " " + UnitSpelling.spoken("U/hr")
+            rate.formatted(.insulin) + " " + UnitSpelling.spoken("U/hr")
         }
 
         @ViewBuilder private var chartInfoButton: some View {
@@ -629,48 +625,6 @@ extension Home {
                     comment: "Alert body explaining that quick-pick treatments history is empty"
                 ))
             }
-        }
-    }
-}
-
-/// Checks if the device is using a 24-hour time format.
-func is24HourFormat() -> Bool {
-    let formatter = DateFormatter()
-    formatter.locale = Locale.current
-    formatter.dateStyle = .none
-    formatter.timeStyle = .short
-    let dateString = formatter.string(from: Date())
-
-    return !dateString.contains("AM") && !dateString.contains("PM")
-}
-
-// Helper function to convert a start and end hour to either 24-hour or AM/PM format
-func formatTimeRange(start: String?, end: String?) -> String {
-    guard let start = start, let end = end else {
-        return ""
-    }
-
-    // Check if the format is 24-hour or AM/PM
-    if is24HourFormat() {
-        // Return the original 24-hour format
-        return "\(start)-\(end)"
-    } else {
-        // Convert to AM/PM format using DateFormatter
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH"
-
-        if let startHour = Int(start), let endHour = Int(end) {
-            let startDate = Calendar.current.date(bySettingHour: startHour, minute: 0, second: 0, of: Date()) ?? Date()
-            let endDate = Calendar.current.date(bySettingHour: endHour, minute: 0, second: 0, of: Date()) ?? Date()
-
-            // Customize the format to "2p" or "2a"
-            formatter.dateFormat = "ha"
-            let startFormatted = formatter.string(from: startDate).lowercased().replacingOccurrences(of: "m", with: "")
-            let endFormatted = formatter.string(from: endDate).lowercased().replacingOccurrences(of: "m", with: "")
-
-            return "\(startFormatted)-\(endFormatted)"
-        } else {
-            return ""
         }
     }
 }
