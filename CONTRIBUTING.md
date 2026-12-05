@@ -60,7 +60,7 @@ Trio is a collaborative project, and contributions of all kinds are welcome. Whe
 
 ### Logging
 
-Users share Trio's logs when they ask for help, so every line should make sense to someone who doesn't know the code.
+Users share Trio's logs when they ask for help, and logs also travel to the Trio team inside problem reports sent from Settings → Report a Problem. Every line should make sense to someone who doesn't know the code, and no line should contain anything a user would not want shared.
 
 - Use `debug`, `info`, `warning`, `error`, or `fault`; never `print`, `debugPrint`, or `NSLog`.
   - `debug`: detail for developers.
@@ -144,6 +144,16 @@ To help keep reviews efficient:
 - AI-assisted work is welcome for limited, well-understood tasks, but contributions should remain author-driven and must be code you fully understand, and can explain.
 
 We do not accept pull requests that are largely AI-generated or submitted without careful engineering judgment, testing, and alignment with Trio’s existing patterns.
+
+## Licensing of contributions
+
+Trio is licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. See [`LICENSE.txt`](LICENSE.txt) and [`NOTICE.md`](NOTICE.md).
+
+By opening a pull request against this repository, you agree that your contribution is licensed under AGPL-3.0-or-later, and you confirm that you have the right to license it that way. Keep existing copyright and license notices intact, and do not add code to Trio under a license that is incompatible with the AGPL.
+
+The pump drivers, CGM drivers, service integrations, and algorithm packages included as submodules are separate projects under their own licenses. Contribute to those upstream, under their terms, rather than relicensing their code here.
+
+If you bundle any third-party material (sounds, images, fonts, data), record where it came from and the terms it is used under in [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md) as part of the same pull request.
 
 ## Final note
 
