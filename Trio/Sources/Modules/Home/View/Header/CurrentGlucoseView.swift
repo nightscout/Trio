@@ -98,7 +98,7 @@ struct CurrentGlucoseView: View {
                 )
             }
 
-            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true, double: isFastTrend)
+            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true, cutouts: trendCutouts)
                 .rotationEffect(.degrees(rotationDegrees))
 
             VStack(alignment: .center) {
@@ -252,14 +252,14 @@ struct CurrentGlucoseView: View {
 
     private var trendIsDownward: Bool { rotationDegrees >= 90 }
 
-    /// A fast rise or fall gets the CGM's double arrow.
-    private var isFastTrend: Bool {
+    /// The arrows cut out of the trend arrow: one for the CGM's double arrow, two for its triple.
+    private var trendCutouts: Int {
         switch glucose.last?.directionEnum {
         case .doubleDown,
-             .doubleUp,
-             .tripleDown,
-             .tripleUp: true
-        default: false
+             .doubleUp: 1
+        case .tripleDown,
+             .tripleUp: 2
+        default: 0
         }
     }
 
@@ -411,7 +411,8 @@ struct TrendShape: View {
     let gradient: AngularGradient
     let color: Color
     var showArrow: Bool = true
-    var double: Bool = false
+    /// Arrows cut out of the trend arrow: 1 for a double arrow, 2 for a triple.
+    var cutouts: Int = 0
 
     var body: some View {
         HStack(alignment: .center) {
@@ -419,7 +420,7 @@ struct TrendShape: View {
                 Group {
                     CircleShape(gradient: gradient)
                     if showArrow {
-                        TriangleShape(color: color, double: double)
+                        TriangleShape(color: color, cutouts: cutouts)
                     }
                 }.shadow(color: Color.black.opacity(colorScheme == .dark ? 0.75 : 0.33), radius: colorScheme == .dark ? 5 : 3)
                 CircleShape(gradient: gradient)
@@ -443,13 +444,13 @@ struct CircleShape: View {
 
 struct TriangleShape: View {
     let color: Color
-    /// A fast rise or fall: the arrow with two smaller arrows cut out of it.
-    var double = false
+    /// A fast rise or fall: the arrow with one (double) or two (triple) smaller arrows cut out of it.
+    var cutouts = 0
 
     var body: some View {
         Group {
-            if double {
-                DoubleTriangle().fill(color, style: FillStyle(eoFill: true))
+            if cutouts > 0 {
+                CutArrow(cutouts: cutouts).fill(color, style: FillStyle(eoFill: true))
             } else {
                 Triangle().fill(color)
             }
@@ -460,9 +461,12 @@ struct TriangleShape: View {
     }
 }
 
-/// `Triangle` with two small arrows cut out along its axis, a narrow one under the tip and a wider one at the base, so
-/// what's behind shows through them. Drawn pointing up, in `Triangle`'s geometry.
-struct DoubleTriangle: Shape {
+/// `Triangle` with small arrows cut out along its axis, so what's behind shows through them: one in its middle for a
+/// double arrow; for a triple a narrow one under the tip and a wider one at the base. Drawn pointing up, in
+/// `Triangle`'s geometry.
+struct CutArrow: Shape {
+    let cutouts: Int
+
     func path(in rect: CGRect) -> Path {
         var path = Triangle().path(in: rect)
         let x = rect.midX
@@ -473,8 +477,12 @@ struct DoubleTriangle: Shape {
             path.addLine(to: CGPoint(x: x - rect.width * halfWidth, y: rect.minY + rect.height * base))
             path.closeSubpath()
         }
-        hole(tip: 19.5 / 35, base: 23.5 / 35, halfWidth: 3.5 / 35)
-        hole(tip: 25 / 35, base: 29.5 / 35, halfWidth: 5.5 / 35)
+        if cutouts == 1 {
+            hole(tip: 21 / 35, base: 27.5 / 35, halfWidth: 5 / 35)
+        } else {
+            hole(tip: 19.5 / 35, base: 23.5 / 35, halfWidth: 3.5 / 35)
+            hole(tip: 25 / 35, base: 29.5 / 35, halfWidth: 5.5 / 35)
+        }
         return path
     }
 }
