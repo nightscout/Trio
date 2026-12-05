@@ -63,7 +63,7 @@ final class InMemoryFileStorage: FileStorage, @unchecked Sendable {
     }
 }
 
-/// Core Data profile storage whose saves can be made to fail.
+/// Profile storage whose saves can be made to fail.
 final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sendable {
     private let base: TherapyProfileStorage
     var failsToStore = false
@@ -91,6 +91,19 @@ final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sen
             readableAgainHandler?()
         }
         return profiles
+    }
+
+    func readLiveSettings() throws -> TrioTherapyProfile? {
+        if failsToFetch {
+            readFailed = true
+            throw TherapyProfileError.storageFailed
+        }
+        let settings = try base.readLiveSettings()
+        if readFailed {
+            readFailed = false
+            readableAgainHandler?()
+        }
+        return settings
     }
 
     func onReadableAgain(_ handler: @escaping @Sendable() -> Void) {
@@ -280,7 +293,7 @@ struct TherapyProfileTestContext {
 
     private static func make(coreDataStack: CoreDataStack, fileStorage: InMemoryFileStorage) throws -> TherapyProfileTestContext {
         let profileStorage = FailableTherapyProfileStorage(
-            base: BaseTherapyProfileStorage(contextProvider: { coreDataStack.newTaskContext() })
+            base: BaseTherapyProfileStorage(contextProvider: { coreDataStack.newTaskContext() }, fileStorage: fileStorage)
         )
         let recorder = TherapyProfileTestRecorder()
         recorder.liveBasal = { profileStorage.liveSettings.basal.map(\.value) }

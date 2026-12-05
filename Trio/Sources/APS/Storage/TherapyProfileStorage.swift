@@ -59,6 +59,8 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
     /// the stored ones are to be used.
     case legacyImportUnconfirmed
     case incompleteSettings
+    /// The settings files did not read back as written, so neither they nor Core Data were changed.
+    case settingsFilesNotWritten
 
     var errorDescription: String? {
         switch self {
@@ -74,6 +76,8 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
             return String(localized: "The therapy settings of the previous version are not confirmed yet.")
         case .incompleteSettings:
             return String(localized: "The therapy settings are incomplete.")
+        case .settingsFilesNotWritten:
+            return String(localized: "The therapy settings files could not be written.")
         }
     }
 }
@@ -83,6 +87,11 @@ protocol TherapyProfileStorage {
     /// this storage, so the copy in memory is current. Safe to call from any thread. Throws when the store cannot be read,
     /// and while the profiles are blocked.
     func storedProfiles() throws -> StoredTherapyProfiles
+    /// The therapy settings in use under the active profile's name, read from the settings files, which every store of the
+    /// active profile's values writes as well as Core Data. A file that is missing takes the stored active profile's
+    /// values. Nil when no file is there and therapy settings were never stored. Throws while the profiles are blocked,
+    /// when a file cannot be read, and when a file is missing and the store cannot be read.
+    func readLiveSettings() throws -> TrioTherapyProfile?
     /// Calls `handler` when `storedProfiles` reads the store after a read of it failed. Readers got the bundled defaults
     /// for display in between, so they have to be told that the stored values are there now.
     func onReadableAgain(_ handler: @escaping @Sendable() -> Void)
@@ -124,9 +133,16 @@ extension TherapyProfileStorage {
         try await storeProfilesLiftingBlock(profiles, switchDate: nil)
     }
 
-    /// The therapy settings oref doses with. Throws rather than fall back to other values when they cannot be read.
+    /// Without settings files, the active profile as stored in Core Data.
+    func readLiveSettings() throws -> TrioTherapyProfile? {
+        try storedProfiles().activeProfile
+    }
+
+    /// The therapy settings oref doses with, from the settings files. Throws rather than fall back to other values when
+    /// they cannot be read.
     func requireLiveSettings() throws -> TrioTherapyProfile {
-        try storedProfiles().liveSettings
+        if let settings = try readLiveSettings() { return settings }
+        return try storedProfiles().liveSettings
     }
 
     /// The therapy settings for display. The bundled defaults when the stored ones cannot be read, which is logged
@@ -141,13 +157,16 @@ extension TherapyProfileStorage {
 
     /// Nil until therapy settings are first stored, and when they cannot be read.
     var storedLiveSettings: TrioTherapyProfile? {
-        (try? storedProfiles())?.activeProfile
+        try? readLiveSettings()
     }
 }
 
 final class BaseTherapyProfileStorage: TherapyProfileStorage {
     /// One context for all operations, so each replace of the stored profiles runs in order with every other read and write.
     private let context: NSManagedObjectContext
+    /// The settings files the therapy settings in use are read from and written to as well as Core Data. Without it,
+    /// only Core Data is used.
+    private let fileStorage: FileStorage?
     private let lock = NSLock()
     private var cachedProfiles: StoredTherapyProfiles?
     private var blockedError: TherapyProfileStorageError?
@@ -156,9 +175,36 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
 
     var blockedBy: TherapyProfileStorageError? { lock.withLock { blockedError } }
 
-    init(contextProvider: (() -> NSManagedObjectContext)? = nil) {
+    init(contextProvider: (() -> NSManagedObjectContext)? = nil, fileStorage: FileStorage? = nil) {
         context = contextProvider?() ?? CoreDataStack.shared.newTaskContext()
         context.name = "therapyProfileStorage"
+        self.fileStorage = fileStorage
+    }
+
+    func readLiveSettings() throws -> TrioTherapyProfile? {
+        if let blockedBy { throw blockedBy }
+        guard let fileStorage else { return try storedProfiles().activeProfile }
+        let present = TherapySettingsFiles.names.filter { fileStorage.exists($0) }
+        // With all four files there, they are read even when the store cannot be, as earlier versions read them.
+        let stored: StoredTherapyProfiles?
+        if present.count == TherapySettingsFiles.names.count {
+            stored = try? storedProfiles()
+        } else {
+            stored = try storedProfiles()
+        }
+        guard !present.isEmpty else { return stored?.activeProfile }
+        let name = stored?.activeProfileName ?? TrioTherapyProfile.defaultName
+        let fromFiles = try TherapySettingsFiles.read(
+            from: fileStorage,
+            present: Set(present),
+            fallback: stored?.liveSettings ?? TrioTherapyProfile.bundledDefaults
+        )
+        // The files keep each value at a Double's precision; when they hold the stored values, those are returned as
+        // stored, so that every reader gets the same digits as the profile editors.
+        if let storedValues = stored?.activeProfileValues, TherapySettingsFiles.sameValues(storedValues, fromFiles) {
+            return storedValues.renamed(name)
+        }
+        return fromFiles.renamed(name)
     }
 
     func storedProfiles() throws -> StoredTherapyProfiles {
@@ -258,8 +304,17 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
             warning(.storage, "Therapy profiles not saved", error: error)
             throw error
         }
-        try await context.perform { [context, lock] in
+        try await context.perform { [context, lock, fileStorage] in
+            // The files are written first, on the context's queue so that stores run one at a time, and put back as they
+            // were when the save fails, so that they and Core Data hold the same values.
+            var filesSnapshot: [String: RawJSON?]?
             do {
+                if let fileStorage, let activeProfileName = profiles.activeProfileName,
+                   let values = profiles.activeProfileValues
+                {
+                    filesSnapshot = TherapySettingsFiles.snapshot(of: fileStorage)
+                    try TherapySettingsFiles.write(values.renamed(activeProfileName), to: fileStorage)
+                }
                 for row in try context.fetch(TherapyProfileStored.fetchRequest()) {
                     context.delete(row)
                 }
@@ -298,6 +353,9 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
                 }
             } catch {
                 context.rollback()
+                if let fileStorage, let filesSnapshot {
+                    TherapySettingsFiles.restore(filesSnapshot, to: fileStorage)
+                }
                 warning(.storage, "Saving therapy profiles failed", error: error)
                 throw error
             }
