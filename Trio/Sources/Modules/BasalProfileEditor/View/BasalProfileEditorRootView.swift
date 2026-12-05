@@ -94,6 +94,17 @@ extension BasalProfileEditor {
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
 
+        var unsupportedTimesWarning: some View {
+            Text(
+                "Your pump cannot hold some of these start times. Each is shown as the nearest it can hold. Check them before you save."
+            )
+            .bold()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Color.tabBar)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+
         var totalBasalRow: some View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -129,6 +140,11 @@ extension BasalProfileEditor {
 
                                 if state.hasUnsupportedRates {
                                     unsupportedRatesWarning
+                                        .padding()
+                                }
+
+                                if state.hasUnsupportedTimes {
+                                    unsupportedTimesWarning
                                         .padding()
                                 }
 
