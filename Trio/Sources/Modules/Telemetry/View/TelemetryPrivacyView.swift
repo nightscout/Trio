@@ -10,7 +10,7 @@ struct TelemetryPrivacyView: View {
                     Text("Endpoint")
                         .font(.headline)
                     Text(
-                        "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team. No third-party analytics service is involved."
+                        "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
                     )
                 }
 
@@ -23,10 +23,18 @@ struct TelemetryPrivacyView: View {
                 }
 
                 Group {
-                    Text("What stays on your device")
+                    Text("What telemetry never sends")
                         .font(.headline)
                     Text(
-                        "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Logs are never sent automatically; sharing them remains a user-initiated flow."
+                        "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+                    )
+                }
+
+                Group {
+                    Text("Problem reports")
+                        .font(.headline)
+                    Text(
+                        "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are deleted after 90 days, and you can delete one yourself at any time under Sent Reports."
                     )
                 }
 
@@ -42,7 +50,7 @@ struct TelemetryPrivacyView: View {
                     Text("Opt out")
                         .font(.headline)
                     Text(
-                        "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. Changes take effect immediately."
+                        "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
                     )
                 }
 
