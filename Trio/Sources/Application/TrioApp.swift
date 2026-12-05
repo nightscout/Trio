@@ -41,28 +41,25 @@ extension Notification.Name {
     @State private var showOnboardingCompletedSplash = false
     @State private var showMigrationError: Bool = false
 
-    // Dependencies Assembler
+    // Dependencies resolver
     // contain all dependencies Assemblies
     // TODO: Remove static key after update "Use Dependencies" logic
-    private static var assembler = Assembler([
+    // Synchronized: every resolve, including through resolvers that services keep, takes one shared lock
+    private static let synchronizedResolver = TrioResolver.make([
         StorageAssembly(),
         ServiceAssembly(),
         APSAssembly(),
         NetworkAssembly(),
         UIAssembly(),
         SecurityAssembly()
-    ], parent: nil, defaultObjectScope: .container)
-
-    // Simple thread-safe wrapper
-    private static let resolverLock = NSRecursiveLock()
+    ], defaultObjectScope: .container)
 
     var resolver: Resolver {
         TrioApp.resolver
     }
 
     static var resolver: Resolver {
-        // Return a simple wrapper that adds locking
-        LockedResolver(resolver: assembler.resolver, lock: resolverLock)
+        synchronizedResolver
     }
 
     private func loadServices() {
