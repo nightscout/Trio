@@ -1089,6 +1089,99 @@
         }
       }
     },
+    "A therapy profile with this name already exists." : {
+
+    },
+    "A therapy setting is out of range (%@)." : {
+
+    },
+    "Basal rates, carb ratios, insulin sensitivities and glucose targets are all required." : {
+
+    },
+    "Check every schedule below. Enter the missing ones and correct anything that is not what you use." : {
+
+    },
+    "Enter" : {
+
+    },
+    "Entered by you" : {
+
+    },
+    "From the previous version" : {
+
+    },
+    "Missing. Enter this schedule to continue." : {
+
+    },
+    "No automated insulin delivery takes place and the bolus calculator is unavailable." : {
+
+    },
+    "No therapy profile is active." : {
+
+    },
+    "Review Therapy Settings" : {
+
+    },
+    "Saved in Trio" : {
+
+    },
+    "Set Up Therapy Settings" : {
+
+    },
+    "The therapy settings are incomplete." : {
+
+    },
+    "The therapy settings are saved, but the old settings file %@ could not be moved aside. Trio will try to import it again on the next launch." : {
+
+    },
+    "The therapy settings of the previous version are not confirmed yet." : {
+
+    },
+    "Therapy settings could not be imported" : {
+
+    },
+    "Therapy settings could not be imported (%@)." : {
+
+    },
+    "Therapy Settings Saved" : {
+
+    },
+    "This schedule could not be recovered. The entry shown is a placeholder. Replace it with the values you use." : {
+
+    },
+    "Trio could not take over your basal rates, carb ratios, insulin sensitivities and glucose targets from the previous version." : {
+
+    },
+    "Trio has read your therapy settings from the previous version. Check every schedule below and correct anything that is not what you use." : {
+
+    },
+    "Trio is not looping until you confirm them." : {
+
+    },
+    "Trio is not looping until you have reviewed your therapy settings and completed onboarding." : {
+
+    },
+    "Trio will use these settings." : {
+
+    },
+    "Trio is not looping." : {
+
+    },
+    "Trio is not looping. Check your therapy settings and try again." : {
+
+    },
+    "The therapy settings could not be saved." : {
+
+    },
+    "Use These Settings" : {
+
+    },
+    "Use these therapy settings?" : {
+
+    },
+    "Your therapy settings (basal rates, carb ratios, insulin sensitivities and glucose targets) could not be imported. Trio is not looping." : {
+
+    },
     "%@ cannot be activated again until it is edited: %@" : {
 
     },
@@ -65333,6 +65426,9 @@
           }
         }
       }
+    },
+    "Bolus calculation failed." : {
+
     },
     "Bolus Calculator" : {
       "localizations" : {
@@ -301472,6 +301568,9 @@
         }
       }
     },
+    "Therapy settings could not be read." : {
+
+    },
     "Therapy settings show the current schedules. The range doesn't apply to them." : {
 
     },
@@ -325823,9 +325922,6 @@
           }
         }
       }
-    },
-    "Trio uses the new settings, but could not store them with the active profile. Save again to retry." : {
-
     },
     "Trio v%@" : {
       "localizations" : {
