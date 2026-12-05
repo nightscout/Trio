@@ -335,7 +335,7 @@ struct StatExportMenuView: View {
             let trimmedReportName = patientName
             let periodStart = selectedRange.periodStart
             let periodEnd = Date()
-            let widenedInterval = Stat.StateModel.StatsTimeIntervalWithToday(rawValue: selectedRange.rawValue) ?? .month
+            let widenedInterval = Stat.StateModel.StatsTimeIntervalWithCustom(rawValue: selectedRange.rawValue) ?? .month
 
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyyMMdd_HHmmss"
@@ -368,7 +368,7 @@ struct StatExportMenuView: View {
     /// Builds one PDF page for a report item.
     @MainActor private func buildPage(
         for chartType: ReportChartType,
-        widenedInterval: Stat.StateModel.StatsTimeIntervalWithToday,
+        widenedInterval: Stat.StateModel.StatsTimeIntervalWithCustom,
         trimmedReportName: String,
         reportMetadata: Stat.StateModel.ReportMetadata,
         periodStart: Date,

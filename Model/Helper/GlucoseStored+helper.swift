@@ -67,6 +67,11 @@ extension NSPredicate {
         return NSPredicate(format: "date >= %@", date as NSDate)
     }
 
+    /// Readings between two dates, for the stats screen's day picker.
+    static func glucoseForStats(from start: Date, to end: Date) -> NSPredicate {
+        NSPredicate(format: "date >= %@ AND date < %@", start as NSDate, end as NSDate)
+    }
+
     static var glucoseForStatsMonth: NSPredicate {
         let date = Date.oneMonthAgo
         return NSPredicate(format: "date >= %@", date as NSDate)

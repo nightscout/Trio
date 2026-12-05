@@ -48,11 +48,78 @@ extension Stat {
         var glucoseReadings: [GlucoseStored] = []
 
         // Selected Duration for Glucose Stats
-        var selectedIntervalForGlucoseStats: StatsTimeIntervalWithToday = .today {
+        var selectedIntervalForGlucoseStats: StatsTimeIntervalWithCustom = .custom {
             didSet {
                 setupGlucoseArray(for: selectedIntervalForGlucoseStats)
             }
         }
+
+        /// The days `.custom` reports on, both ends inclusive and at midnight.
+        var selectedStatsRange: ClosedRange<Date> = {
+            let today = Calendar.current.startOfDay(for: Date())
+            return today ... today
+        }() {
+            didSet {
+                guard selectedStatsRange != oldValue else { return }
+                if selectedIntervalForGlucoseStats == .custom {
+                    setupGlucoseArray(for: selectedIntervalForGlucoseStats)
+                }
+                if selectedIntervalForLoopStats == .custom {
+                    setupLoopStatRecords()
+                }
+            }
+        }
+
+        var selectedStatsRangeDayCount: Int { Self.dayCount(of: selectedStatsRange) }
+
+        var selectedStatsRangeInterval: StatsTimeInterval { Self.chartInterval(for: selectedStatsRange) }
+
+        static func dayCount(of range: ClosedRange<Date>, calendar: Calendar = .current) -> Int {
+            let days = calendar.dateComponents(
+                [.day],
+                from: calendar.startOfDay(for: range.lowerBound),
+                to: calendar.startOfDay(for: range.upperBound)
+            ).day ?? 0
+            return max(1, days + 1)
+        }
+
+        static func chartInterval(for range: ClosedRange<Date>, calendar: Calendar = .current) -> StatsTimeInterval {
+            switch dayCount(of: range, calendar: calendar) {
+            case ...1: return .day
+            case ...7: return .week
+            case ...30: return .month
+            default: return .total
+            }
+        }
+
+        /// The earliest day with stats: `.total` looks no further back.
+        var earliestSelectableStatsDay: Date {
+            Calendar.current.startOfDay(for: Date().addingTimeInterval(-Self.totalIntervalSeconds))
+        }
+
+        func dateRange(for interval: StatsTimeIntervalWithCustom) -> (start: Date, end: Date) {
+            let now = Date()
+            switch interval {
+            case .custom:
+                // to the midnight after the inclusive end, at most now
+                let start = selectedStatsRange.lowerBound
+                let end = Calendar.current.date(byAdding: .day, value: 1, to: selectedStatsRange.upperBound) ?? start
+                return (start, min(end, now))
+            case .day:
+                return (now.addingTimeInterval(-Self.dayIntervalSeconds), now)
+            case .week:
+                return (now.addingTimeInterval(-Self.weekIntervalSeconds), now)
+            case .month:
+                return (now.addingTimeInterval(-Self.monthIntervalSeconds), now)
+            case .total:
+                return (now.addingTimeInterval(-Self.totalIntervalSeconds), now)
+            }
+        }
+
+        static let dayIntervalSeconds: TimeInterval = 24 * 3600
+        static let weekIntervalSeconds: TimeInterval = 7 * 24 * 3600
+        static let monthIntervalSeconds: TimeInterval = 30 * 24 * 3600
+        static let totalIntervalSeconds: TimeInterval = 90 * 24 * 3600
 
         // Selected Duration for Insulin Stats
         var selectedIntervalForInsulinStats: StatsTimeInterval = .day
@@ -61,7 +128,7 @@ extension Stat {
         var selectedIntervalForMealStats: StatsTimeInterval = .day
 
         // Selected Duration for Loop Stats
-        var selectedIntervalForLoopStats: StatsTimeIntervalWithToday = .today {
+        var selectedIntervalForLoopStats: StatsTimeIntervalWithCustom = .custom {
             didSet {
                 setupLoopStatRecords()
             }
@@ -89,13 +156,13 @@ extension Stat {
             selectedIntervalForMealStats = StatsTimeInterval(range)
 
             // `didSet` starts these fetches; assign only on change so each runs exactly once
-            let glucoseInterval = StatsTimeIntervalWithToday(range)
+            let glucoseInterval = StatsTimeIntervalWithCustom(range)
             if glucoseInterval != selectedIntervalForGlucoseStats {
                 selectedIntervalForGlucoseStats = glucoseInterval
             } else {
                 setupGlucoseArray(for: glucoseInterval)
             }
-            let loopInterval = StatsTimeIntervalWithToday(range)
+            let loopInterval = StatsTimeIntervalWithCustom(range)
             if loopInterval != selectedIntervalForLoopStats {
                 selectedIntervalForLoopStats = loopInterval
             } else {
@@ -112,7 +179,7 @@ extension Stat {
             timeInRangeType = settingsManager.settings.timeInRangeType
         }
 
-        func setupGlucoseArray(for interval: StatsTimeIntervalWithToday) {
+        func setupGlucoseArray(for interval: StatsTimeIntervalWithCustom) {
             Task {
                 // Load data for current interval (existing code)
                 let ids = await fetchGlucose(for: interval)
@@ -141,7 +208,7 @@ extension Stat {
             }
         }
 
-        func fetchGlucose(for interval: StatsTimeIntervalWithToday) async -> [NSManagedObjectID] {
+        func fetchGlucose(for interval: StatsTimeIntervalWithCustom) async -> [NSManagedObjectID] {
             do {
                 let context = CoreDataStack.shared.newTaskContext()
                 context.name = "StatStateModel.fetchGlucose"
@@ -153,8 +220,10 @@ extension Stat {
                     predicate = NSPredicate.glucoseForStatsDay
                 case .week:
                     predicate = NSPredicate.glucoseForStatsWeek
-                case .today:
-                    predicate = NSPredicate.glucoseForStatsToday
+                case .custom:
+                    // a picked range, not the last N days: it needs both edges
+                    let range = dateRange(for: interval)
+                    predicate = NSPredicate.glucoseForStats(from: range.start, to: range.end)
                 case .month:
                     predicate = NSPredicate.glucoseForStatsMonth
                 case .total:
@@ -312,11 +381,11 @@ extension Stat.StateModel {
         }
     }
 
-    /// Defines the available time periods for duration-based statistics including 'Today' (time since midnight until now)
-    enum StatsTimeIntervalWithToday: String, CaseIterable, Identifiable {
-        /// Current day
-        case today
-        /// Single day view
+    /// Defines the available time periods for duration-based statistics, including a picked range of days
+    enum StatsTimeIntervalWithCustom: String, CaseIterable, Identifiable {
+        /// The days in `StateModel.selectedStatsRange`
+        case custom
+        /// Rolling 24 hours ending now
         case day = "D"
         /// Week view
         case week = "W"
@@ -329,7 +398,7 @@ extension Stat.StateModel {
 
         init(_ range: HomeStatsPanelRange) {
             switch range {
-            case .today: self = .today
+            case .today: self = .custom
             case .day: self = .day
             case .week: self = .week
             case .month: self = .month
@@ -339,10 +408,10 @@ extension Stat.StateModel {
 
         var displayName: String {
             switch self {
-            case .today:
-                return String(localized: "Today")
+            case .custom:
+                return String(localized: "Range", comment: "Stats interval: a user-picked span of days")
             case .day:
-                return String(localized: "D", comment: "Abbreviation for day")
+                return String(localized: "24 h", comment: "Stats interval: the rolling last 24 hours")
             case .week:
                 return String(localized: "W", comment: "Abbreviation for week")
             case .month:

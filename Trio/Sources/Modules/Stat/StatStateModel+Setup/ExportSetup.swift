@@ -35,7 +35,7 @@ extension Stat.StateModel {
     }
 
     /// Glucose distribution data for the export. Leaves the on-screen chart state untouched.
-    func prepareGlucoseDistributionExportData(for interval: StatsTimeIntervalWithToday) async -> GlucoseDistributionExportData {
+    func prepareGlucoseDistributionExportData(for interval: StatsTimeIntervalWithCustom) async -> GlucoseDistributionExportData {
         let ids = await fetchGlucose(for: interval)
         let glucose = await resolveGlucose(ids: ids)
         let rangeStats = await Self.computeGlucoseRangeStats(from: ids, timeInRangeType: timeInRangeType)
@@ -50,7 +50,7 @@ extension Stat.StateModel {
     }
 
     /// Hourly percentile data for the export, independent of the on-screen interval.
-    func preparePercentileExportData(for interval: StatsTimeIntervalWithToday) async -> GlucosePercentileExportData {
+    func preparePercentileExportData(for interval: StatsTimeIntervalWithCustom) async -> GlucosePercentileExportData {
         let ids = await fetchGlucose(for: interval)
         let glucose = await resolveGlucose(ids: ids)
         let hourlyStats = await Self.computeHourlyStats(from: ids)
@@ -65,7 +65,7 @@ extension Stat.StateModel {
 
     /// Per-day percentile data for the export range.
     func prepareGlucosePercentileByDayExportData(for interval: StatsTimeInterval) async -> GlucosePercentileByDayExportData {
-        let widened = StatsTimeIntervalWithToday(rawValue: interval.rawValue) ?? .month
+        let widened = StatsTimeIntervalWithCustom(rawValue: interval.rawValue) ?? .month
         let ids = await fetchGlucose(for: widened)
         let dates = Self.dayArray(from: interval.periodStart, to: Date())
         let dailyStats = await calculateDailyPercentileStats(for: dates, glucoseIDs: ids)
@@ -80,7 +80,7 @@ extension Stat.StateModel {
 
     /// Per-day distribution data for the export range.
     func prepareGlucoseDistributionByDayExportData(for interval: StatsTimeInterval) async -> GlucoseDistributionByDayExportData {
-        let widened = StatsTimeIntervalWithToday(rawValue: interval.rawValue) ?? .month
+        let widened = StatsTimeIntervalWithCustom(rawValue: interval.rawValue) ?? .month
         let ids = await fetchGlucose(for: widened)
         let dates = Self.dayArray(from: interval.periodStart, to: Date())
         let dailyStats = await calculateDailyDistributionStats(
@@ -99,7 +99,7 @@ extension Stat.StateModel {
     }
 
     /// GRI for the export range, using the same calculator as the on-screen chart.
-    func prepareGRIExportData(for interval: StatsTimeIntervalWithToday) async -> GRIExportData {
+    func prepareGRIExportData(for interval: StatsTimeIntervalWithCustom) async -> GRIExportData {
         let ids = await fetchGlucose(for: interval)
         let glucose = await resolveGlucose(ids: ids)
         let result = GRICalculator.calculate(glucoseValues: glucose.map { Int($0.glucose) })
@@ -158,7 +158,7 @@ extension Stat.StateModel {
     }
 
     /// Loop performance data for the export. Leaves the on-screen chart state untouched.
-    func prepareLoopingExportData(for interval: StatsTimeIntervalWithToday) async -> LoopingExportData {
+    func prepareLoopingExportData(for interval: StatsTimeIntervalWithCustom) async -> LoopingExportData {
         do {
             let (allLoopIds, failedLoopIds) = try await fetchLoopStatRecords(for: interval)
             let loopStatRecords = await resolveLoopStatRecords(ids: allLoopIds)
