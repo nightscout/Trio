@@ -12,6 +12,8 @@ protocol FetchGlucoseManager: SourceInfoProvider {
     func deleteGlucoseSource() async
     func removeCalibrations()
     func newGlucoseFromCgmManager(newGlucose: [BloodGlucose])
+    /// Readings the watch read itself (Read on Apple Watch) that this phone's CGM missed.
+    func newGlucoseFromWatch(_ readings: [BloodGlucose])
     /// Notes to Nightscout a sensor state without reliable glucose, once per
     /// state; see `CGMSensorStateLog`. Call on every reading.
     func reportCGMSensorObservation(_ observation: CGMSensorObservation)
@@ -158,6 +160,46 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         }
     }
 
+    /// A reading from the watch at most this old when it arrives counts as the CGM's newest: it is stored as one and
+    /// starts a loop. The watch shows its own reading as current for as long (`WatchState.ownReadingFreshFor`).
+    static let watchReadingFreshFor: TimeInterval = 5 * 60 + 30
+
+    /// Readings the watch read itself that this phone's CGM missed (the phone out of the sensor's reach, or the Dexcom
+    /// app it listens to without them). They go the CGM's way, with one difference: a reading older than
+    /// `watchReadingFreshFor` when it gets here, which WatchConnectivity may deliver minutes or hours late, only fills
+    /// the history, as a sensor's backfill does, and starts no loop. Readings the phone already holds are left out by
+    /// the same 3.5 min checks as a CGM's, and so is a phone copy that arrives after the watch's.
+    func newGlucoseFromWatch(_ readings: [BloodGlucose]) {
+        glucoseStoreAndHeartLock.wait()
+        let syncDate = glucoseStorage.syncDate()
+        let now = Date()
+        let calibrated = overcalibrate(entries: readings.filter { $0.sgv != nil })
+        let fresh = calibrated.filter {
+            $0.dateString > syncDate && now.timeIntervalSince($0.dateString) <= Self.watchReadingFreshFor
+        }
+        let late = calibrated.filter { !fresh.contains($0) }
+        Task {
+            if late.isNotEmpty {
+                info(.cgm, "Backfilling \(late.count) reading(s) from the watch; too late for a loop")
+                do {
+                    try await glucoseStorage.backfillGlucose(late)
+                } catch {
+                    warning(.cgm, "Backfilling glucose from the watch failed", error: error)
+                }
+            }
+            if fresh.isNotEmpty {
+                info(.cgm, "\(fresh.count) current reading(s) from the watch, stored as the CGM's")
+                do {
+                    // already calibrated above; the store takes the entries as they are
+                    try await glucoseStoreAndHeartDecision(syncDate: syncDate, glucose: fresh, calibrate: false)
+                } catch {
+                    warning(.cgm, "Storing glucose from the watch failed", error: error)
+                }
+            }
+            glucoseStoreAndHeartLock.signal()
+        }
+    }
+
     let cgmDisplayState = CurrentValueSubject<CgmDisplayState?, Never>(nil)
     let cgmProgressHighlight = CurrentValueSubject<DeviceLifecycleProgress?, Never>(nil)
     private var cgmStatusSubscriptions = Set<AnyCancellable>()
@@ -299,9 +341,10 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         return Manager.init(rawState: rawState)
     }
 
-    private func glucoseStoreAndHeartDecision(syncDate: Date, glucose: [BloodGlucose]) async throws {
+    private func glucoseStoreAndHeartDecision(syncDate: Date, glucose: [BloodGlucose], calibrate: Bool = true) async throws {
         // calibration add if required only for sensor
-        let newGlucose = overcalibrate(entries: glucose.filter { $0.sgv != nil })
+        let sensorGlucose = glucose.filter { $0.sgv != nil }
+        let newGlucose = calibrate ? overcalibrate(entries: sensorGlucose) : sensorGlucose
 
         var filteredByDate: [BloodGlucose] = []
         var filtered: [BloodGlucose] = []
