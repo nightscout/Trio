@@ -8,8 +8,6 @@ import LoopKit
 
 /// What the watch shows and does with a CGM it reads itself.
 protocol WatchReadableCGM: CGMManager & DeviceConfigurationSharing {
-    /// Posted when anything below changes.
-    static var statusDidChange: Notification.Name { get }
     /// Shown in place of the minutes under the glucose bubble: why no readings come (a code, a search, warmup).
     var watchSensorStateText: String? { get }
     /// Shown after the reading's age: a state that needs nothing done (the grace period).
@@ -20,8 +18,6 @@ protocol WatchReadableCGM: CGMManager & DeviceConfigurationSharing {
     var watchHasSensorProblem: Bool { get }
     /// The sensor gives no more readings (failed, expired): the icon and its text in red.
     var watchSensorHasEnded: Bool { get }
-    /// A wake that is not the sensor's own: its acquisition re-checks itself.
-    func recheckAcquisition()
     /// The sensor link came up (true) or went down (false), as this log line of the manager's tells; nil otherwise.
     static func watchLinkIsUp(afterLog message: String) -> Bool?
     /// Whether two of the phone's exports name the same sensor: only then may the watch keep its manager, and with
