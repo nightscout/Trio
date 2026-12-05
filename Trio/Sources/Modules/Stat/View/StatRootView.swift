@@ -22,6 +22,7 @@ extension Stat {
         /// Which shape the picker sheet is in. Seeded from the current selection each time
         /// the sheet opens, so it reflects what the row above it is showing.
         @State private var isRangeSelection = false
+        @State private var showExportMenu = false
 
         private var intervalOptions: [Stat.StateModel.StatsTimeIntervalWithCustom] {
             state.selectedGlucoseChartType == .percentileByDay || state.selectedGlucoseChartType == .distributionByDay
@@ -80,6 +81,14 @@ extension Stat {
                             .foregroundColor(.tabBar)
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: { showExportMenu = true }) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                }
+            }
+            .sheet(isPresented: $showExportMenu) {
+                StatExportMenuView(state: state)
             }
         }
 

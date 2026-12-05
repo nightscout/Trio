@@ -96,14 +96,6 @@ extension Home.RootView {
             }
         }
 
-        let smbScheduleString = latestOverride
-            .smbIsScheduledOff && ((latestOverride.start?.stringValue ?? "") != (latestOverride.end?.stringValue ?? ""))
-            ? " \(formatTimeRange(start: latestOverride.start?.stringValue, end: latestOverride.end?.stringValue))"
-            : ""
-
-        let smbToggleString = latestOverride.smbIsOff || latestOverride
-            .smbIsScheduledOff ? String(localized: "SMBs Off\(smbScheduleString)") : ""
-
         var smbMinuteLabel = (text: "", spoken: "")
         var uamMinuteLabel = (text: "", spoken: "")
 
@@ -129,7 +121,7 @@ extension Home.RootView {
             }
         }
 
-        let otherComponents = [percentString, targetString, smbToggleString]
+        let otherComponents = [percentString, targetString, latestOverride.smbOffText]
         let components = ([durationLabel.text] + otherComponents + [smbMinuteLabel.text, uamMinuteLabel.text])
             .filter { !$0.isEmpty }
         let spokenComponents = ([durationLabel.spoken] + otherComponents + [smbMinuteLabel.spoken, uamMinuteLabel.spoken])
@@ -460,11 +452,11 @@ extension Home.RootView {
         /// - TRUE:  show the pump bolus
         /// - FALSE:  do not show a progress bar at all
         if let bolusTotal = state.lastPumpBolus?.bolus?.amount {
-            let bolusFraction = progress * (bolusTotal as Decimal)
+            let bolusFraction = progress * bolusTotal.decimalValue
             let bolusString =
                 (bolusProgressFormatter.string(from: bolusFraction as NSNumber) ?? "0")
-                    + String(localized: " of ", comment: "Bolus string partial message: 'x U of y U' in home view") +
-                    (Formatter.decimalFormatterWithThreeFractionDigits.string(from: bolusTotal as NSNumber) ?? "0")
+                    + String(localized: " of ", comment: "Bolus string partial message: 'x U of y U' in home view")
+                    + bolusTotal.decimalValue.formatted(.insulin)
                     + String(localized: " U", comment: "Insulin unit")
             let bolusLabel = state
                 .bolusStatus == .inProgress ? String(localized: "Bolusing") : String(localized: "Initiating…")
@@ -515,6 +507,59 @@ extension Home.RootView {
             }
             .padding(.horizontal, 10)
         }
+    }
+
+    /// In-app mirror of the meal-time reminder alarm: a live countdown until the user can eat, with the
+    /// meal summary and a cancel button.
+    @ViewBuilder func mealTimeReminderCountdownView(_ reminder: PendingMealTimeReminder) -> some View {
+        // Empty when neither half is present, matching the reminder body's wording; then only the
+        // countdown is shown.
+        let summary = MealTimeReminderSummary.compact(
+            carbs: NSDecimalNumber(decimal: reminder.carbs).doubleValue,
+            bolusAmount: NSDecimalNumber(decimal: reminder.bolusAmount).doubleValue
+        )
+        let mealSummary: String? = summary.isEmpty ? nil : summary
+
+        HStack {
+            Image(systemName: "fork.knife")
+                .font(.system(size: 25))
+                .accessibilityHidden(true)
+
+            Spacer()
+
+            VStack {
+                Text("Meal-Time Reminder")
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let mealSummary {
+                    Text(mealSummary)
+                        .font(.caption)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }.padding(.leading, 5)
+
+            Spacer()
+
+            // `max` keeps the range valid if this renders after the fire date but before expiry clears it.
+            Text(timerInterval: Date.now ... max(Date.now, reminder.fireDate), countsDown: true)
+                .font(.title3.monospacedDigit().bold())
+                .foregroundStyle(.orange)
+                .accessibilityLabel(Text("Time until you can eat"))
+
+            Button {
+                state.cancelMealTimeReminder()
+            } label: {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 25))
+                    .foregroundColor(.primary)
+            }
+            .accessibilityLabel(Text("Stop meal-time reminder"))
+        }
+        .padding(.horizontal, 10)
+        .padding(.trailing, 8)
+        .frame(height: HomeLayout.statsBannerHeight)
+        .glassPanel(tint: .orange, tintOpacity: 0.18, strokeOpacity: 0.30)
+        .padding(.horizontal, 10)
     }
 
     func statsDistributionBar(_ segments: [(color: Color, fraction: CGFloat)]) -> some View {
@@ -646,6 +691,8 @@ extension Home.RootView {
             pumpTimeMismatch: state.pumpStatusBadgeImage != nil,
             lastGlucoseDate: state.glucoseFromPersistence.last?.date,
             maxIOB: state.maxIOB,
+            pendingMealTimeReminder: state.pendingMealTimeReminder,
+            tidepoolLoginRequired: state.tidepoolLoginRequired,
             hasUnacknowledgedReleaseNotes: releaseNotesService.hasUnacknowledgedNotes,
             dosingMode: state.dosingMode,
             now: state.timerDate
@@ -741,6 +788,15 @@ extension Home.RootView {
             ) {
                 openMaxIOBSetting()
             }
+        case .tidepoolLoginRequired:
+            panelBanner(
+                systemImage: "icloud.slash.fill",
+                title: String(localized: "Tidepool Login Required"),
+                subtitle: String(localized: "Uploads to Tidepool are paused. Tap to log in."),
+                tint: .orange
+            ) {
+                openTidepoolSetting()
+            }
         case .whatsNew:
             panelBanner(
                 systemImage: "sparkles",
@@ -765,6 +821,8 @@ extension Home.RootView {
             ) {
                 openDosingModeSetting()
             }
+        case let .mealTimeReminderCountdown(reminder):
+            mealTimeReminderCountdownView(reminder)
         case .stats:
             statsBanner()
         }
@@ -782,6 +840,11 @@ extension Home.RootView {
             screen: .unitsAndLimits,
             scrollLabel: "Maximum Insulin on Board (IOB)".localized
         ))
+    }
+
+    func openTidepoolSetting() {
+        selectedTab = 3
+        settingsPath.append(SearchResultTarget(screen: .tidepoolConfig, scrollLabel: "Tidepool Integration".localized))
     }
 
     /// Bottom-anchored fixed zone: adjustment/bolus panel above the stats banner.
