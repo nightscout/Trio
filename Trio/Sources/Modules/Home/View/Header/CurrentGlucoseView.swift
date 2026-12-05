@@ -98,7 +98,7 @@ struct CurrentGlucoseView: View {
                 )
             }
 
-            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true)
+            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true, double: isFastTrend)
                 .rotationEffect(.degrees(rotationDegrees))
 
             VStack(alignment: .center) {
@@ -252,6 +252,17 @@ struct CurrentGlucoseView: View {
 
     private var trendIsDownward: Bool { rotationDegrees >= 90 }
 
+    /// A fast rise or fall gets the CGM's double arrow.
+    private var isFastTrend: Bool {
+        switch glucose.last?.directionEnum {
+        case .doubleDown,
+             .doubleUp,
+             .tripleDown,
+             .tripleUp: true
+        default: false
+        }
+    }
+
     /// Error/transition states (sensor expired, sensor failure, signal loss,
     /// stabilizing, etc.) collapse the bobble to a compact symbol-over-label
     /// view — the bobble's purpose is to show glucose, so a fresh-reading-less
@@ -400,6 +411,7 @@ struct TrendShape: View {
     let gradient: AngularGradient
     let color: Color
     var showArrow: Bool = true
+    var double: Bool = false
 
     var body: some View {
         HStack(alignment: .center) {
@@ -407,7 +419,7 @@ struct TrendShape: View {
                 Group {
                     CircleShape(gradient: gradient)
                     if showArrow {
-                        TriangleShape(color: color)
+                        TriangleShape(color: color, double: double)
                     }
                 }.shadow(color: Color.black.opacity(colorScheme == .dark ? 0.75 : 0.33), radius: colorScheme == .dark ? 5 : 3)
                 CircleShape(gradient: gradient)
@@ -431,12 +443,38 @@ struct CircleShape: View {
 
 struct TriangleShape: View {
     let color: Color
+    /// A fast rise or fall: the arrow with two smaller arrows cut out of it.
+    var double = false
 
     var body: some View {
-        Triangle()
-            .fill(color)
-            .frame(width: 35, height: 35)
-            .rotationEffect(.degrees(90))
-            .offset(x: 85)
+        Group {
+            if double {
+                DoubleTriangle().fill(color, style: FillStyle(eoFill: true))
+            } else {
+                Triangle().fill(color)
+            }
+        }
+        .frame(width: 35, height: 35)
+        .rotationEffect(.degrees(90))
+        .offset(x: 85)
+    }
+}
+
+/// `Triangle` with two small arrows cut out along its axis, a narrow one under the tip and a wider one at the base, so
+/// what's behind shows through them. Drawn pointing up, in `Triangle`'s geometry.
+struct DoubleTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Triangle().path(in: rect)
+        let x = rect.midX
+        // fractions of the 35 pt frame, where the tip sits at 15 and the base's middle near 31
+        func hole(tip: CGFloat, base: CGFloat, halfWidth: CGFloat) {
+            path.move(to: CGPoint(x: x, y: rect.minY + rect.height * tip))
+            path.addLine(to: CGPoint(x: x + rect.width * halfWidth, y: rect.minY + rect.height * base))
+            path.addLine(to: CGPoint(x: x - rect.width * halfWidth, y: rect.minY + rect.height * base))
+            path.closeSubpath()
+        }
+        hole(tip: 19.5 / 35, base: 23.5 / 35, halfWidth: 3.5 / 35)
+        hole(tip: 25 / 35, base: 29.5 / 35, halfWidth: 5.5 / 35)
+        return path
     }
 }
