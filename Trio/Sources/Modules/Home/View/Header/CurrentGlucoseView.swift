@@ -252,7 +252,6 @@ struct CurrentGlucoseView: View {
 
     private var trendIsDownward: Bool { rotationDegrees >= 90 }
 
-    /// The arrows cut out of the trend arrow: one for the CGM's double arrow, two for its triple.
     private var trendCutouts: Int {
         switch glucose.last?.directionEnum {
         case .doubleDown,
@@ -411,7 +410,6 @@ struct TrendShape: View {
     let gradient: AngularGradient
     let color: Color
     var showArrow: Bool = true
-    /// Arrows cut out of the trend arrow: 1 for a double arrow, 2 for a triple.
     var cutouts: Int = 0
 
     var body: some View {
@@ -444,7 +442,6 @@ struct CircleShape: View {
 
 struct TriangleShape: View {
     let color: Color
-    /// A fast rise or fall: the arrow with one (double) or two (triple) smaller arrows cut out of it.
     var cutouts = 0
 
     var body: some View {
@@ -461,16 +458,13 @@ struct TriangleShape: View {
     }
 }
 
-/// `Triangle` with small arrows cut out along its axis, so what's behind shows through them: one in its middle for a
-/// double arrow; for a triple a narrow one under the tip and a wider one at the base. Drawn pointing up, in
-/// `Triangle`'s geometry.
+/// `Triangle` with one (double) or two (triple) smaller arrows cut out of it.
 struct CutArrow: Shape {
     let cutouts: Int
 
     func path(in rect: CGRect) -> Path {
         var path = Triangle().path(in: rect)
         let x = rect.midX
-        // fractions of the 35 pt frame, where the tip sits at 15 and the base's middle near 31
         func hole(tip: CGFloat, base: CGFloat, halfWidth: CGFloat) {
             path.move(to: CGPoint(x: x, y: rect.minY + rect.height * tip))
             path.addLine(to: CGPoint(x: x + rect.width * halfWidth, y: rect.minY + rect.height * base))
