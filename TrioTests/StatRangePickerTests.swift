@@ -3,9 +3,7 @@ import Testing
 
 @testable import Trio
 
-/// The stats screen's calendar-day interval takes a user-picked range. These pin the two
-/// pure pieces that range feeds: how many whole days it covers, and which fixed interval's
-/// bucket granularity the charts borrow to draw it.
+/// The stats range picker's day count and chart granularity.
 @Suite("Stats: picked date range") struct StatRangePickerTests {
     private let calendar = Calendar(identifier: .gregorian)
 

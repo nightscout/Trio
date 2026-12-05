@@ -54,8 +54,7 @@ extension Stat {
             }
         }
 
-        /// The days the `.custom` interval reports on: a range of whole calendar days,
-        /// `lowerBound` and `upperBound` both inclusive and both normalised to midnight.
+        /// The days `.custom` reports on, both ends inclusive and at midnight.
         var selectedStatsRange: ClosedRange<Date> = {
             let today = Calendar.current.startOfDay(for: Date())
             return today ... today
@@ -71,10 +70,8 @@ extension Stat {
             }
         }
 
-        /// Whole days covered by `selectedStatsRange`, both ends included. 1 for a single day.
         var selectedStatsRangeDayCount: Int { Self.dayCount(of: selectedStatsRange) }
 
-        /// The bucket granularity the charts should draw the selected range at.
         var selectedStatsRangeInterval: StatsTimeInterval { Self.chartInterval(for: selectedStatsRange) }
 
         static func dayCount(of range: ClosedRange<Date>, calendar: Calendar = .current) -> Int {
@@ -86,7 +83,6 @@ extension Stat {
             return max(1, days + 1)
         }
 
-        /// The bucket granularity the charts should draw a custom range at.
         static func chartInterval(for range: ClosedRange<Date>, calendar: Calendar = .current) -> StatsTimeInterval {
             switch dayCount(of: range, calendar: calendar) {
             case ...1: return .day
@@ -96,20 +92,16 @@ extension Stat {
             }
         }
 
-        /// The earliest day worth offering: the stats screen itself never looks further back
-        /// than `.total`, so nothing before this has data to show.
+        /// The earliest day with stats: `.total` looks no further back.
         var earliestSelectableStatsDay: Date {
             Calendar.current.startOfDay(for: Date().addingTimeInterval(-Self.totalIntervalSeconds))
         }
 
-        /// The window an interval covers.
         func dateRange(for interval: StatsTimeIntervalWithCustom) -> (start: Date, end: Date) {
             let now = Date()
             switch interval {
             case .custom:
-                // Both bounds are midnights and the upper one is inclusive, so the window runs
-                // to the midnight *after* it — capped at now, since a range ending today has no
-                // readings past the present.
+                // to the midnight after the inclusive end, at most now
                 let start = selectedStatsRange.lowerBound
                 let end = Calendar.current.date(byAdding: .day, value: 1, to: selectedStatsRange.upperBound) ?? start
                 return (start, min(end, now))
@@ -229,8 +221,7 @@ extension Stat {
                 case .week:
                     predicate = NSPredicate.glucoseForStatsWeek
                 case .custom:
-                    // The one interval whose bounds are not "the last N days": it reports on
-                    // whichever calendar day the picker is on, so it needs both edges.
+                    // a picked range, not the last N days: it needs both edges
                     let range = dateRange(for: interval)
                     predicate = NSPredicate.glucoseForStats(from: range.start, to: range.end)
                 case .month:
@@ -390,11 +381,9 @@ extension Stat.StateModel {
         }
     }
 
-    /// Defines the available time periods for duration-based statistics including a single
-    /// calendar day, which the stats screen's day picker chooses (today by default)
+    /// Defines the available time periods for duration-based statistics, including a picked range of days
     enum StatsTimeIntervalWithCustom: String, CaseIterable, Identifiable {
-        /// A user-picked span of whole days — `StateModel.selectedStatsRange`, midnight to
-        /// midnight (or to now, for a range ending today).
+        /// The days in `StateModel.selectedStatsRange`
         case custom
         /// Rolling 24 hours ending now
         case day = "D"

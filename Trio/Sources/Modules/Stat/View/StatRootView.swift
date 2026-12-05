@@ -19,8 +19,7 @@ extension Stat {
         @State private var selectedView: StateModel.StatisticViewType = .glucose
         @State private var isGlucoseDaySelected: Bool = false
         @State private var showDayPickerSheet = false
-        /// Which shape the picker sheet is in. Seeded from the current selection each time
-        /// the sheet opens, so it reflects what the row above it is showing.
+        /// Range or single day in the picker sheet, taken from the selection when it opens.
         @State private var isRangeSelection = false
         @State private var showExportMenu = false
 
@@ -60,8 +59,7 @@ extension Stat {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .onAppear(perform: configureView)
             .onChange(of: state.selectedGlucoseChartType) { _, newValue in
-                // The by-day charts need more than a single day of data. A picked range of
-                // several days qualifies, so only a one-day window has to be left behind.
+                // the by-day charts need more than one day
                 guard newValue == .percentileByDay || newValue == .distributionByDay else { return }
                 let isSingleDay = state.selectedIntervalForGlucoseStats == .day
                     || (state.selectedIntervalForGlucoseStats == .custom && state.selectedStatsRangeDayCount == 1)
@@ -94,9 +92,7 @@ extension Stat {
 
         // MARK: - Chart type
 
-        /// Chart type is a menu rather than a segmented control: the names are too long to
-        /// fit one. It sits at the trailing end of the control row, sharing that row with the
-        /// day picker whenever that one is on screen.
+        /// A menu: the chart names are too long for a segmented control.
         private var chartTypeMenu: some View {
             Menu {
                 switch selectedView {
@@ -143,8 +139,7 @@ extension Stat {
 
         // MARK: - Range picker
 
-        /// Chooses which days the `.custom` interval reports on. Shown only while that interval
-        /// is selected, since it means nothing for the rolling windows.
+        /// Picks the days `.custom` reports on.
         @ViewBuilder private var controlRow: some View {
             HStack(spacing: 0) {
                 if isDayPickerVisible {
@@ -177,10 +172,7 @@ extension Stat {
 
                 Spacer()
 
-                // Gestures rather than a Button: a Button swallows the press, so a long press
-                // layered on one either never fires or fires and then opens the sheet anyway
-                // on release. Long press is the shortcut back from a window deep in the past;
-                // the picker sheet has a "Today" button for the same jump.
+                // gestures, not a Button: a Button swallows the long press back to today
                 Text(selectedDayLabel)
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.primary)
@@ -212,8 +204,7 @@ extension Stat {
             }
         }
 
-        /// The range picker only means something for the calendar-day interval, and only the
-        /// glucose and looping tabs offer it.
+        /// Only the glucose and looping tabs offer the range picker, for `.custom`.
         private var isDayPickerVisible: Bool {
             switch selectedView {
             case .glucose: return state.selectedIntervalForGlucoseStats == .custom
@@ -243,8 +234,7 @@ extension Stat {
             date.formatted(.dateTime.day().month(.abbreviated))
         }
 
-        /// The chevrons move the whole window by its own length, so a week-long range steps a
-        /// week at a time rather than crawling a day per tap.
+        /// The chevrons step the window by its own length.
         private func shiftedRange(by steps: Int) -> ClosedRange<Date>? {
             let calendar = Calendar.current
             let days = steps * state.selectedStatsRangeDayCount
@@ -285,9 +275,7 @@ extension Stat {
                             get: { isRangeSelection },
                             set: { wantsRange in
                                 isRangeSelection = wantsRange
-                                // Leaving range mode keeps the most recent day of the window —
-                                // a range ending today collapses onto today, not onto whatever
-                                // its far end was.
+                                // leaving range mode keeps the window's last day
                                 if !wantsRange {
                                     let day = state.selectedStatsRange.upperBound
                                     state.selectedStatsRange = day ... day
@@ -304,8 +292,7 @@ extension Stat {
                                     get: { state.selectedStatsRange.lowerBound },
                                     set: { newValue in
                                         let start = Calendar.current.startOfDay(for: newValue)
-                                        // Dragging the start past the end takes the end with it
-                                        // rather than refusing the gesture.
+                                        // a start past the end moves the end along
                                         let end = max(start, state.selectedStatsRange.upperBound)
                                         state.selectedStatsRange = start ... end
                                     }
@@ -367,7 +354,6 @@ extension Stat {
             .presentationDetents([.medium])
         }
 
-        /// The span in whole days, so the picked window is legible before the sheet closes.
         private var rangeSummary: String {
             String(
                 format: String(
@@ -437,8 +423,7 @@ extension Stat {
                                 .padding(.leading)
                             VStack(alignment: .leading) {
                                 Text(hintText)
-                                // Only while the day picker is on screen — it is the
-                                // thing the gesture acts on.
+                                // only while the day picker shows
                                 if isDayPickerVisible {
                                     Text("Tap and hold the selected date to return to today.")
                                 }
@@ -460,8 +445,7 @@ extension Stat {
                         let interval: Stat.StateModel.StatsTimeInterval = {
                             switch state.selectedIntervalForGlucoseStats {
                             case .custom:
-                                // A picked range draws at the granularity closest to its own
-                                // length rather than being forced to a week.
+                                // a picked range draws at the granularity nearest its length
                                 return state.selectedStatsRangeInterval
                             case .month,
                                  .total:
@@ -508,9 +492,7 @@ extension Stat {
                             timeInRangeType: state.timeInRangeType,
                             units: state.units,
                             hourlyStats: state.hourlyStats,
-                            // Only a range that is exactly today: the chart uses this to blank
-                            // out hours that have not happened yet. On any past day, and on any
-                            // multi-day range, every hour of the window already happened.
+                            // only today has hours still to come
                             isToday: state.selectedIntervalForGlucoseStats == .custom
                                 && state.selectedStatsRangeDayCount == 1
                                 && Calendar.current.isDateInToday(state.selectedStatsRange.lowerBound)

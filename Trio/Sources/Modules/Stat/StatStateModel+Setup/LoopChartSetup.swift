@@ -84,8 +84,7 @@ extension Stat.StateModel {
         let loopTaskContext = CoreDataStack.shared.newTaskContext()
         loopTaskContext.name = "StatStateModel.fetchLoopStatRecords"
 
-        // Both edges, not just the start: the day interval can sit on a past day, which ends
-        // at its own midnight rather than at now.
+        // a picked day can lie in the past, so it needs an end too
         let (startDate, endDate) = dateRange(for: interval)
 
         // Perform both fetches asynchronously
