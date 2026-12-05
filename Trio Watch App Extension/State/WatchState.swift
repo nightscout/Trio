@@ -196,7 +196,7 @@ import WidgetKit
     }
 
     /// Readings from the watch's own sensor link, oldest first, the last six hours.
-    private var ownReadings: [BloodGlucose] = []
+    private(set) var ownReadings: [BloodGlucose] = []
     /// The reading shown is the watch's own, not the phone's: the bubble says so.
     private(set) var newestReadingIsOwn = false
     /// The watch's own newest reading is shown while it is this fresh: one 5-minute cycle and 30 s of slack. After
