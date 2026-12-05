@@ -910,11 +910,13 @@ import WidgetKit
         ownReadings += readings.filter { !known.contains(Int($0.dateString.timeIntervalSince1970 / 60)) }
         ownReadings.sort { $0.dateString < $1.dateString }
         applyOwnOverlay()
+        WatchBatteryReport.sendIfChanged()
     }
 
     /// Picks the reading shown again, as time passes: called when the watch app comes to the front.
     func refreshShownReading() {
         applyOwnOverlay()
+        WatchBatteryReport.sendIfChanged()
     }
 
     /// The watch's own newest reading is shown while it is fresh (`ownReadingFreshFor`), or while it is newer than the
