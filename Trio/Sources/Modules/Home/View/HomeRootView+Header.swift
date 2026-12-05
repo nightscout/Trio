@@ -116,6 +116,7 @@ extension Home.RootView {
             activatedAtDate: state.pumpActivatedAtDate,
             timerDate: state.timerDate,
             pumpStatusHighlightMessage: state.pumpStatusHighlightMessage,
+            historySyncMessage: state.historySyncMessage,
             battery: state.batteryFromPersistence
         )
         .onTapGesture {
