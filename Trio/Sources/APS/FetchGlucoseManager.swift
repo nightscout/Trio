@@ -174,10 +174,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         let syncDate = glucoseStorage.syncDate()
         let now = Date()
         let calibrated = overcalibrate(entries: readings.filter { $0.sgv != nil })
-        let fresh = calibrated.filter {
-            $0.dateString > syncDate && now.timeIntervalSince($0.dateString) <= Self.watchReadingFreshFor
-        }
-        let late = calibrated.filter { !fresh.contains($0) }
+        let (fresh, late) = Self.splitWatchReadings(calibrated, syncDate: syncDate, now: now)
         Task {
             if late.isNotEmpty {
                 info(.cgm, "Backfilling \(late.count) reading(s) from the watch; too late for a loop")
@@ -198,6 +195,19 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             }
             glucoseStoreAndHeartLock.signal()
         }
+    }
+
+    /// `fresh`: newer than the CGM's newest stored reading and current when it arrives, stored as the CGM's and
+    /// looped on; `late`: the rest, only filling the history.
+    static func splitWatchReadings(
+        _ readings: [BloodGlucose],
+        syncDate: Date,
+        now: Date
+    ) -> (fresh: [BloodGlucose], late: [BloodGlucose]) {
+        let isFresh = { (reading: BloodGlucose) in
+            reading.dateString > syncDate && now.timeIntervalSince(reading.dateString) <= watchReadingFreshFor
+        }
+        return (readings.filter(isFresh), readings.filter { !isFresh($0) })
     }
 
     let cgmDisplayState = CurrentValueSubject<CgmDisplayState?, Never>(nil)
