@@ -194,6 +194,11 @@ extension WatchCGMHost: CGMManagerDelegate {
                 updateStatus()
                 WatchState.shared.applyOwnReadings(readings)
                 WatchAlarms.shared.check(own: readings)
+                // the phone's CGM missed these: its history and Nightscout get them from the watch
+                WatchReadingsToPhone.shared.offer(
+                    own: WatchState.shared.ownReadings,
+                    phoneNewest: WatchState.shared.phoneNewestReading
+                )
                 scheduleAcquisitionBackstop()
             case .unreliableData:
                 noteSensorProblem(true)
