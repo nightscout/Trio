@@ -185,6 +185,8 @@ import WidgetKit
 
     /// The newest reading the phone has sent.
     private(set) var phoneNewestReading: Date?
+    /// When the phone's own CGM last delivered a reading; nil from a phone that doesn't say.
+    private(set) var phoneOwnReadingAt: Date?
     /// The phone's readings and bubble as it sent them, shown while the watch has no fresh reading of its own.
     private var phoneGlucoseValues: [(date: Date, glucose: Double, color: Color)] = []
     private var phoneBubble = PhoneBubble()
@@ -745,6 +747,9 @@ import WidgetKit
             self.glucoseValues = glucoseValues
             phoneGlucoseValues = glucoseValues
             phoneNewestReading = glucoseValues.last?.date
+        }
+        if let own = message[WatchMessageKeys.phoneOwnReadingAt] as? TimeInterval {
+            phoneOwnReadingAt = Date(timeIntervalSince1970: own)
         }
 
         if let minYAxisValue = message[WatchMessageKeys.minYAxisValue] {
