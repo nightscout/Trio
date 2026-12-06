@@ -18,8 +18,13 @@ extension BaseSmartwatchHost {
     /// cancelled while it runs): anything else, uncertain delivery included, is
     /// thrown as `.deliveryFailed`. Every other
     /// error is thrown before the pump is asked, so nothing was sent to it.
-    @MainActor func smartwatchManager(_ manager: SmartwatchManager, deliverBolus units: Double) async throws -> Double {
-        log(manager, .receive, String(format: "Bolus request: %.3f U", units))
+    /// Trio keeps no metadata with a dose, so the watch request is logged.
+    @MainActor func smartwatchManager(
+        _ manager: SmartwatchManager,
+        deliverBolus units: Double,
+        request: DoseMetadata.RemoteRequest?
+    ) async throws -> Double {
+        log(manager, .receive, String(format: "Bolus request: %.3f U", units) + Self.describe(request))
         guard isCurrentWatch(manager) else {
             log(manager, .error, "Bolus request rejected: notAllowed (the request isn't from the current watch)")
             throw SmartwatchActionError.notAllowed
@@ -274,20 +279,29 @@ extension BaseSmartwatchHost {
         }
     }
 
+    /// The watch request's id for the device log, so a bolus or carb entry can
+    /// be matched with the plugin's own log.
+    static func describe(_ request: DoseMetadata.RemoteRequest?) -> String {
+        guard let request else { return " (no watch request id)" }
+        return " (watch request \(request.requestId ?? "without id"))"
+    }
+
     // MARK: - Carbs
 
     /// Adds a carb entry like a remote meal, dated when the user confirmed it on
-    /// the watch, within Max Carbs.
+    /// the watch, within Max Carbs. The watch request is logged.
     @MainActor func smartwatchManager(
         _ manager: SmartwatchManager,
         addCarbEntry grams: Double,
         absorptionTime: TimeInterval?,
-        date: Date
+        date: Date,
+        request: DoseMetadata.RemoteRequest?
     ) async throws -> Double {
         log(
             manager,
             .receive,
             String(format: "Carb entry request: %.0f g, confirmed at %@", grams, String(describing: date))
+                + Self.describe(request)
                 // Trio's carb model has no per-entry absorption time.
                 + (absorptionTime.map { String(format: ", %.0f min absorption (not used by Trio)", $0 / 60) } ?? "")
         )
