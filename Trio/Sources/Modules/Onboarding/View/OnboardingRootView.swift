@@ -11,6 +11,7 @@ extension Onboarding {
         @State private var navigationDirection: OnboardingNavigationDirection = .forward
         let onboardingManager: OnboardingManager
         let wasMigrationSuccessful: Bool
+        let therapySettingsImport: LegacyTherapySettingsImportState
 
         // Step management
         @State private var currentChapter: OnboardingChapter = .prepareTrio
@@ -125,6 +126,7 @@ extension Onboarding {
 
                         OnboardingStepContent(
                             wasMigrationSuccessful: wasMigrationSuccessful,
+                            therapySettingsImport: therapySettingsImport,
                             currentStep: $currentStep,
                             showingChapterCompletion: $showingChapterCompletion,
                             currentStartupSubstep: $currentStartupSubstep,
@@ -296,6 +298,7 @@ struct OnboardingProgressBar: View {
 
 struct OnboardingStepContent: View {
     var wasMigrationSuccessful: Bool
+    var therapySettingsImport: LegacyTherapySettingsImportState
     @Binding var currentStep: OnboardingStep
     @Binding var showingChapterCompletion: OnboardingChapter?
     @Binding var currentStartupSubstep: StartupSubstep
@@ -343,7 +346,11 @@ struct OnboardingStepContent: View {
                                 case .startupGuide:
                                     StartupGuideStepView(state: state)
                                 case .returningUser:
-                                    StartupReturningUserStepView(state: state, wasMigrationSuccessful: wasMigrationSuccessful)
+                                    StartupReturningUserStepView(
+                                        state: state,
+                                        wasMigrationSuccessful: wasMigrationSuccessful,
+                                        therapySettingsImport: therapySettingsImport
+                                    )
                                 case .forceCloseWarning:
                                     StartupForceCloseWarningStepView(state: state)
                                 }
@@ -505,6 +512,11 @@ struct OnboardingNavigationButtons: View {
     var navigationDirectionChanged: (OnboardingNavigationDirection) -> Void
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
+    /// Also while onboarding's settings are being saved, so a second tap starts no second save.
+    private var isNextButtonDisabled: Bool {
+        shouldDisableNextButton || state.isSavingOnboardingData
+    }
+
     var body: some View {
         HStack {
             if currentStep != .welcome {
@@ -521,6 +533,7 @@ struct OnboardingNavigationButtons: View {
                     .padding()
                     .foregroundColor(.primary)
                 }
+                .disabled(state.isSavingOnboardingData)
             }
 
             Spacer()
@@ -533,16 +546,33 @@ struct OnboardingNavigationButtons: View {
             }) {
                 HStack {
                     Text(currentStep == .completed ? "Get Started" : "Next")
-                    Image(systemName: "chevron.right")
+                    if state.isSavingOnboardingData {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "chevron.right")
+                    }
                 }
                 .padding()
                 .foregroundColor(.white)
-                .background(Capsule().fill(!shouldDisableNextButton ? Color.blue : Color(.systemGray)))
+                .background(Capsule().fill(!isNextButtonDisabled ? Color.blue : Color(.systemGray)))
             }
-            .disabled(shouldDisableNextButton)
+            .disabled(isNextButtonDisabled)
         }
         .padding(.horizontal)
         .padding(.bottom)
+        .alert(
+            "Unable to Save",
+            isPresented: Binding(
+                get: { state.saveErrorMessage != nil },
+                set: { if !$0 { state.saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(state.saveErrorMessage ?? "")
+                + Text(verbatim: "\n\n")
+                + Text("Trio is not looping. Check your therapy settings and try again.")
+        }
     }
 
     // MARK: - Navigation Logic
@@ -810,9 +840,12 @@ struct OnboardingNavigationButtons: View {
             }
 
         case .completed:
-            state.saveOnboardingData()
-            onboardingManager.completeOnboarding()
-            Foundation.NotificationCenter.default.post(name: .onboardingCompleted, object: nil)
+            Task { @MainActor in
+                // Onboarding completes only once the therapy settings are stored, so that Trio never starts without them.
+                guard await state.saveOnboardingData() else { return }
+                onboardingManager.completeOnboarding()
+                Foundation.NotificationCenter.default.post(name: .onboardingCompleted, object: nil)
+            }
 
         default:
             if let next = currentStep.next {
@@ -827,8 +860,13 @@ struct Onboarding_Preview: PreviewProvider {
         Group {
             let resolver = TrioApp.resolver
             let onboardingManager = OnboardingManager()
-            Onboarding.RootView(resolver: resolver, onboardingManager: onboardingManager, wasMigrationSuccessful: true)
-                .previewDisplayName("Onboarding Flow")
+            Onboarding.RootView(
+                resolver: resolver,
+                onboardingManager: onboardingManager,
+                wasMigrationSuccessful: true,
+                therapySettingsImport: .done
+            )
+            .previewDisplayName("Onboarding Flow")
         }
     }
 }

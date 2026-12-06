@@ -26,6 +26,8 @@ extension Notification.Name {
         var error: Bool = false
         var migrationErrors: [String] = []
         var migrationFailed: Bool = false
+        /// Where the import of the therapy settings of an earlier version stands.
+        var therapySettingsImport: LegacyTherapySettingsImportState = .done
     }
 
     // We use both InitState and @State variables to track coreDataStack
@@ -40,6 +42,9 @@ extension Notification.Name {
     @State private var showLoadingError = false
     @State private var showOnboardingCompletedSplash = false
     @State private var showMigrationError: Bool = false
+    @State private var showTherapySettingsImportError: Bool = false
+    @State private var showTherapySettingsRecovery: Bool = false
+    @State private var showTherapySettingsConfirmation: Bool = false
 
     // Dependencies Assembler
     // contain all dependencies Assemblies
@@ -198,7 +203,6 @@ extension Notification.Name {
                 await Task { @MainActor in
                     // Only load services after successful Core Data initialization
                     loadServices()
-                    await resolver.resolve(TherapyProfileManager.self)?.completeInterruptedSwitch()
 
                     // Clear the persistentHistory and the NSManagedObjects that are older than 90 days every time the app starts
                     cleanupOldData()
@@ -267,8 +271,52 @@ extension Notification.Name {
             warning(.storage, "Importing legacy determinations failed", error: error)
         }
 
+        initState.therapySettingsImport = await importLegacyTherapySettings()
         initState.migrationErrors = importErrors
         initState.migrationFailed = importErrors.isNotEmpty
+    }
+
+    /// Reads the therapy settings files of earlier versions and loads the stored profiles, before any service reads them.
+    /// Values that are not stored yet wait for the user to confirm them, and files that cannot be imported wait for the
+    /// user to set the therapy settings up again. The profiles are blocked until then, so that oref does not dose with
+    /// other values than the user confirmed.
+    @MainActor private func importLegacyTherapySettings() async -> LegacyTherapySettingsImportState {
+        guard let fileStorage = resolver.resolve(FileStorage.self),
+              let profileStorage = resolver.resolve(TherapyProfileStorage.self)
+        else { return .done }
+        let importer = LegacyTherapySettingsImporter(fileStorage: fileStorage, profileStorage: profileStorage)
+        do {
+            // A broken file is no reason to block while the values it copied are stored.
+            try await importer.setAsideBrokenFiles()
+            if try await importer.needsConfirmation() {
+                profileStorage.blockProfiles(.legacyImportUnconfirmed)
+                info(.storage, "Legacy therapy settings wait for the user to confirm them")
+                return .unconfirmed
+            }
+            // Stores values from the files that are not stored yet, and writes any missing file from the stored values.
+            try await importer.importIfNeeded()
+        } catch {
+            profileStorage.blockProfiles(.legacyImportFailed(error.localizedDescription))
+            warning(.storage, "Importing legacy therapy settings failed", error: error)
+            return .failed(error.localizedDescription)
+        }
+        do {
+            _ = try profileStorage.storedProfiles()
+        } catch {
+            warning(.storage, "Loading the therapy profiles failed", error: error)
+        }
+        return .done
+    }
+
+    /// Shows the screen the legacy import waits on. Onboarding has the user enter and confirm the therapy settings
+    /// itself, so there the import is settled with onboarding's save.
+    @MainActor private func presentTherapySettingsImportIfNeeded() {
+        guard !onboardingManager.shouldShowOnboarding else { return }
+        switch initState.therapySettingsImport {
+        case .done: break
+        case .unconfirmed: showTherapySettingsConfirmation = true
+        case .failed: showTherapySettingsImportError = true
+        }
     }
 
     /// Clears any legacy (Trio 0.2.x) delivered and pending notifications related to non-looping alerts.
@@ -322,6 +370,7 @@ extension Notification.Name {
                                     if self.initState.migrationErrors.isNotEmpty {
                                         self.showMigrationError = true
                                     }
+                                    self.presentTherapySettingsImportIfNeeded()
                                 }
                             }
                             if self.initState.error {
@@ -335,12 +384,29 @@ extension Notification.Name {
                                 if self.initState.migrationErrors.isNotEmpty {
                                     self.showMigrationError = true
                                 }
+                                self.presentTherapySettingsImportIfNeeded()
                             }
                         }
                         .onReceive(Foundation.NotificationCenter.default.publisher(for: .initializationError)) { _ in
                             self.showLoadingError = true
                         }
-                } else if showMigrationError { // FIXME: display of this is not yet working, despite migration errors
+                } else if showTherapySettingsImportError, case let .failed(cause) = initState.therapySettingsImport {
+                    Main.TherapySettingsImportErrorView(
+                        cause: cause,
+                        onSetUp: { showTherapySettingsRecovery = true }
+                    )
+                    .sheet(isPresented: $showTherapySettingsRecovery) {
+                        TherapySettingsRecoveryView(resolver: resolver, purpose: .setUpAfterFailedImport) {
+                            initState.therapySettingsImport = .done
+                            showTherapySettingsImportError = false
+                        }
+                    }
+                } else if showTherapySettingsConfirmation {
+                    TherapySettingsRecoveryView(resolver: resolver, purpose: .confirmImport) {
+                        initState.therapySettingsImport = .done
+                        showTherapySettingsConfirmation = false
+                    }
+                } else if showMigrationError {
                     Main.MainMigrationErrorView(migrationErrors: self.initState.migrationErrors, onConfirm: {
                         Task { @MainActor in
                             showMigrationError = false
@@ -364,7 +430,8 @@ extension Notification.Name {
                     Onboarding.RootView(
                         resolver: resolver,
                         onboardingManager: onboardingManager,
-                        wasMigrationSuccessful: !initState.migrationFailed
+                        wasMigrationSuccessful: !initState.migrationFailed,
+                        therapySettingsImport: initState.therapySettingsImport
                     )
                     .preferredColorScheme(colorScheme(for: .dark) ?? nil)
                     .transition(.opacity)
@@ -401,6 +468,17 @@ extension Notification.Name {
                     presentDevelopmentBranchWarningIfNeeded()
                 }
             }
+            // The warning waits for the therapy settings screens of the legacy import, so raise it as they go away.
+            .onChange(of: showTherapySettingsConfirmation) { _, isShowing in
+                if !isShowing {
+                    presentDevelopmentBranchWarningIfNeeded()
+                }
+            }
+            .onChange(of: showTherapySettingsImportError) { _, isShowing in
+                if !isShowing {
+                    presentDevelopmentBranchWarningIfNeeded()
+                }
+            }
             .developmentBranchWarning(developmentBranchAlerter)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
@@ -430,9 +508,13 @@ extension Notification.Name {
     /// Warns the user if this build did not come from the released `main` branch.
     ///
     /// Held back until Core Data has loaded and onboarding is behind us, so the warning never lands
-    /// on the launch splash or interrupts first-time setup.
+    /// on the launch splash or interrupts first-time setup. It also waits for the therapy settings
+    /// screens of the legacy import.
     @MainActor private func presentDevelopmentBranchWarningIfNeeded() {
         guard initState.complete, !onboardingManager.shouldShowOnboarding else {
+            return
+        }
+        guard !showTherapySettingsConfirmation, !showTherapySettingsImportError else {
             return
         }
 

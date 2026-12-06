@@ -4,8 +4,6 @@ enum Treatments {
 
 protocol TreatmentsProvider: Provider {
     func getPumpSettings() async -> PumpSettings
-    func getBasalProfile() async -> [BasalProfileEntry]
-    func getCarbRatios() async -> CarbRatios
-    func getBGTargets() async -> BGTargets
-    func getISFValues() async -> InsulinSensitivities
+    /// Throws rather than return other values when the stored ones cannot be read.
+    func getTherapySettings() throws -> TrioTherapyProfile
 }
