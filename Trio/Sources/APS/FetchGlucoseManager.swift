@@ -14,6 +14,8 @@ protocol FetchGlucoseManager: SourceInfoProvider {
     func newGlucoseFromCgmManager(newGlucose: [BloodGlucose])
     /// Readings the watch read itself (Read on Apple Watch) that this phone's CGM missed.
     func newGlucoseFromWatch(_ readings: [BloodGlucose])
+    /// When the phone's own CGM last delivered a reading, stored or not (the watch's copy may have come first).
+    var newestOwnCGMReading: Date? { get }
     /// Notes to Nightscout a sensor state without reliable glucose, once per
     /// state; see `CGMSensorStateLog`. Call on every reading.
     func reportCGMSensorObservation(_ observation: CGMSensorObservation)
@@ -111,6 +113,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             }
             .sink { glucose in
                 debug(.cgm, "Glucose source returned \(glucose.count) readings")
+                self.noteOwnCGMReadings(glucose)
                 Publishers.CombineLatest(
                     Just(glucose),
                     Just(self.glucoseStorage.syncDate())
@@ -146,6 +149,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     /// Combine pipeline CGM managers can send backfill glucose readings, which come
     /// right after a new glucose reading, typically.
     func newGlucoseFromCgmManager(newGlucose: [BloodGlucose]) {
+        noteOwnCGMReadings(newGlucose)
         glucoseStoreAndHeartLock.wait()
         let syncDate = glucoseStorage.syncDate()
         Task {
@@ -159,6 +163,23 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             }
             glucoseStoreAndHeartLock.signal()
         }
+    }
+
+    private let ownCGMReadingLock = NSLock()
+    private var _newestOwnCGMReading: Date?
+    var newestOwnCGMReading: Date? {
+        ownCGMReadingLock.lock()
+        defer { ownCGMReadingLock.unlock() }
+        return _newestOwnCGMReading
+    }
+
+    /// The watch sends its readings only while the phone's own CGM gives none (`WatchReadingsToPhone`); a phone copy
+    /// that lost the race to the watch's still shows the phone reads the sensor itself.
+    private func noteOwnCGMReadings(_ glucose: [BloodGlucose]) {
+        guard let newest = glucose.filter({ $0.sgv != nil }).map(\.dateString).max() else { return }
+        ownCGMReadingLock.lock()
+        defer { ownCGMReadingLock.unlock() }
+        if newest > (_newestOwnCGMReading ?? .distantPast) { _newestOwnCGMReading = newest }
     }
 
     /// A reading from the watch at most this old when it arrives counts as the CGM's newest: it is stored as one and

@@ -29,13 +29,18 @@ import WatchConnectivity
 
     /// After each reading of the watch's own. `own`: the watch's readings, oldest first; `phoneNewest`: the newest
     /// reading the phone has sent (its own CGM's, or one it took from the watch).
-    func offer(own: [BloodGlucose], phoneNewest: Date?) {
+    /// `phoneOwn`: when the phone's own CGM last delivered a reading, if the phone says.
+    func offer(own: [BloodGlucose], phoneNewest: Date?, phoneOwn: Date? = nil) {
         // without word from the phone yet (just launched) the watch can't tell what it lacks
         guard let phoneNewest, let newest = own.last?.dateString else { return }
         let sentUpTo = lastSent ?? .distantPast
-        // the phone's newest is its own CGM's while it is newer than what the watch gave it
-        let phoneReadsItself = phoneNewest > sentUpTo.addingTimeInterval(Self.sameReading)
-            && newest.timeIntervalSince(phoneNewest) < Self.phoneMissedOne
+        // A tester with the Dexcom app, 5 December: once the phone had stored a reading from the watch, its newest
+        // looked like the watch's, and the watch sent every reading after, beside the phone's own (all left out as
+        // doubles). The phone says when its own CGM last delivered; without that, its newest counts as its own while
+        // it is newer than what the watch gave it.
+        let phoneReadsItself = phoneOwn.map { newest.timeIntervalSince($0) < Self.phoneMissedOne }
+            ?? (phoneNewest > sentUpTo.addingTimeInterval(Self.sameReading)
+                && newest.timeIntervalSince(phoneNewest) < Self.phoneMissedOne)
         let missing = own.filter { reading in
             reading.dateString > phoneNewest.addingTimeInterval(Self.sameReading)
                 && reading.dateString > sentUpTo
