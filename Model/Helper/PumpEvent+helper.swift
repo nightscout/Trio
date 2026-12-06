@@ -212,7 +212,7 @@ extension PumpEventStored {
             id: "_\(id)",
             type: .tempBasal,
             timestamp: timestamp,
-            rate: Decimal(algorithmValue: rate.doubleValue),
+            rate: Decimal(basalRate: rate.decimalValue),
             temp: tempBasal.tempType.flatMap { Trio.TempType(rawValue: $0) }
         )
     }

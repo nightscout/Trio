@@ -668,10 +668,10 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 
     /// The paired pump's deliverable basal rates, for the algorithm to round against.
-    /// Rounded to 3 dp because the kits build their tables as `Double(n) / 20` and similar, and the
-    /// resulting binary error would push an entry just above the clean rate it is meant to match.
+    /// The kits build their tables as `Double(n) / 20` and similar, and the resulting binary error
+    /// would push an entry just above the clean rate it is meant to match.
     private var supportedBasalRates: [Decimal] {
-        (pumpManager?.supportedBasalRates ?? []).map { Decimal($0).rounded(scale: 3) }
+        (pumpManager?.supportedBasalRates ?? []).map { Decimal(basalRate: $0) }
     }
 
     func roundBolus(amount: Decimal) -> Decimal {
@@ -817,7 +817,7 @@ final class BaseAPSManager: APSManager, Injectable {
 
             let delta = Int((date.timeIntervalSince1970 - eventTimestamp.timeIntervalSince1970) / 60)
             let duration = max(0, Int(tempBasal.duration) - delta)
-            let rate = tempBasal.rate as? Decimal ?? 0
+            let rate = Decimal(basalRate: tempBasal.rate as? Decimal ?? 0)
             return TempBasal(duration: duration, rate: rate, temp: .absolute, timestamp: date)
         }
 
@@ -828,7 +828,7 @@ final class BaseAPSManager: APSManager, Injectable {
              .pumpInoperable:
             return TempBasal(duration: 0, rate: 0, temp: .absolute, timestamp: date)
         case let .tempBasal(dose):
-            let rate = Decimal(dose.unitsPerHour)
+            let rate = Decimal(basalRate: dose.unitsPerHour)
             let durationMin = max(0, Int((dose.endDate.timeIntervalSince1970 - date.timeIntervalSince1970) / 60))
             return TempBasal(duration: durationMin, rate: rate, temp: .absolute, timestamp: date)
         default:
