@@ -1131,9 +1131,6 @@
     "The therapy settings are incomplete." : {
 
     },
-    "The therapy settings are saved, but the old settings file %@ could not be moved aside. Trio will try to import it again on the next launch." : {
-
-    },
     "The therapy settings of the previous version are not confirmed yet." : {
 
     },

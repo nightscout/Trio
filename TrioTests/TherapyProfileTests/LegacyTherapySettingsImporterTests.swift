@@ -77,10 +77,9 @@ import Testing
         )
     }
 
-    /// The therapy settings files and their migrated copies; other services keep their own files in the same storage.
+    /// The therapy settings files; other services keep their own files in the same storage.
     private func therapyFiles(_ context: TherapyProfileTestContext) -> [String: Data] {
-        let names = Set(LegacyTherapySettingsImporter.files).union(migratedFiles)
-        return context.fileStorage.files.filter { names.contains($0.key) }
+        context.fileStorage.files.filter { settingsFiles.contains($0.key) }
     }
 
     private func remainingFiles(_ context: TherapyProfileTestContext) -> Set<String> {
@@ -90,14 +89,9 @@ import Testing
     /// Not valid UTF-8, so the file storage cannot read it as text.
     private let unreadableData = Data([0xFF, 0xFE, 0xFD])
 
-    private let migratedFiles = Set(LegacyTherapySettingsImporter.files.map(LegacyTherapySettingsImporter.migratedName))
     private let settingsFiles = Set(LegacyTherapySettingsImporter.files)
 
-    @Test("Migrated files keep their name with a migrated suffix") func migratedNames() {
-        #expect(
-            LegacyTherapySettingsImporter
-                .migratedName("settings/basal_profile.json") == "settings/basal_profile.migrated.json"
-        )
+    @Test("The settings files are the four an earlier version reads") func fileNames() {
         #expect(Set(LegacyTherapySettingsImporter.files) == [
             "settings/basal_profile.json",
             "settings/carb_ratios.json",
@@ -360,7 +354,6 @@ import Testing
         try await importer(context).importIfNeeded()
         let imported = try await context.profileStorage.fetchProfiles()
 
-        // As when an earlier build of this version moved two of the four files aside.
         context.fileStorage.remove(OpenAPS.Settings.basalProfile)
         context.fileStorage.remove(OpenAPS.Settings.carbRatios)
 
@@ -370,14 +363,13 @@ import Testing
         #expect(try context.relaunched().profileStorage.requireLiveSettings() == imported.activeProfile)
     }
 
-    @Test("Files moved aside by an earlier build of this version are written again from the stored values") func filesRestored(
-    ) async throws {
+    @Test("Without any file, all four are written from the stored values") func filesRestored() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage)
         try await importer(context).importIfNeeded()
         let imported = try await context.profileStorage.fetchProfiles()
         for name in LegacyTherapySettingsImporter.files {
-            context.fileStorage.rename(name, to: LegacyTherapySettingsImporter.migratedName(name))
+            context.fileStorage.remove(name)
         }
 
         #expect(try await !importer(context).importIfNeeded())
@@ -424,7 +416,7 @@ import Testing
 
     private func existingFiles(_ context: TherapyProfileTestContext) -> Set<String> {
         Set(context.fileStorage.files.keys).intersection(
-            Set(LegacyTherapySettingsImporter.files).union(migratedFiles).union(failedFiles)
+            Set(LegacyTherapySettingsImporter.files).union(failedFiles)
         )
     }
 

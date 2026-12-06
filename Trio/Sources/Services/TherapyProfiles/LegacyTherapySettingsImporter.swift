@@ -4,7 +4,6 @@ enum LegacyTherapySettingsImportError: Error, LocalizedError, Equatable {
     case unreadableFile(String)
     case invalidFile(String)
     case notStoredAsRead
-    case fileNotRemoved(String)
 
     var errorDescription: String? {
         switch self {
@@ -14,8 +13,6 @@ enum LegacyTherapySettingsImportError: Error, LocalizedError, Equatable {
             return "The therapy settings file \(name) does not hold valid therapy settings."
         case .notStoredAsRead:
             return "The therapy settings did not read back from the database as they were stored."
-        case let .fileNotRemoved(name):
-            return "The therapy settings file \(name) could not be moved aside after it was imported."
         }
     }
 }
@@ -51,10 +48,10 @@ struct RecoverableTherapySettings: Equatable, Sendable {
     var target: Schedule<TherapyTargetEntry>?
 }
 
-/// The settings files that oref and earlier versions read the therapy settings in use from: the basal rates, carb ratios,
-/// insulin sensitivities and glucose targets. They stay the source the therapy settings are read from, and every store of
-/// the active profile's values writes them as well as Core Data, so that a downgrade to an earlier version finds the
-/// settings in use rather than falling back to the bundled defaults.
+/// The settings files that earlier versions read the therapy settings in use from: the basal rates, carb ratios, insulin
+/// sensitivities and glucose targets. This version reads them from Core Data. Every store of the active profile's values
+/// writes the files as well, so that a downgrade to an earlier version finds the settings in use rather than falling back
+/// to the bundled defaults.
 enum TherapySettingsFiles {
     static let names = [
         OpenAPS.Settings.basalProfile,
@@ -206,20 +203,14 @@ enum TherapySettingsFiles {
 }
 
 /// Earlier versions kept the basal rates, carb ratios, insulin sensitivities and glucose targets in use only in the
-/// settings files. This takes them over as the active profile's values in Core Data. The files stay in place: they are
-/// still what the therapy settings in use are read from, and what an earlier version reads after a downgrade.
+/// settings files. This takes them over as the active profile's values in Core Data, which the therapy settings in use
+/// are read from. The files stay in place: they are what an earlier version reads after a downgrade.
 struct LegacyTherapySettingsImporter {
     static let files = TherapySettingsFiles.names
 
     let fileStorage: FileStorage
     let profileStorage: TherapyProfileStorage
     var now: () -> Date = { Date() }
-
-    /// `settings/basal_profile.json` becomes `settings/basal_profile.migrated.json`. Earlier builds of this version moved
-    /// the files aside under this name once they were imported.
-    static func migratedName(_ name: String) -> String {
-        name.hasSuffix(".json") ? String(name.dropLast(".json".count)) + ".migrated.json" : name + ".migrated"
-    }
 
     /// `settings/basal_profile.json` becomes `settings/basal_profile.failed.json`.
     static func failedName(_ name: String) -> String {
@@ -254,8 +245,7 @@ struct LegacyTherapySettingsImporter {
 
     /// Returns true when settings files were there whose values had to be stored. The files stay in place, and every
     /// file that was missing is written from the stored values, so that all four hold the settings in use. When none is
-    /// there but the active profile's values are stored, as after an earlier build of this version moved them aside, the
-    /// files are written from the stored values.
+    /// there but the active profile's values are stored, the files are written from the stored values.
     /// With `confirmed`, the values the user confirmed are stored in place of the ones read, written to the files, and the
     /// block the profiles were under while unconfirmed is lifted with the save.
     @discardableResult func importIfNeeded(confirmed: TrioTherapyProfile? = nil) async throws -> Bool {

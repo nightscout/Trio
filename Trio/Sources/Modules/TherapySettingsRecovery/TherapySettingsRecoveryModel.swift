@@ -175,10 +175,6 @@ import Swinject
         do {
             try await manager.recoverLiveSettings(settings)
             isRecovered = true
-        } catch let TherapyProfileError.fileNotMovedAside(name) {
-            // The settings are stored and the block is lifted; the user still has to know about the file.
-            errorMessage = TherapyProfileError.fileNotMovedAside(name).localizedDescription
-            isRecovered = true
         } catch {
             errorMessage = error.localizedDescription
         }
