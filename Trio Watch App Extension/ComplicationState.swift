@@ -137,7 +137,9 @@ struct ComplicationState: Codable, Equatable {
 
     var showsBobbleAge: Bool { bobbleShowsAge ?? WatchComplicationDefaults.bobbleShowsAge }
 
-    var bobbleBackgroundStyle: WatchComplicationBobbleBackground { bobbleBackground ?? WatchComplicationDefaults.bobbleBackground }
+    var bobbleBackgroundStyle: WatchComplicationBobbleBackground {
+        bobbleBackground ?? WatchComplicationDefaults.bobbleBackground
+    }
 
     var bobbleRingStyle: WatchComplicationBobbleRing { bobbleRing ?? WatchComplicationDefaults.bobbleRing }
 

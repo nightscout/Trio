@@ -22,7 +22,8 @@ extension WatchConfig {
         @Published var complicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
         @Published var complicationColorMode: WatchComplicationColorMode = WatchComplicationDefaults.colorMode
         @Published var complicationBobbleShowsAge: Bool = WatchComplicationDefaults.bobbleShowsAge
-        @Published var complicationBobbleBackground: WatchComplicationBobbleBackground = WatchComplicationDefaults.bobbleBackground
+        @Published var complicationBobbleBackground: WatchComplicationBobbleBackground = WatchComplicationDefaults
+            .bobbleBackground
         @Published var complicationBobbleRing: WatchComplicationBobbleRing = WatchComplicationDefaults.bobbleRing
         @Published var complicationRingStops: [ComplicationRingStop] = []
 

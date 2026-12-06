@@ -701,6 +701,7 @@ import WatchConnectivity
         #expect(stale.bobbleValueColor == ComplicationModel.staleText)
         #expect(stale.bobbleTintColor == nil)
         #expect(placeholderModel(.glucoseBobble, state).bobbleTintColor == nil)
+        #expect(placeholderModel(.glucoseBobble, state).bobbleValueColor == ComplicationModel.staleText)
     }
 
     @Test("The Bobble background decides the system disc and the ring colour") func bobbleBackgroundAndRing() {
@@ -748,6 +749,8 @@ import WatchConnectivity
         #expect(ComplicationModel.lighterSameHueColor(hex: "#xyz") == nil)
         #expect(ComplicationModel.lighterSameHueColor(hex: "#ff00") == nil)
         #expect(ComplicationModel.lighterSameHueColor(hex: "") == nil)
+        #expect(ComplicationModel.lighterSameHueColor(hex: "#ffffff") == Color(hue: 0, saturation: 0, brightness: 1))
+        #expect(ComplicationModel.lighterSameHueColor(hex: "#808080") == Color(hue: 0, saturation: 0, brightness: 1))
     }
 
     @Test("The Bobble is circular only and comes last") func bobbleKind() {

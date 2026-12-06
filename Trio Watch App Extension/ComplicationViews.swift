@@ -28,7 +28,10 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
         case .iob: return String(localized: "Trio IOB", comment: "Name of the insulin on board watch complication")
         case .chart: return String(localized: "Trio Chart", comment: "Name of the glucose chart watch complication")
         case .loop: return String(localized: "Trio Loop", comment: "Name of the loop status watch complication")
-        case .glucoseBobble: return String(localized: "Trio Glucose Bobble", comment: "Name of the glucose bobble watch complication")
+        case .glucoseBobble: return String(
+                localized: "Trio Glucose Bobble",
+                comment: "Name of the glucose bobble watch complication"
+            )
         }
     }
 
@@ -281,11 +284,11 @@ struct ComplicationModel {
             hue = (hue / 6).truncatingRemainder(dividingBy: 1)
             if hue < 0 { hue += 1 }
         }
-        return Color(hue: hue, saturation: 0.45, brightness: 1)
+        return Color(hue: hue, saturation: chroma > 0 ? 0.45 : 0, brightness: 1)
     }
 
     var bobbleValueColor: Color {
-        if isStale { return Self.staleText }
+        if isStale || isPlaceholder { return Self.staleText }
         if !fullColor || displayedState.isMonochrome { return .white }
         return Self.lighterSameHueColor(hex: displayedState.glucoseColorHex) ?? .white
     }
@@ -304,9 +307,9 @@ struct ComplicationModel {
             case .hidden: return false
             case .glucoseTint: return bobbleTintColor == nil
             }
-        case .glucose,
+        case .chart,
+             .glucose,
              .iob,
-             .chart,
              .loop: return true
         }
     }
@@ -319,14 +322,14 @@ struct ComplicationModel {
     var bobbleTrendRotation: Double? {
         guard !isStale, !isPlaceholder else { return nil }
         switch displayedState.trend {
-        case "TripleUp",
-             "DoubleUp",
-             "SingleUp": return -90
+        case "DoubleUp",
+             "SingleUp",
+             "TripleUp": return -90
         case "FortyFiveUp": return -45
         case "Flat": return 0
         case "FortyFiveDown": return 45
-        case "SingleDown",
-             "DoubleDown",
+        case "DoubleDown",
+             "SingleDown",
              "TripleDown": return 90
         default: return nil
         }
@@ -556,7 +559,9 @@ struct ComplicationBobbleContent: View {
     }
 
     private var accessibilityText: String {
-        if model.isPlaceholder { return String(localized: "No glucose data", comment: "Accessibility label of a complication without a reading") }
+        if model.isPlaceholder {
+            return String(localized: "No glucose data", comment: "Accessibility label of a complication without a reading")
+        }
         return [model.glucoseText, model.bobbleDeltaText, model.bobbleAgeText]
             .compactMap { $0 }
             .joined(separator: ", ")
