@@ -296,6 +296,60 @@ struct ComplicationModel {
         }
     }
 
+    /// Spoken age of a reading for VoiceOver, mirroring `Date.formattedSpokenTimeAgo()` (which the watch targets don't
+    /// compile): "less than a minute ago", "1 minute ago", "1 hour, 59 minutes ago".
+    static func bobbleSpokenAge(from reading: Date, at reference: Date) -> String {
+        let seconds = reference.timeIntervalSince(reading)
+        if seconds < 60 {
+            return String(localized: "less than a minute ago", comment: "Accessibility: elapsed time")
+        }
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.day, .hour, .minute]
+        formatter.unitsStyle = .full
+        formatter.maximumUnitCount = 2
+        let span = formatter.string(from: TimeInterval(Int(seconds / 60) * 60)) ?? ""
+        return String(
+            localized: "\(span) ago",
+            comment: "Accessibility: elapsed time; %@ is a duration like \"1 hour, 59 minutes\". Word it so %@ stays unchanged (German: \"%@ her\")."
+        )
+    }
+
+    /// One VoiceOver sentence for the Bobble, matching the phone HUD, e.g.
+    /// "Glucose 79 mg/dL, in range, falling, delta -2, 1 minute ago". The delta and age are spoken whatever the
+    /// Small Line and Show Reading Age settings are, since those only choose what fits on screen.
+    var bobbleAccessibilityText: String {
+        if isPlaceholder {
+            return String(localized: "No glucose data", comment: "Accessibility label of a complication without a reading")
+        }
+        let age = Self.bobbleSpokenAge(from: displayedState.date, at: referenceDate)
+        if isStale {
+            return [String(localized: "Glucose unavailable", comment: "Accessibility: no fresh glucose"), age]
+                .joined(separator: ", ")
+        }
+        let state = displayedState
+        let topOfScale = state.isMmol ? 22.2 : 400.0
+        let value = (state.glucoseValue ?? 0) >= topOfScale
+            ? String(localized: "high", comment: "Accessibility: glucose is at the top of the scale")
+            : state.glucose
+        var parts = [String(localized: "Glucose", comment: "Accessibility: glucose label") + " \(value) \(state.units)"]
+        if let reading = state.glucoseValue {
+            let band = state.inRangeBand
+            if reading < band.lowerBound {
+                parts.append(String(localized: "below range", comment: "Accessibility: glucose range"))
+            } else if reading > band.upperBound {
+                parts.append(String(localized: "above range", comment: "Accessibility: glucose range"))
+            } else {
+                parts.append(String(localized: "in range", comment: "Accessibility: glucose range"))
+            }
+        }
+        if let trend = bobbleTrendDescription { parts.append(trend) }
+        if state.delta != ComplicationState.missingValue, !state.delta.isEmpty {
+            parts.append(String(localized: "delta", comment: "Accessibility: glucose delta") + " \(state.delta)")
+        }
+        parts.append(age)
+        return parts.joined(separator: ", ")
+    }
+
     /// Spoken trend for VoiceOver, present exactly when the Bobble draws its arrow.
     var bobbleTrendDescription: String? {
         guard bobbleTrendRotation != nil else { return nil }
@@ -436,16 +490,7 @@ struct ComplicationBobbleContent: View {
             .frame(width: side, height: side)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
-    }
-
-    private var accessibilityText: String {
-        if model.isPlaceholder {
-            return String(localized: "No glucose data", comment: "Accessibility label of a complication without a reading")
-        }
-        return [model.glucoseText, model.bobbleTrendDescription, model.bobbleDeltaText, model.bobbleAgeText]
-            .compactMap { $0 }
-            .joined(separator: ", ")
+        .accessibilityLabel(model.bobbleAccessibilityText)
     }
 }
 

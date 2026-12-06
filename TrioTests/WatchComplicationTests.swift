@@ -602,15 +602,21 @@ import WatchConnectivity
     private func bobbleState(
         secondaryValue: WatchComplicationValue = .delta,
         trend: String = "Flat",
-        hex: String = "#ff0000"
+        hex: String = "#ff0000",
+        delta: String = "+3",
+        glucose: String? = nil,
+        glucoseValue: Double? = nil,
+        units: String = "mg/dL"
     ) -> ComplicationState {
         var state = ComplicationState.sample(
-            units: "mg/dL",
+            units: units,
             settings: ComplicationSlotSettings(secondaryValue: secondaryValue, staleMinutes: 15),
             date: now
         )
         state.trend = trend
-        state.delta = "+3"
+        state.delta = delta
+        if let glucose { state.glucose = glucose }
+        if let glucoseValue { state.glucoseValue = glucoseValue }
         state.glucoseColorHex = hex
         return state
     }
@@ -738,6 +744,47 @@ import WatchConnectivity
         let stale = makeModel(.glucoseBobble, bobbleState(trend: "SingleDown"), at: now.addingTimeInterval(15 * 60 + 1))
         #expect(stale.bobbleTrendDescription == nil)
         #expect(placeholderModel(.glucoseBobble, bobbleState(trend: "SingleDown")).bobbleTrendDescription == nil)
+    }
+
+    @Test("The Bobble speaks the HUD's sentence") func bobbleAccessibilityText() {
+        let later = now.addingTimeInterval(60)
+        func spoken(_ state: ComplicationState, at date: Date? = nil) -> String {
+            makeModel(.glucoseBobble, state, at: date ?? later).bobbleAccessibilityText
+        }
+        let inRange = bobbleState(trend: "SingleDown", delta: "-2", glucose: "120", glucoseValue: 120)
+        #expect(spoken(inRange) == "Glucose 120 mg/dL, in range, falling, delta -2, 1 minute ago")
+        #expect(
+            spoken(bobbleState(trend: "SingleDown", delta: "-2", glucose: "60", glucoseValue: 60))
+                == "Glucose 60 mg/dL, below range, falling, delta -2, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(trend: "SingleDown", delta: "-2", glucose: "200", glucoseValue: 200))
+                == "Glucose 200 mg/dL, above range, falling, delta -2, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(trend: "Flat", delta: "+0", glucose: "400", glucoseValue: 400))
+                == "Glucose high mg/dL, above range, steady, delta +0, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(trend: "Flat", delta: "+0.0", glucose: "22.2", glucoseValue: 22.2, units: "mmol/L"))
+                == "Glucose high mmol/L, above range, steady, delta +0.0, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(trend: "SingleDown", delta: "--", glucose: "120", glucoseValue: 120))
+                == "Glucose 120 mg/dL, in range, falling, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(secondaryValue: .iob, trend: "SingleDown", delta: "-2", glucose: "120", glucoseValue: 120))
+                == "Glucose 120 mg/dL, in range, falling, delta -2, 1 minute ago"
+        )
+        #expect(spoken(inRange, at: now.addingTimeInterval(16 * 60)) == "Glucose unavailable, 16 minutes ago")
+        #expect(placeholderModel(.glucoseBobble, inRange).bobbleAccessibilityText == "No glucose data")
+    }
+
+    @Test("The Bobble speaks the reading age like the HUD") func bobbleSpokenAge() {
+        #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(30)) == "less than a minute ago")
+        #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(90)) == "1 minute ago")
+        #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(119 * 60)) == "1 hour, 59 minutes ago")
     }
 
     @Test("The Bobble is circular only and comes last") func bobbleKind() {
