@@ -473,7 +473,8 @@ import Testing
         #expect(recoverable.target?.source == .legacyFile)
     }
 
-    @Test("Confirmed settings lift the block, are stored and written to the files, and the old files are kept aside") func recover() async throws {
+    @Test("Confirmed settings lift the block, are stored and written to the files, and the old files are kept aside") func recover(
+    ) async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage, carbRatios: "{")
         await failImport(context)

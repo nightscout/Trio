@@ -13,7 +13,7 @@ final class StorageAssembly: Assembly {
         container.register(TherapyProfileStorage.self) { r in
             BaseTherapyProfileStorage(fileStorage: r.resolve(FileStorage.self)!)
         }
-            .inObjectScope(.container)
+        .inObjectScope(.container)
         container.register(OverrideStorage.self) { r in BaseOverrideStorage(resolver: r) }
         container.register(DeterminationStorage.self) { r in BaseDeterminationStorage(resolver: r) }
         container.register(TDDStorage.self) { r in BaseTDDStorage(resolver: r) }

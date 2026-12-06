@@ -286,6 +286,8 @@ extension Notification.Name {
         else { return .done }
         let importer = LegacyTherapySettingsImporter(fileStorage: fileStorage, profileStorage: profileStorage)
         do {
+            // A broken file is no reason to block while the values it copied are stored.
+            try await importer.setAsideBrokenFiles()
             if try await importer.needsConfirmation() {
                 profileStorage.blockProfiles(.legacyImportUnconfirmed)
                 info(.storage, "Legacy therapy settings wait for the user to confirm them")

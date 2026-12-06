@@ -51,7 +51,6 @@ struct RecoverableTherapySettings: Equatable, Sendable {
     var target: Schedule<TherapyTargetEntry>?
 }
 
-
 /// The settings files that oref and earlier versions read the therapy settings in use from: the basal rates, carb ratios,
 /// insulin sensitivities and glucose targets. They stay the source the therapy settings are read from, and every store of
 /// the active profile's values writes them as well as Core Data, so that a downgrade to an earlier version finds the
@@ -121,6 +120,18 @@ enum TherapySettingsFiles {
             insulinSensitivities: sensitivities,
             bgTargets: targets
         ))
+    }
+
+    /// True when `read` takes the file: it can be read and holds valid settings of its kind.
+    static func isReadable(_ name: String, in fileStorage: FileStorage) -> Bool {
+        guard fileStorage.retrieveRaw(name) != nil else { return false }
+        switch name {
+        case OpenAPS.Settings.basalProfile: return fileStorage.retrieve(name, as: [BasalProfileEntry].self) != nil
+        case OpenAPS.Settings.carbRatios: return fileStorage.retrieve(name, as: CarbRatios.self) != nil
+        case OpenAPS.Settings.insulinSensitivities: return fileStorage.retrieve(name, as: InsulinSensitivities.self) != nil
+        case OpenAPS.Settings.bgTargets: return fileStorage.retrieve(name, as: BGTargets.self) != nil
+        default: return false
+        }
     }
 
     /// Writes all four files from `settings`, glucose values in mg/dL, and reads them back. Throws
@@ -213,6 +224,21 @@ struct LegacyTherapySettingsImporter {
     /// `settings/basal_profile.json` becomes `settings/basal_profile.failed.json`.
     static func failedName(_ name: String) -> String {
         name.hasSuffix(".json") ? String(name.dropLast(".json".count)) + ".failed.json" : name + ".failed"
+    }
+
+    /// With the active profile's values stored, a settings file that cannot be read or does not hold valid settings is
+    /// only a broken copy of them: it is moved to its failed name, and `importIfNeeded` writes it again from the stored
+    /// values. Without stored values the files are the only source, so they stay and the import fails.
+    func setAsideBrokenFiles() async throws {
+        guard try await profileStorage.fetchProfiles().activeProfileValues != nil else { return }
+        for name in Self.files where fileStorage.exists(name) && !TherapySettingsFiles.isReadable(name, in: fileStorage) {
+            let failedName = Self.failedName(name)
+            if fileStorage.exists(failedName) {
+                fileStorage.remove(failedName)
+            }
+            fileStorage.rename(name, to: failedName)
+            warning(.storage, "Therapy settings file \(name) could not be read and is written again from the stored values")
+        }
     }
 
     /// True when settings files are there whose values are not the stored active profile's: after an upgrade from an

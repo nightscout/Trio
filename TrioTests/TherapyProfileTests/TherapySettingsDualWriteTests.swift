@@ -94,6 +94,71 @@ import Testing
         }
     }
 
+    private let unreadableData = Data([0xFF, 0xFE, 0xFD])
+
+    private func failedName(_ name: String) -> String { LegacyTherapySettingsImporter.failedName(name) }
+
+    @Test("Broken files are set aside and written again from the stored values, without blocking") func brokenFilesRewritten(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try await context.profileStorage.fetchProfiles()
+        context.fileStorage.write(unreadableData, as: OpenAPS.Settings.insulinSensitivities)
+        context.fileStorage.save("{", as: OpenAPS.Settings.carbRatios)
+
+        try await importer(context).setAsideBrokenFiles()
+        #expect(try await !importer(context).needsConfirmation())
+        #expect(try await !importer(context).importIfNeeded())
+
+        #expect(try await context.profileStorage.fetchProfiles() == stored)
+        #expect(try fromFiles(context).hasSameValues(as: try #require(stored.activeProfileValues)))
+        #expect(context.fileStorage.files[failedName(OpenAPS.Settings.insulinSensitivities)] == unreadableData)
+        #expect(context.fileStorage.retrieveRaw(failedName(OpenAPS.Settings.carbRatios)) == "{")
+        #expect(!context.fileStorage.exists(failedName(OpenAPS.Settings.basalProfile)))
+    }
+
+    @Test("When all four files are broken they are written again from the stored values") func allFilesBroken() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try await context.profileStorage.fetchProfiles()
+        for name in TherapySettingsFiles.names {
+            context.fileStorage.write(unreadableData, as: name)
+        }
+
+        try await importer(context).setAsideBrokenFiles()
+        #expect(try await !importer(context).needsConfirmation())
+        #expect(try await !importer(context).importIfNeeded())
+
+        #expect(try await context.profileStorage.fetchProfiles() == stored)
+        #expect(try fromFiles(context).hasSameValues(as: try #require(stored.activeProfileValues)))
+    }
+
+    @Test("A broken file beside one an earlier version changed still asks for confirmation") func brokenBesideChanged() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try await context.profileStorage.fetchProfiles()
+        context.fileStorage.write(unreadableData, as: OpenAPS.Settings.insulinSensitivities)
+        context.fileStorage.save(sport.basalProfileEntries, as: OpenAPS.Settings.basalProfile)
+        let changedBasal = context.fileStorage.files[OpenAPS.Settings.basalProfile]
+
+        try await importer(context).setAsideBrokenFiles()
+
+        #expect(try await importer(context).needsConfirmation())
+        #expect(try await context.profileStorage.fetchProfiles() == stored)
+        #expect(context.fileStorage.files[OpenAPS.Settings.basalProfile] == changedBasal)
+        #expect(!context.fileStorage.exists(OpenAPS.Settings.insulinSensitivities))
+    }
+
+    @Test("Without stored values a broken file stays in place and stops the import") func brokenFileNothingStored() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        context.fileStorage.write(unreadableData, as: OpenAPS.Settings.insulinSensitivities)
+        let files = context.fileStorage.files
+
+        try await importer(context).setAsideBrokenFiles()
+
+        #expect(context.fileStorage.files == files)
+        await #expect(throws: LegacyTherapySettingsImportError.unreadableFile(OpenAPS.Settings.insulinSensitivities)) {
+            try await importer(context).needsConfirmation()
+        }
+    }
+
     @Test("While the profiles are blocked the settings in use cannot be read") func blockedThrows() async throws {
         let context = try await TherapyProfileTestContext.make()
         context.profileStorage.blockProfiles(.legacyImportUnconfirmed)
