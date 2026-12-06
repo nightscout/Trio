@@ -252,60 +252,21 @@ struct ComplicationModel {
         return delta
     }
 
-    static func lighterSameHueColor(hex: String) -> Color? {
-        var digits = hex.trimmingCharacters(in: .whitespacesAndNewlines)
-        if digits.hasPrefix("#") { digits.removeFirst() }
-        guard digits.count == 6, let value = UInt64(digits, radix: 16) else { return nil }
-        let red = Double((value >> 16) & 0xFF) / 255
-        let green = Double((value >> 8) & 0xFF) / 255
-        let blue = Double(value & 0xFF) / 255
-        let highest = max(red, green, blue)
-        let chroma = highest - min(red, green, blue)
-        var hue = 0.0
-        if chroma > 0 {
-            if highest == red {
-                hue = (green - blue) / chroma
-            } else if highest == green {
-                hue = (blue - red) / chroma + 2
-            } else {
-                hue = (red - green) / chroma + 4
-            }
-            hue = (hue / 6).truncatingRemainder(dividingBy: 1)
-            if hue < 0 { hue += 1 }
-        }
-        return Color(hue: hue, saturation: chroma > 0 ? 0.45 : 0, brightness: 1)
-    }
-
     var bobbleValueColor: Color {
         if isStale || isPlaceholder { return Self.staleText }
         if !fullColor || displayedState.isMonochrome { return .white }
-        return Self.lighterSameHueColor(hex: displayedState.glucoseColorHex) ?? .white
-    }
-
-    var bobbleTintColor: Color? {
-        guard displayedState.bobbleBackgroundStyle == .glucoseTint, fullColor, !isStale, !isPlaceholder else { return nil }
-        return Color(complicationHex: displayedState.glucoseColorHex)?.opacity(0.3)
+        return Color(complicationHex: displayedState.glucoseColorHex) ?? .white
     }
 
     var showsAccessoryBackground: Bool {
         switch kind {
-        case .gauge: return false
-        case .glucoseBobble:
-            switch displayedState.bobbleBackgroundStyle {
-            case .system: return true
-            case .hidden: return false
-            case .glucoseTint: return bobbleTintColor == nil
-            }
+        case .gauge,
+             .glucoseBobble: return false
         case .chart,
              .glucose,
              .iob,
              .loop: return true
         }
-    }
-
-    var bobbleRingColor: Color? {
-        guard displayedState.bobbleRingStyle == .loopStatus else { return nil }
-        return isPlaceholder ? Self.staleText : loopColor
     }
 
     var bobbleTrendRotation: Double? {
@@ -322,11 +283,6 @@ struct ComplicationModel {
              "TripleDown": return 90
         default: return nil
         }
-    }
-
-    var bobbleShowsDoubleArrow: Bool {
-        guard bobbleTrendRotation != nil else { return false }
-        return ["DoubleUp", "DoubleDown", "TripleUp", "TripleDown"].contains(displayedState.trend)
     }
 
     /// Spoken trend for VoiceOver, present exactly when the Bobble draws its arrow.
@@ -448,9 +404,10 @@ struct ComplicationCircularContent: View {
     }
 }
 
+/// Arrowhead pointing right; its tip is narrower than a right angle so it still reads as an arrow at ±45°.
 private struct BobbleWedge: Shape {
-    static let depth: CGFloat = 32
-    static let halfWidth: CGFloat = 32
+    static let depth: CGFloat = 34
+    static let halfWidth: CGFloat = 22
 
     let tipRadius: CGFloat
 
@@ -491,11 +448,9 @@ struct ComplicationBobbleContent: View {
         endAngle: .degrees(-90)
     )
 
-    private var tipRadius: CGFloat { (Self.ringDiameter + Self.ringWidth) / 2 }
+    private static let arrowColor = Color(red: 0.262745098, green: 0.7333333333, blue: 0.9137254902)
 
-    private var ringStyle: AnyShapeStyle {
-        model.bobbleRingColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Self.ringGradient)
-    }
+    private var tipRadius: CGFloat { (Self.ringDiameter + Self.ringWidth) / 2 }
 
     var body: some View {
         GeometryReader { geometry in
@@ -511,32 +466,30 @@ struct ComplicationBobbleContent: View {
 
     private var canvas: some View {
         ZStack {
-            if let tint = model.bobbleTintColor {
-                Circle().fill(tint)
-            }
+            Circle().fill(Color.black).frame(width: Self.ringDiameter, height: Self.ringDiameter)
             ringAndArrow
-            Text(model.glucoseText)
-                .font(.system(size: 104, weight: .medium, design: .default))
-                .foregroundStyle(model.bobbleValueColor)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-                .frame(width: 196)
-                .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] }
-                .offset(y: 5)
-            if model.bobbleAgeText != nil || model.bobbleDeltaText != nil {
-                HStack(spacing: 5) {
-                    if let age = model.bobbleAgeText { Text(age) }
-                    if let delta = model.bobbleDeltaText { Text(delta) }
+            VStack(spacing: -16) {
+                Text(model.glucoseText)
+                    .font(.system(size: 100, weight: .bold, design: .rounded))
+                    .foregroundStyle(model.bobbleValueColor)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                if let secondLine {
+                    Text(secondLine)
+                        .font(.system(size: 46, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .frame(maxWidth: 148)
                 }
-                .font(.system(size: 54, weight: .medium, design: .default))
-                .foregroundStyle(.white)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-                .frame(width: 172)
-                .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] }
-                .offset(y: 59)
             }
+            .frame(width: 170)
         }
+    }
+
+    private var secondLine: String? {
+        let parts = [model.bobbleAgeText, model.bobbleDeltaText].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     private var ringAndArrow: some View {
@@ -545,23 +498,15 @@ struct ComplicationBobbleContent: View {
         return ZStack {
             Circle()
                 .trim(from: rotation == nil ? 0 : gap, to: rotation == nil ? 1 : 1 - gap)
-                .stroke(ringStyle, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
+                .stroke(Self.ringGradient, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
                 .frame(width: Self.ringDiameter, height: Self.ringDiameter)
             if rotation != nil {
-                wedge(tipRadius: tipRadius)
-                if model.bobbleShowsDoubleArrow {
-                    wedge(tipRadius: tipRadius - BobbleWedge.depth / 2)
-                }
+                BobbleWedge(tipRadius: tipRadius)
+                    .fill(Self.arrowColor)
+                    .frame(width: Self.canvas, height: Self.canvas)
             }
         }
         .rotationEffect(.degrees(rotation ?? 0))
-    }
-
-    private func wedge(tipRadius: CGFloat) -> some View {
-        BobbleWedge(tipRadius: tipRadius)
-            .fill(Color.white)
-            .overlay(BobbleWedge(tipRadius: tipRadius).stroke(Color.black, lineWidth: 1.5))
-            .frame(width: Self.canvas, height: Self.canvas)
     }
 
     private var accessibilityText: String {

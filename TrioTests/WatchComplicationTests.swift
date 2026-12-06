@@ -41,19 +41,14 @@ import WatchConnectivity
     @Test("Settings without Bobble keys use the Bobble defaults") func bobbleSettingsDefaults() throws {
         let settings = try decodeSettings("{}")
         #expect(settings.watchComplicationBobbleShowsAge == WatchComplicationDefaults.bobbleShowsAge)
-        #expect(settings.watchComplicationBobbleBackground == .glucoseTint)
-        #expect(settings.watchComplicationBobbleRing == .trendGradient)
     }
 
     @Test("Stored Bobble settings decode") func bobbleSettingsDecode() throws {
         let json = #"""
-        {"watchComplicationBobbleShowsAge": false, "watchComplicationBobbleBackground": "hidden",
-         "watchComplicationBobbleRing": "loopStatus"}
+        {"watchComplicationBobbleShowsAge": false}
         """#
         let settings = try decodeSettings(json)
         #expect(!settings.watchComplicationBobbleShowsAge)
-        #expect(settings.watchComplicationBobbleBackground == .hidden)
-        #expect(settings.watchComplicationBobbleRing == .loopStatus)
     }
 
     @Test("Out-of-range stale minutes are clamped on decode") func staleMinutesClamped() throws {
@@ -181,24 +176,16 @@ import WatchConnectivity
     @Test("Snapshots saved before the Bobble options decode as the defaults") func bobbleOptionsMissingDecode() throws {
         var state = ComplicationState.sample(units: "mg/dL", date: now)
         state.bobbleShowsAge = nil
-        state.bobbleBackground = nil
-        state.bobbleRing = nil
         let decoded = try JSONDecoder().decode(ComplicationState.self, from: JSONEncoder().encode(state))
         #expect(decoded.bobbleShowsAge == nil)
         #expect(decoded.showsBobbleAge == WatchComplicationDefaults.bobbleShowsAge)
-        #expect(decoded.bobbleBackgroundStyle == WatchComplicationDefaults.bobbleBackground)
-        #expect(decoded.bobbleRingStyle == WatchComplicationDefaults.bobbleRing)
     }
 
     @Test("Bobble options travel to the watch in the payload") func bobbleOptionsInPayload() {
         var state = WatchState(date: now)
         state.complicationBobbleShowsAge = false
-        state.complicationBobbleBackground = .system
-        state.complicationBobbleRing = .loopStatus
         let payload = BaseWatchManager.watchStateToDictionary(from: state)
         #expect(payload[WatchMessageKeys.complicationBobbleShowsAge] as? Bool == false)
-        #expect(payload[WatchMessageKeys.complicationBobbleBackground] as? String == "system")
-        #expect(payload[WatchMessageKeys.complicationBobbleRing] as? String == "loopStatus")
     }
 
     @Test("A stale gauge replaces the glucose with dashes") func staleGauge() {
@@ -680,13 +667,11 @@ import WatchConnectivity
     @Test("The Bobble colours follow the colour mode and staleness") func bobbleColors() {
         var state = bobbleState()
         let colored = makeModel(.glucoseBobble, state, at: now)
-        #expect(colored.bobbleTintColor != nil)
-        #expect(colored.bobbleValueColor != .white)
+        #expect(colored.bobbleValueColor == Color(complicationHex: state.glucoseColorHex))
 
         state.colorMode = .monochrome
         let monochrome = makeModel(.glucoseBobble, state, at: now)
         #expect(monochrome.bobbleValueColor == .white)
-        #expect(monochrome.bobbleTintColor != nil)
 
         state.colorMode = nil
         let tinted = ComplicationModel(
@@ -694,37 +679,18 @@ import WatchConnectivity
             state: state,
             rendering: ComplicationRendering(referenceDate: now, fullColor: false)
         )
-        #expect(tinted.bobbleTintColor == nil)
         #expect(tinted.bobbleValueColor == .white)
 
         let stale = makeModel(.glucoseBobble, state, at: now.addingTimeInterval(15 * 60 + 1))
         #expect(stale.bobbleValueColor == ComplicationModel.staleText)
-        #expect(stale.bobbleTintColor == nil)
-        #expect(placeholderModel(.glucoseBobble, state).bobbleTintColor == nil)
         #expect(placeholderModel(.glucoseBobble, state).bobbleValueColor == ComplicationModel.staleText)
     }
 
-    @Test("The Bobble background decides the system disc and the ring colour") func bobbleBackgroundAndRing() {
-        var state = bobbleState()
-        state.bobbleBackground = .glucoseTint
-        let tint = makeModel(.glucoseBobble, state, at: now)
-        #expect(tint.bobbleTintColor != nil)
-        #expect(!tint.showsAccessoryBackground)
-        state.bobbleBackground = .system
-        let system = makeModel(.glucoseBobble, state, at: now)
-        #expect(system.bobbleTintColor == nil)
-        #expect(system.showsAccessoryBackground)
-        state.bobbleBackground = .hidden
-        let hidden = makeModel(.glucoseBobble, state, at: now)
-        #expect(hidden.bobbleTintColor == nil)
-        #expect(!hidden.showsAccessoryBackground)
+    @Test("The Bobble draws no system background") func bobbleBackground() {
+        let state = bobbleState()
+        #expect(!makeModel(.glucoseBobble, state, at: now).showsAccessoryBackground)
         #expect(!makeModel(.gauge, state, at: now).showsAccessoryBackground)
         #expect(makeModel(.glucose, state, at: now).showsAccessoryBackground)
-
-        state.bobbleRing = .trendGradient
-        #expect(makeModel(.glucoseBobble, state, at: now).bobbleRingColor == nil)
-        state.bobbleRing = .loopStatus
-        #expect(makeModel(.glucoseBobble, state, at: now).bobbleRingColor != nil)
     }
 
     @Test("The Bobble arrow points along the trend") func bobbleTrendRotation() {
@@ -736,11 +702,8 @@ import WatchConnectivity
         #expect(model("Flat").bobbleTrendRotation == 0)
         #expect(model("FortyFiveDown").bobbleTrendRotation == 45)
         #expect(model("DoubleDown").bobbleTrendRotation == 90)
-        #expect(model("DoubleDown").bobbleShowsDoubleArrow)
-        #expect(!model("SingleUp").bobbleShowsDoubleArrow)
         #expect(model("").bobbleTrendRotation == nil)
         #expect(model("NOT COMPUTABLE").bobbleTrendRotation == nil)
-        #expect(!model("").bobbleShowsDoubleArrow)
     }
 
     @Test("The Bobble speaks the trend only when it draws the arrow") func bobbleTrendDescription() {
@@ -762,16 +725,6 @@ import WatchConnectivity
         let stale = makeModel(.glucoseBobble, bobbleState(trend: "SingleDown"), at: now.addingTimeInterval(15 * 60 + 1))
         #expect(stale.bobbleTrendDescription == nil)
         #expect(placeholderModel(.glucoseBobble, bobbleState(trend: "SingleDown")).bobbleTrendDescription == nil)
-    }
-
-    @Test("A lighter colour of the same hue parses six digit hex only") func lighterSameHueColor() {
-        #expect(ComplicationModel.lighterSameHueColor(hex: "#ff0000") != nil)
-        #expect(ComplicationModel.lighterSameHueColor(hex: "ff0000") != nil)
-        #expect(ComplicationModel.lighterSameHueColor(hex: "#xyz") == nil)
-        #expect(ComplicationModel.lighterSameHueColor(hex: "#ff00") == nil)
-        #expect(ComplicationModel.lighterSameHueColor(hex: "") == nil)
-        #expect(ComplicationModel.lighterSameHueColor(hex: "#ffffff") == Color(hue: 0, saturation: 0, brightness: 1))
-        #expect(ComplicationModel.lighterSameHueColor(hex: "#808080") == Color(hue: 0, saturation: 0, brightness: 1))
     }
 
     @Test("The Bobble is circular only and comes last") func bobbleKind() {

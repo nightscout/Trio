@@ -22,9 +22,6 @@ extension WatchConfig {
         @Published var complicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
         @Published var complicationColorMode: WatchComplicationColorMode = WatchComplicationDefaults.colorMode
         @Published var complicationBobbleShowsAge: Bool = WatchComplicationDefaults.bobbleShowsAge
-        @Published var complicationBobbleBackground: WatchComplicationBobbleBackground = WatchComplicationDefaults
-            .bobbleBackground
-        @Published var complicationBobbleRing: WatchComplicationBobbleRing = WatchComplicationDefaults.bobbleRing
         @Published var complicationRingStops: [ComplicationRingStop] = []
 
         /// Garmin watch settings containing all watch-related configuration
@@ -50,10 +47,6 @@ extension WatchConfig {
             subscribeSetting(\.watchComplicationBobbleShowsAge, on: $complicationBobbleShowsAge) {
                 complicationBobbleShowsAge = $0
             }
-            subscribeSetting(\.watchComplicationBobbleBackground, on: $complicationBobbleBackground) {
-                complicationBobbleBackground = $0
-            }
-            subscribeSetting(\.watchComplicationBobbleRing, on: $complicationBobbleRing) { complicationBobbleRing = $0 }
             complicationRingStops = Self.previewRingStops(for: settingsManager.settings)
 
             devices = garmin.devices

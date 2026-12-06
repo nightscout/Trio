@@ -388,8 +388,6 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 watchState.complicationStaleMinutes = self.settingsManager.settings.watchComplicationStaleMinutes
                 watchState.complicationColorMode = self.settingsManager.settings.watchComplicationColorMode
                 watchState.complicationBobbleShowsAge = self.settingsManager.settings.watchComplicationBobbleShowsAge
-                watchState.complicationBobbleBackground = self.settingsManager.settings.watchComplicationBobbleBackground
-                watchState.complicationBobbleRing = self.settingsManager.settings.watchComplicationBobbleRing
 
                 watchState.useCriticalAlertsWatch = self.settingsManager.settings.useCriticalAlertsWatch
                 watchState.showForecast = self.settingsManager.settings.showForecastWatch
@@ -605,8 +603,6 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             WatchMessageKeys.complicationColorMode: state.complicationColorMode.rawValue,
             WatchMessageKeys.complicationRingStops: state.complicationRingStops.map(\.payload),
             WatchMessageKeys.complicationBobbleShowsAge: state.complicationBobbleShowsAge,
-            WatchMessageKeys.complicationBobbleBackground: state.complicationBobbleBackground.rawValue,
-            WatchMessageKeys.complicationBobbleRing: state.complicationBobbleRing.rawValue,
             WatchMessageKeys.units: state.units.rawValue,
             WatchMessageKeys.showForecastWatch: state.showForecast,
             WatchMessageKeys.isForecastCone: state.isForecastCone,
