@@ -1113,6 +1113,350 @@
     "These profiles have basal rates above %@ U/hr and cannot be activated until they are edited: %@." : {
 
     },
+    "%lld of %lld characters" : {
+
+    },
+    "%lld scheduled switches could not be read." : {
+
+    },
+    "%lld starts paused." : {
+
+    },
+    "Add Screenshots" : {
+
+    },
+    "Also Sent" : {
+
+    },
+    "Ask on Discord" : {
+
+    },
+    "Ask on Facebook" : {
+
+    },
+    "Attach My Logs" : {
+
+    },
+    "Build" : {
+
+    },
+    "Change Screenshots" : {
+
+    },
+    "Contact" : {
+
+    },
+    "Copy ID" : {
+
+    },
+    "Couldn't Delete Report" : {
+
+    },
+    "Couldn't Send Report" : {
+
+    },
+    "Delete Report" : {
+
+    },
+    "Delete Report?" : {
+
+    },
+    "Delete Scheduled Switch" : {
+
+    },
+    "Deleting" : {
+
+    },
+    "Deleting a report removes it and its files from the Trio team's server." : {
+
+    },
+    "Describe what happened and what you expected" : {
+
+    },
+    "Discord Name" : {
+
+    },
+    "Email" : {
+
+    },
+    "Fill in any of these so the team can follow up with you." : {
+
+    },
+    "GitHub Username" : {
+
+    },
+    "Includes glucose, insulin, carbs and your settings. Passwords and serial numbers are removed." : {
+
+    },
+    "iOS Version" : {
+
+    },
+    "iPhone Model" : {
+
+    },
+    "One of the screenshots couldn't be read. Try choosing it again or leave it out." : {
+
+    },
+    "Open a GitHub Issue" : {
+
+    },
+    "Private. Describe the problem, add screenshots and your logs. Only the Trio team can see it." : {
+
+    },
+    "Public. Only for bugs you can describe without personal or health data." : {
+
+    },
+    "Report %@ and its files will be deleted from the Trio team's server." : {
+
+    },
+    "Report a Problem" : {
+
+    },
+    "Report Actions" : {
+
+    },
+    "Report Sent" : {
+
+    },
+    "Reports go only to the Trio team and are deleted after 90 days. You can delete a report yourself at any time." : {
+
+    },
+    "Save the file or send it to someone helping you on Discord or Facebook. Contains glucose, insulin and carbs; passwords and serial numbers are removed." : {
+
+    },
+    "Screenshot %lld" : {
+
+    },
+    "Screenshots" : {
+
+    },
+    "Send to the Trio Team" : {
+
+    },
+    "Sending" : {
+
+    },
+    "Some files didn't reach the Trio team's server. Please try again." : {
+
+    },
+    "Sending Report" : {
+
+    },
+    "Sent Reports" : {
+
+    },
+    "Stay Anonymous" : {
+
+    },
+    "Submit" : {
+
+    },
+    "Thank you. Your report ID is %@. Mention it if you ask about this on Discord or Facebook." : {
+
+    },
+    "The active Nightscout profile %@ can not be imported: %@" : {
+
+    },
+    "The active profile cannot be deleted." : {
+
+    },
+    "The report is too large. Try fewer or smaller screenshots." : {
+
+    },
+    "The report won't include your name or contact details." : {
+
+    },
+    "The scheduled switch to %@ did not happen: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The scheduled switch to %1$@ did not happen: %2$@"
+          }
+        }
+      }
+    },
+    "The scheduled switches have changed since they were loaded. Reload and try again." : {
+
+    },
+    "The Trio team's server couldn't take the report right now (error %lld)." : {
+
+    },
+    "The Trio team's server sent an answer the app doesn't understand." : {
+
+    },
+    "This build of Trio can't send reports. Please share your logs on Discord or Facebook instead." : {
+
+    },
+    "Title (optional)" : {
+
+    },
+    "Trio couldn't confirm with Apple that this copy of the app is genuine. Please try again later." : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Up to %lld screenshots or photos." : {
+
+    },
+    "You've sent several reports today. Please try again tomorrow." : {
+
+    },
+    "Your Logs" : {
+
+    },
+    "Your logs are too large to send. Turn off Attach My Logs and share them on Discord or Facebook instead." : {
+
+    },
+    "Your logs couldn't be prepared. Try again, or turn off Attach My Logs." : {
+
+    },
+    "Choose the preferred lower threshold for Time in Range statistics." : {
+      "comment" : "Short description of the lower range threshold setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the preferred lower threshold for Time in Range statistics."
+          }
+        }
+      }
+    },
+    "Choose the preferred lower threshold for Time in Range statistics across all charts and displays. This applies to both Time in Range (TIR, upper threshold of %@) and Time in Tight Range (TITR, upper threshold of %@)." : {
+      "comment" : "Explains that the lower threshold applies to both TIR and TITR",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the preferred lower threshold for Time in Range statistics across all charts and displays. This applies to both Time in Range (TIR, upper threshold of %@) and Time in Tight Range (TITR, upper threshold of %@)."
+          }
+        }
+      }
+    },
+    "Extended (%@)" : {
+      "comment" : "Extended lower threshold for TIR and TITR statistics",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extended (%@)"
+          }
+        }
+      }
+    },
+    "Extended Lower Threshold" : {
+      "comment" : "Search term for the extended lower range threshold setting.",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extended Lower Threshold"
+          }
+        }
+      }
+    },
+    "Extended:" : {
+      "comment" : "Heading for the extended lower range threshold description.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extended:"
+          }
+        }
+      }
+    },
+    "TIR Lower Threshold" : {
+      "comment" : "Setting for the lower glucose boundary shared by TIR and TITR statistics.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TIR Lower Threshold"
+          }
+        }
+      }
+    },
+    "Standard (%@)" : {
+      "comment" : "Standard lower threshold for TIR and TITR statistics",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard (%@)"
+          }
+        }
+      }
+    },
+    "Standard Lower Threshold" : {
+      "comment" : "Search term for the standard lower range threshold setting.",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard Lower Threshold"
+          }
+        }
+      }
+    },
+    "Standard:" : {
+      "comment" : "Heading for the standard lower range threshold description.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard:"
+          }
+        }
+      }
+    },
+    "TIR (%@-%@)" : {
+      "comment" : "Time in Range with the selected lower threshold and the upper threshold.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TIR (%@-%@)"
+          }
+        }
+      }
+    },
+    "TITR (%@-%@)" : {
+      "comment" : "Time in Tight Range with either the Standard or Extended lower threshold.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TITR (%@-%@)"
+          }
+        }
+      }
+    },
+    "Uses the established lower threshold of %@." : {
+      "comment" : "Standard lower range threshold description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the established lower threshold of %@."
+          }
+        }
+      }
+    },
+    "Uses the newer Time in Normoglycemia (TING) lower threshold of %@." : {
+      "comment" : "Extended lower range threshold description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the newer Time in Normoglycemia (TING) lower threshold of %@."
+          }
+        }
+      }
+    },
     " " : {
       "localizations" : {
         "bg" : {
@@ -10376,136 +10720,6 @@
         }
       }
     },
-    "%@ Insulin" : {
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Инсулин"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Inzulín"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulin"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulin"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulina"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insuline %@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ אינסולין"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulina"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 인슐린"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulin"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insuline"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulina"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulina"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%@ Insulin"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Инсулин"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulin"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%@ Insulin"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulin"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Insulin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 胰岛素"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 胰島素"
-          }
-        }
-      }
-    },
     "%@ is on. %@" : {
       "localizations" : {
         "bg" : {
@@ -11783,6 +11997,136 @@
         }
       }
     },
+    "%@ Insulin" : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Инсулин"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Inzulín"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulin"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insuline %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ אינסולין"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulina"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 인슐린"
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulin"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insuline"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulina"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulina"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ Insulin"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Инсулин"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulin"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ Insulin"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulin"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Insulin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 胰岛素"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 胰島素"
+          }
+        }
+      }
+    },
     "%1$@ for %2$@" : {
       "comment" : "Summary string for temporary basal rate configuration page",
       "extractionState" : "manual",
@@ -11922,8 +12266,8 @@
       }
     },
     "%1$d days %2$d hours" : {
-      "comment" : "Accessibility: pod time",
       "extractionState" : "stale",
+      "comment" : "Accessibility: pod time",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -12054,8 +12398,8 @@
       }
     },
     "%1$d hours %2$d minutes" : {
-      "comment" : "Accessibility: pod time",
       "extractionState" : "stale",
+      "comment" : "Accessibility: pod time",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -12316,9 +12660,12 @@
         }
       }
     },
+    "%d days" : {
+      "comment" : "Stats range picker footer: how many whole days the range covers"
+    },
     "%d hours" : {
-      "comment" : "Accessibility: pod time",
       "extractionState" : "stale",
+      "comment" : "Accessibility: pod time",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -12449,8 +12796,8 @@
       }
     },
     "%d minutes" : {
-      "comment" : "Accessibility: pod time",
       "extractionState" : "stale",
+      "comment" : "Accessibility: pod time",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -12581,8 +12928,8 @@
       }
     },
     "%d minutes ago" : {
-      "comment" : "Accessibility: elapsed time",
       "extractionState" : "stale",
+      "comment" : "Accessibility: elapsed time",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -14029,15 +14376,6 @@
           }
         }
       }
-    },
-    "%lld of %lld characters" : {
-
-    },
-    "%lld scheduled switches could not be read." : {
-
-    },
-    "%lld starts paused." : {
-
     },
     "%lld x" : {
       "localizations" : {
@@ -35975,9 +36313,6 @@
     "Add Scheduled Switch" : {
 
     },
-    "Add Screenshots" : {
-
-    },
     "Add Simulator" : {
       "comment" : "Add Simulator pump",
       "extractionState" : "manual",
@@ -46586,9 +46921,6 @@
         }
       }
     },
-    "Also Sent" : {
-
-    },
     "Also triggered when the lowest forecasted glucose (minPredBG) is < %@ %@." : {
       "localizations" : {
         "bg" : {
@@ -52118,12 +52450,6 @@
         }
       }
     },
-    "Ask on Discord" : {
-
-    },
-    "Ask on Facebook" : {
-
-    },
     "at least" : {
       "localizations" : {
         "bg" : {
@@ -52385,9 +52711,6 @@
       }
     },
     "At those times the profile active before stays active until the next scheduled start." : {
-
-    },
-    "Attach My Logs" : {
 
     },
     "Attach Pod" : {
@@ -57248,13 +57571,13 @@
         }
       }
     },
+    "Average of the Last 24 Hours" : {
+      "comment" : "Stats banner subtitle"
+    },
     "Average of the Last 3 Months" : {
       "comment" : "Stats banner subtitle"
     },
     "Average of the Last 7 Days" : {
-      "comment" : "Stats banner subtitle"
-    },
-    "Average of the Last 24 Hours" : {
       "comment" : "Stats banner subtitle"
     },
     "Average of the Last Month" : {
@@ -68895,9 +69218,6 @@
       "comment" : "Name of a spoken alert voice.",
       "isCommentAutoGenerated" : true
     },
-    "Build" : {
-
-    },
     "Build Number" : {
       "localizations" : {
         "bg" : {
@@ -78303,9 +78623,6 @@
         }
       }
     },
-    "Change Screenshots" : {
-
-    },
     "Changes the size of the current glucose reading and its trend arrow on the Simple Lock Screen widget. The delta and the time of the last reading are not affected." : {
 
     },
@@ -80659,28 +80976,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇是否只使用資料欄位，而不使用受支援的錶盤！"
-          }
-        }
-      }
-    },
-    "Choose the preferred lower threshold for Time in Range statistics across all charts and displays. This applies to both Time in Range (TIR, upper threshold of %@) and Time in Tight Range (TITR, upper threshold of %@)." : {
-      "comment" : "Explains that the lower threshold applies to both TIR and TITR",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose the preferred lower threshold for Time in Range statistics across all charts and displays. This applies to both Time in Range (TIR, upper threshold of %@) and Time in Tight Range (TITR, upper threshold of %@)."
-          }
-        }
-      }
-    },
-    "Choose the preferred lower threshold for Time in Range statistics." : {
-      "comment" : "Short description of the lower range threshold setting.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose the preferred lower threshold for Time in Range statistics."
           }
         }
       }
@@ -88742,9 +89037,6 @@
         }
       }
     },
-    "Contact" : {
-
-    },
     "Contact Image" : {
       "localizations" : {
         "bg" : {
@@ -90061,9 +90353,6 @@
         }
       }
     },
-    "Copy ID" : {
-
-    },
     "Copy JSON" : {
       "localizations" : {
         "bg" : {
@@ -90994,12 +91283,6 @@
           }
         }
       }
-    },
-    "Couldn't Delete Report" : {
-
-    },
-    "Couldn't Send Report" : {
-
     },
     "Count" : {
       "localizations" : {
@@ -94579,8 +94862,8 @@
       }
     },
     "d" : {
-      "comment" : "Abbreviation for Days\nabbreviation for days",
       "extractionState" : "stale",
+      "comment" : "Abbreviation for Days\nabbreviation for days",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -107604,15 +107887,6 @@
     "Delete Profile" : {
 
     },
-    "Delete Report" : {
-
-    },
-    "Delete Report?" : {
-
-    },
-    "Delete Scheduled Switch" : {
-
-    },
     "Delete Selected Preset" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -108151,12 +108425,6 @@
           }
         }
       }
-    },
-    "Deleting" : {
-
-    },
-    "Deleting a report removes it and its files from the Trio team's server." : {
-
     },
     "Delivery limits" : {
       "extractionState" : "manual",
@@ -108945,9 +109213,6 @@
           }
         }
       }
-    },
-    "Describe what happened and what you expected" : {
-
     },
     "Deselect All" : {
       "localizations" : {
@@ -112642,9 +112907,6 @@
           }
         }
       }
-    },
-    "Discord Name" : {
-
     },
     "Dismiss" : {
       "extractionState" : "manual",
@@ -122311,9 +122573,6 @@
     "Electronic" : {
       "comment" : "Themed alarm sound catalog for electronic sounds.",
       "isCommentAutoGenerated" : true
-    },
-    "Email" : {
-
     },
     "Emoji or short text" : {
       "localizations" : {
@@ -136502,40 +136761,6 @@
         }
       }
     },
-    "Extended (%@)" : {
-      "comment" : "Extended lower threshold for TIR and TITR statistics",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extended (%@)"
-          }
-        }
-      }
-    },
-    "Extended Lower Threshold" : {
-      "comment" : "Search term for the extended lower range threshold setting.",
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extended Lower Threshold"
-          }
-        }
-      }
-    },
-    "Extended:" : {
-      "comment" : "Heading for the extended lower range threshold description.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extended:"
-          }
-        }
-      }
-    },
     "External" : {
       "comment" : "External Insulin",
       "localizations" : {
@@ -141973,9 +142198,6 @@
           }
         }
       }
-    },
-    "Fill in any of these so the team can follow up with you." : {
-
     },
     "Filter" : {
       "localizations" : {
@@ -149723,9 +149945,6 @@
           }
         }
       }
-    },
-    "GitHub Username" : {
-
     },
     "Give Apple Health Write Permissions" : {
       "localizations" : {
@@ -157824,8 +158043,8 @@
       "isCommentAutoGenerated" : true
     },
     "h" : {
-      "comment" : "Abbreviation for Hours\nabbreviation for hours\nh",
       "extractionState" : "stale",
+      "comment" : "Abbreviation for Hours\nabbreviation for hours\nh",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -162613,9 +162832,6 @@
           }
         }
       }
-    },
-    "Home Statistics Range" : {
-
     },
     "Home View Button Panel " : {
       "comment" : "UI/UX option",
@@ -170701,9 +170917,6 @@
         }
       }
     },
-    "Includes glucose, insulin, carbs and your settings. Passwords and serial numbers are removed." : {
-
-    },
     "Increase sensitivity when glucose is above target if a manual Temp Target > %@ %@ is set." : {
       "localizations" : {
         "bg" : {
@@ -176694,12 +176907,6 @@
         }
       }
     },
-    "iOS Version" : {
-
-    },
-    "iPhone Model" : {
-
-    },
     "iPhone not reachable. Nothing was sent." : {
       "comment" : "Watch message when a request could not be sent to the phone"
     },
@@ -178794,6 +179001,12 @@
         }
       }
     },
+    "last 24 hours" : {
+      "comment" : "Stats banner scope"
+    },
+    "Last 24 Hours" : {
+      "comment" : "Home stats panel range option"
+    },
     "Last 3 Days" : {
 
     },
@@ -178807,12 +179020,6 @@
       "comment" : "Stats banner scope"
     },
     "Last 7 Days" : {
-      "comment" : "Home stats panel range option"
-    },
-    "last 24 hours" : {
-      "comment" : "Stats banner scope"
-    },
-    "Last 24 Hours" : {
       "comment" : "Home stats panel range option"
     },
     "Last Blood Sugar prediction" : {
@@ -210005,6 +210212,9 @@
         }
       }
     },
+    "Next period" : {
+
+    },
     "Night only" : {
       "comment" : "A label for \"Night only\".",
       "localizations" : {
@@ -211317,9 +211527,6 @@
         }
       }
     },
-    "No answer from iPhone. Check Trio on your iPhone before trying again." : {
-      "comment" : "Watch message when the phone did not confirm a request"
-    },
     "No biometric identities are enrolled. Please set up Face ID or Touch ID." : {
       "localizations" : {
         "bg" : {
@@ -211449,6 +211656,9 @@
           }
         }
       }
+    },
+    "No answer from iPhone. Check Trio on your iPhone before trying again." : {
+      "comment" : "Watch message when the phone did not confirm a request"
     },
     "No Bolus Data" : {
       "localizations" : {
@@ -224904,9 +225114,6 @@
         }
       }
     },
-    "One of the screenshots couldn't be read. Try choosing it again or leave it out." : {
-
-    },
     "Only adjust these settings if you’re an advanced or returning user who knows what they’re doing." : {
       "localizations" : {
         "bg" : {
@@ -225694,9 +225901,6 @@
           }
         }
       }
-    },
-    "Open a GitHub Issue" : {
-
     },
     "Open Can" : {
       "comment" : "Name of a sound file.",
@@ -240165,6 +240369,9 @@
         }
       }
     },
+    "Previous period" : {
+
+    },
     "Previous Pod Information" : {
       "comment" : "Text for previous pod information row",
       "extractionState" : "manual",
@@ -240953,9 +241160,6 @@
           }
         }
       }
-    },
-    "Private. Describe the problem, add screenshots and your logs. Only the Trio team can see it." : {
-
     },
     "Proceed" : {
       "comment" : "Button Label to Proceed to Bolus on Watch",
@@ -242039,9 +242243,6 @@
         }
       }
     },
-    "Programmed on pump" : {
-      "comment" : "Accessibility label for bolus programmed on the pump itself"
-    },
     "Protein" : {
       "comment" : "Add Protein",
       "localizations" : {
@@ -242172,6 +242373,9 @@
           }
         }
       }
+    },
+    "Programmed on pump" : {
+      "comment" : "Accessibility label for bolus programmed on the pump itself"
     },
     "Protein / Fat" : {
       "comment" : "Treatment type",
@@ -242693,9 +242897,6 @@
           }
         }
       }
-    },
-    "Public. Only for bugs you can describe without personal or health data." : {
-
     },
     "Pull down to force loop" : {
       "localizations" : {
@@ -247557,6 +247758,7 @@
       }
     },
     "Range" : {
+      "comment" : "Stats interval: a user-picked span of days",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -253203,21 +253405,6 @@
           }
         }
       }
-    },
-    "Report %@ and its files will be deleted from the Trio team's server." : {
-
-    },
-    "Report a Problem" : {
-
-    },
-    "Report Actions" : {
-
-    },
-    "Report Sent" : {
-
-    },
-    "Reports go only to the Trio team and are deleted after 90 days. You can delete a report yourself at any time." : {
-
     },
     "Represents carb equivalent for fat and protein, calculated using the Warsaw Method." : {
       "localizations" : {
@@ -259057,9 +259244,6 @@
         }
       }
     },
-    "Save the file or send it to someone helping you on Discord or Facebook. Contains glucose, insulin and carbs; passwords and serial numbers are removed." : {
-
-    },
     "Saved Food" : {
       "comment" : "Saved Food Presets",
       "localizations" : {
@@ -260700,12 +260884,6 @@
     },
     "Score calculation" : {
       "comment" : "Expandable breakdown of the GRI score for the selected period."
-    },
-    "Screenshot %lld" : {
-
-    },
-    "Screenshots" : {
-
     },
     "SD" : {
       "comment" : "SD",
@@ -263322,15 +263500,6 @@
           }
         }
       }
-    },
-    "Send to the Trio Team" : {
-
-    },
-    "Sending" : {
-
-    },
-    "Sending Report" : {
-
     },
     "Sens Ratio" : {
       "comment" : "Name of the secondary attribute choice for the SwissAlpine watchface.",
@@ -266184,9 +266353,6 @@
     "Sensor warmup" : {
       "comment" : "Text displayed in a notification when a CGM sensor is warming up.",
       "isCommentAutoGenerated" : true
-    },
-    "Sent Reports" : {
-
     },
     "Series" : {
       "localizations" : {
@@ -279260,9 +279426,6 @@
         }
       }
     },
-    "Some files didn't reach the Trio team's server. Please try again." : {
-
-    },
     "Some helpful reminders:" : {
       "localizations" : {
         "bg" : {
@@ -280701,40 +280864,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "過期資料"
-          }
-        }
-      }
-    },
-    "Standard (%@)" : {
-      "comment" : "Standard lower threshold for TIR and TITR statistics",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Standard (%@)"
-          }
-        }
-      }
-    },
-    "Standard Lower Threshold" : {
-      "comment" : "Search term for the standard lower range threshold setting.",
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Standard Lower Threshold"
-          }
-        }
-      }
-    },
-    "Standard:" : {
-      "comment" : "Heading for the standard lower range threshold description.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Standard:"
           }
         }
       }
@@ -283394,7 +283523,7 @@
     "Status" : {
 
     },
-    "Stay Anonymous" : {
+    "Home Statistics Range" : {
 
     },
     "Stay in open loop (no automated dosing) for a bit to help Trio catch up to keep you safe" : {
@@ -286149,9 +286278,6 @@
           }
         }
       }
-    },
-    "Submit" : {
-
     },
     "Submodules" : {
       "localizations" : {
@@ -290602,6 +290728,9 @@
         }
       }
     },
+    "Tap and hold the selected date to return to today." : {
+
+    },
     "Tap and hold the Time-in-Range ring to reveal more details." : {
       "localizations" : {
         "bg" : {
@@ -294571,15 +294700,6 @@
           }
         }
       }
-    },
-    "Thank you. Your report ID is %@. Mention it if you ask about this on Discord or Facebook." : {
-
-    },
-    "The active Nightscout profile %@ can not be imported: %@" : {
-
-    },
-    "The active profile cannot be deleted." : {
-
     },
     "The Adjustment Factor (AF) allows you to control how quickly and effectively Dynamic ISF responds to changes in glucose levels." : {
       "localizations" : {
@@ -300264,25 +300384,6 @@
       "comment" : "Error message when attempting to export a report with no pages.",
       "isCommentAutoGenerated" : true
     },
-    "The report is too large. Try fewer or smaller screenshots." : {
-
-    },
-    "The report won't include your name or contact details." : {
-
-    },
-    "The scheduled switch to %@ did not happen: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The scheduled switch to %1$@ did not happen: %2$@"
-          }
-        }
-      }
-    },
-    "The scheduled switches have changed since they were loaded. Reload and try again." : {
-
-    },
     "The Sensitivity Ratio is used to calculate the amount of adjustment needed to basal rates and ISF." : {
       "localizations" : {
         "bg" : {
@@ -300934,12 +301035,6 @@
       }
     },
     "The time of a scheduled switch must be a whole minute of the day." : {
-
-    },
-    "The Trio team's server couldn't take the report right now (error %lld)." : {
-
-    },
-    "The Trio team's server sent an answer the app doesn't understand." : {
 
     },
     "The Upload Treatments toggle enables uploading of the following data sets to your connected Nightscout URL:" : {
@@ -303188,9 +303283,6 @@
           }
         }
       }
-    },
-    "This build of Trio can't send reports. Please share your logs on Discord or Facebook instead." : {
-
     },
     "This cap prevents the system from overestimating how much insulin is needed when carb absorption isn't visible, offering a safeguard for accurate dosing." : {
       "localizations" : {
@@ -313130,8 +313222,8 @@
       }
     },
     "time unknown" : {
-      "comment" : "Accessibility: elapsed time unavailable",
       "extractionState" : "stale",
+      "comment" : "Accessibility: elapsed time unavailable",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -314431,42 +314523,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提示：當您開始添加脂肪和蛋白質的輸入時，您會發現您的正常碳水比需要增加到更大的數字。因此，最好從約 50% 的因子開始。"
-          }
-        }
-      }
-    },
-    "TIR (%@-%@)" : {
-      "comment" : "Time in Range with the selected lower threshold and the upper threshold.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TIR (%@-%@)"
-          }
-        }
-      }
-    },
-    "TIR Lower Threshold" : {
-      "comment" : "Setting for the lower glucose boundary shared by TIR and TITR statistics.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TIR Lower Threshold"
-          }
-        }
-      }
-    },
-    "Title (optional)" : {
-
-    },
-    "TITR (%@-%@)" : {
-      "comment" : "Time in Tight Range with either the Standard or Extended lower threshold.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TITR (%@-%@)"
           }
         }
       }
@@ -321591,9 +321647,6 @@
     "Trio could not switch within 24 hours of the scheduled time." : {
 
     },
-    "Trio couldn't confirm with Apple that this copy of the app is genuine. Please try again later." : {
-
-    },
     "Trio Docs" : {
       "localizations" : {
         "bg" : {
@@ -327393,9 +327446,6 @@
         }
       }
     },
-    "Try Again" : {
-
-    },
     "Try again in a moment, or configure your Therapy Settings manually instead." : {
       "localizations" : {
         "bg" : {
@@ -331752,9 +331802,6 @@
           }
         }
       }
-    },
-    "Up to %lld screenshots or photos." : {
-
     },
     "up to date" : {
       "comment" : "Accessibility: version status",
@@ -336782,17 +336829,6 @@
         }
       }
     },
-    "Uses the established lower threshold of %@." : {
-      "comment" : "Standard lower range threshold description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uses the established lower threshold of %@."
-          }
-        }
-      }
-    },
     "Uses the fairly established Time in Tight Range definition, which is defined as time between %@ and %@  %@." : {
       "comment" : "Time in Tight Range (TITR) verbose hint description",
       "extractionState" : "stale",
@@ -337057,17 +337093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用OpenAPS的IOB、COB、UAM和ZT預測線。這個選項提供了對算法預測的更詳細視圖，但對一些使用者來說可能更具困惑性。"
-          }
-        }
-      }
-    },
-    "Uses the newer Time in Normoglycemia (TING) lower threshold of %@." : {
-      "comment" : "Extended lower range threshold description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uses the newer Time in Normoglycemia (TING) lower threshold of %@."
           }
         }
       }
@@ -349969,9 +349994,6 @@
         }
       }
     },
-    "You've sent several reports today. Please try again tomorrow." : {
-
-    },
     "You've successfully completed the initial setup of Trio. Tap 'Get Started' to save your settings and start using Trio." : {
       "localizations" : {
         "bg" : {
@@ -351539,15 +351561,6 @@
           }
         }
       }
-    },
-    "Your Logs" : {
-
-    },
-    "Your logs are too large to send. Turn off Attach My Logs and share them on Discord or Facebook instead." : {
-
-    },
-    "Your logs couldn't be prepared. Try again, or turn off Attach My Logs." : {
-
     },
     "Your most-used amounts at similar times on similar days. Tap a bolus, a carb amount, or both." : {
       "comment" : "Subtitle of the quick-pick treatments pill rows",
