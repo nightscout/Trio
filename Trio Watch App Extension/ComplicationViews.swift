@@ -6,6 +6,7 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
     case iob
     case chart
     case loop
+    case glucoseBobble
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
         case .iob: return "TrioIobComplication"
         case .chart: return "TrioChartComplication"
         case .loop: return "TrioLoopComplication"
+        case .glucoseBobble: return "TrioGlucoseBobbleComplication"
         }
     }
 
@@ -26,6 +28,7 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
         case .iob: return String(localized: "Trio IOB", comment: "Name of the insulin on board watch complication")
         case .chart: return String(localized: "Trio Chart", comment: "Name of the glucose chart watch complication")
         case .loop: return String(localized: "Trio Loop", comment: "Name of the loop status watch complication")
+        case .glucoseBobble: return String(localized: "Trio Glucose Bobble", comment: "Name of the glucose bobble watch complication")
         }
     }
 
@@ -56,17 +59,34 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
                 localized: "Shows if Trio is looping. Green: looped in the last 5 minutes. Yellow: up to 10 minutes ago. Red: longer ago. Below is the time of the last loop.",
                 comment: "Description of the loop status watch complication"
             )
+        case .glucoseBobble:
+            return String(
+                localized: "Glucose inside a ring, with the trend arrow on the ring and the reading's age and delta below. Circular slots only. The delta shows when Small Line is Delta.",
+                comment: "Description of the glucose bobble watch complication"
+            )
         }
     }
 
     var slots: [ComplicationSlot] {
         switch self {
         case .chart: return [.rectangular]
+        case .glucoseBobble: return [.circular]
         case .gauge: return [.corner, .circular, .rectangular]
         case .glucose,
              .iob,
              .loop: return [.corner, .circular, .rectangular, .inline]
         }
+    }
+
+    private static let bobbleMinuteSteppedSpan: TimeInterval = 30 * 60
+
+    func timelineGridDates(from now: Date, span: TimeInterval, step: TimeInterval) -> [Date] {
+        var offsets = Array(stride(from: 0, through: span, by: step))
+        if self == .glucoseBobble {
+            offsets = Array(stride(from: 0, to: Self.bobbleMinuteSteppedSpan, by: 60))
+                + Array(stride(from: Self.bobbleMinuteSteppedSpan, through: span, by: step))
+        }
+        return offsets.map { now.addingTimeInterval($0) }
     }
 }
 
@@ -157,7 +177,8 @@ struct ComplicationModel {
         case .iob: return displayedState.iob
         case .gauge: return glucoseText
         case .chart,
-             .glucose: return glucoseWithArrow
+             .glucose,
+             .glucoseBobble: return glucoseWithArrow
         case .loop: return loopTimeText
         }
     }
@@ -217,6 +238,104 @@ struct ComplicationModel {
         guard !stops.isEmpty else { return Self.neutralRing }
         return Gradient(stops: stops)
     }
+
+    static func bobbleAge(from reading: Date, at reference: Date) -> String {
+        let minutes = max(0, Int(reference.timeIntervalSince(reading) / 60))
+        if minutes < 1 { return "NOW" }
+        if minutes < 60 { return "\(minutes)m" }
+        if minutes < 24 * 60 { return "\(minutes / 60)h" }
+        return "\(minutes / (24 * 60))d"
+    }
+
+    var bobbleAgeText: String? {
+        guard !isPlaceholder, displayedState.showsBobbleAge else { return nil }
+        return Self.bobbleAge(from: displayedState.date, at: referenceDate)
+    }
+
+    var bobbleDeltaText: String? {
+        let delta = displayedState.delta
+        guard displayedState.secondaryValue == .delta, !isStale, !isPlaceholder,
+              delta != ComplicationState.missingValue, !delta.isEmpty
+        else { return nil }
+        return delta
+    }
+
+    static func lighterSameHueColor(hex: String) -> Color? {
+        var digits = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if digits.hasPrefix("#") { digits.removeFirst() }
+        guard digits.count == 6, let value = UInt64(digits, radix: 16) else { return nil }
+        let red = Double((value >> 16) & 0xFF) / 255
+        let green = Double((value >> 8) & 0xFF) / 255
+        let blue = Double(value & 0xFF) / 255
+        let highest = max(red, green, blue)
+        let chroma = highest - min(red, green, blue)
+        var hue = 0.0
+        if chroma > 0 {
+            if highest == red {
+                hue = (green - blue) / chroma
+            } else if highest == green {
+                hue = (blue - red) / chroma + 2
+            } else {
+                hue = (red - green) / chroma + 4
+            }
+            hue = (hue / 6).truncatingRemainder(dividingBy: 1)
+            if hue < 0 { hue += 1 }
+        }
+        return Color(hue: hue, saturation: 0.45, brightness: 1)
+    }
+
+    var bobbleValueColor: Color {
+        if isStale { return Self.staleText }
+        if !fullColor || displayedState.isMonochrome { return .white }
+        return Self.lighterSameHueColor(hex: displayedState.glucoseColorHex) ?? .white
+    }
+
+    var bobbleTintColor: Color? {
+        guard displayedState.bobbleBackgroundStyle == .glucoseTint, fullColor, !isStale, !isPlaceholder else { return nil }
+        return Color(complicationHex: displayedState.glucoseColorHex)?.opacity(0.3)
+    }
+
+    var showsAccessoryBackground: Bool {
+        switch kind {
+        case .gauge: return false
+        case .glucoseBobble:
+            switch displayedState.bobbleBackgroundStyle {
+            case .system: return true
+            case .hidden: return false
+            case .glucoseTint: return bobbleTintColor == nil
+            }
+        case .glucose,
+             .iob,
+             .chart,
+             .loop: return true
+        }
+    }
+
+    var bobbleRingColor: Color? {
+        guard displayedState.bobbleRingStyle == .loopStatus else { return nil }
+        return isPlaceholder ? Self.staleText : loopColor
+    }
+
+    var bobbleTrendRotation: Double? {
+        guard !isStale, !isPlaceholder else { return nil }
+        switch displayedState.trend {
+        case "TripleUp",
+             "DoubleUp",
+             "SingleUp": return -90
+        case "FortyFiveUp": return -45
+        case "Flat": return 0
+        case "FortyFiveDown": return 45
+        case "SingleDown",
+             "DoubleDown",
+             "TripleDown": return 90
+        default: return nil
+        }
+    }
+
+    var bobbleShowsDoubleArrow: Bool {
+        guard bobbleTrendRotation != nil else { return false }
+        return ["DoubleUp", "DoubleDown", "TripleUp", "TripleDown"].contains(displayedState.trend)
+    }
 }
 
 private struct GlucoseRingGauge: View {
@@ -270,6 +389,8 @@ struct ComplicationCircularContent: View {
                 iob
             case .loop:
                 loop
+            case .glucoseBobble:
+                ComplicationBobbleContent(model: model)
             }
         }
         .fontDesign(.rounded)
@@ -318,6 +439,130 @@ struct ComplicationCircularContent: View {
     }
 }
 
+private struct BobbleWedge: Shape {
+    static let depth: CGFloat = 32
+    static let halfWidth: CGFloat = 32
+
+    let tipRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let cx = rect.midX
+        let cy = rect.midY
+        let tipX = cx + tipRadius
+        var path = Path()
+        path.move(to: CGPoint(x: tipX, y: cy))
+        path.addLine(to: CGPoint(x: tipX - Self.depth, y: cy - Self.halfWidth))
+        path.addQuadCurve(
+            to: CGPoint(x: tipX - Self.depth, y: cy + Self.halfWidth),
+            control: CGPoint(x: tipX - Self.depth + Self.depth / 3, y: cy)
+        )
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct ComplicationBobbleContent: View {
+    let model: ComplicationModel
+
+    private static let canvas: CGFloat = 256
+    private static let ringDiameter: CGFloat = 243
+    private static let ringWidth: CGFloat = 9
+    private static let gapDegrees = 30.0
+    private static let ringGradient = AngularGradient(
+        colors: [
+            Color(red: 0.7215686275, green: 0.3411764706, blue: 1),
+            Color(red: 0.6235294118, green: 0.4235294118, blue: 0.9803921569),
+            Color(red: 0.4862745098, green: 0.5450980392, blue: 0.9529411765),
+            Color(red: 0.3411764706, green: 0.6666666667, blue: 0.9254901961),
+            Color(red: 0.262745098, green: 0.7333333333, blue: 0.9137254902),
+            Color(red: 0.7215686275, green: 0.3411764706, blue: 1)
+        ],
+        center: .center,
+        startAngle: .degrees(270),
+        endAngle: .degrees(-90)
+    )
+
+    private var tipRadius: CGFloat { (Self.ringDiameter + Self.ringWidth) / 2 }
+
+    private var ringStyle: AnyShapeStyle {
+        model.bobbleRingColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Self.ringGradient)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            canvas
+                .frame(width: Self.canvas, height: Self.canvas)
+                .scaleEffect(side / Self.canvas)
+                .frame(width: side, height: side)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var canvas: some View {
+        ZStack {
+            if let tint = model.bobbleTintColor {
+                Circle().fill(tint)
+            }
+            ringAndArrow
+            Text(model.glucoseText)
+                .font(.system(size: 104, weight: .medium, design: .default))
+                .foregroundStyle(model.bobbleValueColor)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .frame(width: 196)
+                .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] }
+                .offset(y: 5)
+            if model.bobbleAgeText != nil || model.bobbleDeltaText != nil {
+                HStack(spacing: 5) {
+                    if let age = model.bobbleAgeText { Text(age) }
+                    if let delta = model.bobbleDeltaText { Text(delta) }
+                }
+                .font(.system(size: 54, weight: .medium, design: .default))
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .frame(width: 172)
+                .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] }
+                .offset(y: 59)
+            }
+        }
+    }
+
+    private var ringAndArrow: some View {
+        let rotation = model.bobbleTrendRotation
+        let gap = Self.gapDegrees / 2 / 360
+        return ZStack {
+            Circle()
+                .trim(from: rotation == nil ? 0 : gap, to: rotation == nil ? 1 : 1 - gap)
+                .stroke(ringStyle, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
+                .frame(width: Self.ringDiameter, height: Self.ringDiameter)
+            if rotation != nil {
+                wedge(tipRadius: tipRadius)
+                if model.bobbleShowsDoubleArrow {
+                    wedge(tipRadius: tipRadius - BobbleWedge.depth / 2)
+                }
+            }
+        }
+        .rotationEffect(.degrees(rotation ?? 0))
+    }
+
+    private func wedge(tipRadius: CGFloat) -> some View {
+        BobbleWedge(tipRadius: tipRadius)
+            .fill(Color.white)
+            .overlay(BobbleWedge(tipRadius: tipRadius).stroke(Color.black, lineWidth: 1.5))
+            .frame(width: Self.canvas, height: Self.canvas)
+    }
+
+    private var accessibilityText: String {
+        if model.isPlaceholder { return String(localized: "No glucose data", comment: "Accessibility label of a complication without a reading") }
+        return [model.glucoseText, model.bobbleDeltaText, model.bobbleAgeText]
+            .compactMap { $0 }
+            .joined(separator: ", ")
+    }
+}
+
 struct ComplicationCornerMain: View {
     let model: ComplicationModel
 
@@ -336,7 +581,8 @@ struct ComplicationCornerMain: View {
             case .gauge:
                 Text(model.cornerMainText).foregroundStyle(model.glucoseTextColor)
             case .chart,
-                 .glucose:
+                 .glucose,
+                 .glucoseBobble:
                 model.glucoseWithArrowText
             }
         }
@@ -369,7 +615,8 @@ struct ComplicationCornerLabel: View {
                     : "COB \(model.cobText) · \(model.glucoseText)"
             )
         case .chart,
-             .glucose:
+             .glucose,
+             .glucoseBobble:
             Text(model.cornerText)
         case .loop:
             Text("Loop \(model.loopTimeText)")
@@ -383,7 +630,8 @@ struct ComplicationRectangularContent: View {
     var body: some View {
         Group {
             switch model.kind {
-            case .glucose:
+            case .glucose,
+                 .glucoseBobble:
                 glucose
             case .gauge:
                 gauge
@@ -531,6 +779,7 @@ struct ComplicationInlineContent: View {
         case .chart,
              .gauge,
              .glucose,
+             .glucoseBobble,
              .loop:
             return model.isStale
                 ? "\(model.glucoseText) · \(model.ageText) ago"

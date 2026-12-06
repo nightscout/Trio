@@ -38,6 +38,24 @@ import WatchConnectivity
         #expect(settings.watchComplicationColorMode == .monochrome)
     }
 
+    @Test("Settings without Bobble keys use the Bobble defaults") func bobbleSettingsDefaults() throws {
+        let settings = try decodeSettings("{}")
+        #expect(settings.watchComplicationBobbleShowsAge == WatchComplicationDefaults.bobbleShowsAge)
+        #expect(settings.watchComplicationBobbleBackground == .glucoseTint)
+        #expect(settings.watchComplicationBobbleRing == .trendGradient)
+    }
+
+    @Test("Stored Bobble settings decode") func bobbleSettingsDecode() throws {
+        let json = #"""
+        {"watchComplicationBobbleShowsAge": false, "watchComplicationBobbleBackground": "hidden",
+         "watchComplicationBobbleRing": "loopStatus"}
+        """#
+        let settings = try decodeSettings(json)
+        #expect(!settings.watchComplicationBobbleShowsAge)
+        #expect(settings.watchComplicationBobbleBackground == .hidden)
+        #expect(settings.watchComplicationBobbleRing == .loopStatus)
+    }
+
     @Test("Out-of-range stale minutes are clamped on decode") func staleMinutesClamped() throws {
         #expect(try decodeSettings(#"{"watchComplicationStaleMinutes": 0}"#).watchComplicationStaleMinutes == 10)
         #expect(try decodeSettings(#"{"watchComplicationStaleMinutes": 999}"#).watchComplicationStaleMinutes == 30)
@@ -158,6 +176,29 @@ import WatchConnectivity
         state.complicationColorMode = .monochrome
         let payload = BaseWatchManager.watchStateToDictionary(from: state)
         #expect(payload[WatchMessageKeys.complicationColorMode] as? String == "monochrome")
+    }
+
+    @Test("Snapshots saved before the Bobble options decode as the defaults") func bobbleOptionsMissingDecode() throws {
+        var state = ComplicationState.sample(units: "mg/dL", date: now)
+        state.bobbleShowsAge = nil
+        state.bobbleBackground = nil
+        state.bobbleRing = nil
+        let decoded = try JSONDecoder().decode(ComplicationState.self, from: JSONEncoder().encode(state))
+        #expect(decoded.bobbleShowsAge == nil)
+        #expect(decoded.showsBobbleAge == WatchComplicationDefaults.bobbleShowsAge)
+        #expect(decoded.bobbleBackgroundStyle == WatchComplicationDefaults.bobbleBackground)
+        #expect(decoded.bobbleRingStyle == WatchComplicationDefaults.bobbleRing)
+    }
+
+    @Test("Bobble options travel to the watch in the payload") func bobbleOptionsInPayload() {
+        var state = WatchState(date: now)
+        state.complicationBobbleShowsAge = false
+        state.complicationBobbleBackground = .system
+        state.complicationBobbleRing = .loopStatus
+        let payload = BaseWatchManager.watchStateToDictionary(from: state)
+        #expect(payload[WatchMessageKeys.complicationBobbleShowsAge] as? Bool == false)
+        #expect(payload[WatchMessageKeys.complicationBobbleBackground] as? String == "system")
+        #expect(payload[WatchMessageKeys.complicationBobbleRing] as? String == "loopStatus")
     }
 
     @Test("A stale gauge replaces the glucose with dashes") func staleGauge() {
@@ -569,6 +610,162 @@ import WatchConnectivity
         state.loopDate = now
         #expect(makeModel(.loop, state, at: now.addingTimeInterval(60)).loopTimeText != "--")
         #expect(makeModel(.loop, state, at: now.addingTimeInterval(24 * 60 * 60 + 1)).loopTimeText == "--")
+    }
+
+    private func bobbleState(
+        secondaryValue: WatchComplicationValue = .delta,
+        trend: String = "Flat",
+        hex: String = "#ff0000"
+    ) -> ComplicationState {
+        var state = ComplicationState.sample(
+            units: "mg/dL",
+            settings: ComplicationSlotSettings(secondaryValue: secondaryValue, staleMinutes: 15),
+            date: now
+        )
+        state.trend = trend
+        state.delta = "+3"
+        state.glucoseColorHex = hex
+        return state
+    }
+
+    private func placeholderModel(_ kind: ComplicationKind, _ state: ComplicationState) -> ComplicationModel {
+        ComplicationModel(kind: kind, state: state, rendering: ComplicationRendering(referenceDate: now, isPlaceholder: true))
+    }
+
+    @Test("The Bobble hides a stale glucose") func bobbleStale() {
+        let state = bobbleState(trend: "SingleUp")
+        let fresh = makeModel(.glucoseBobble, state, at: now)
+        #expect(fresh.glucoseText == "115")
+        let stale = makeModel(.glucoseBobble, state, at: now.addingTimeInterval(15 * 60 + 1))
+        #expect(stale.glucoseText == "--")
+        #expect(stale.bobbleTrendRotation == nil)
+        #expect(stale.bobbleDeltaText == nil)
+        #expect(stale.bobbleValueColor == ComplicationModel.staleText)
+    }
+
+    @Test("The Bobble age is floored to whole minutes, hours and days") func bobbleAgeBoundaries() {
+        func age(_ seconds: TimeInterval) -> String {
+            ComplicationModel.bobbleAge(from: now, at: now.addingTimeInterval(seconds))
+        }
+        #expect(age(0) == "NOW")
+        #expect(age(59) == "NOW")
+        #expect(age(60) == "1m")
+        #expect(age(59 * 60) == "59m")
+        #expect(age(60 * 60) == "1h")
+        #expect(age(3 * 3600 + 59 * 60) == "3h")
+        #expect(age(24 * 3600) == "1d")
+        #expect(age(48 * 3600) == "2d")
+        #expect(age(-300) == "NOW")
+    }
+
+    @Test("The Bobble age shows unless it is a placeholder or switched off") func bobbleAgeText() {
+        var state = bobbleState()
+        #expect(makeModel(.glucoseBobble, state, at: now.addingTimeInterval(5 * 60)).bobbleAgeText == "5m")
+        #expect(placeholderModel(.glucoseBobble, state).bobbleAgeText == nil)
+        state.bobbleShowsAge = false
+        #expect(makeModel(.glucoseBobble, state, at: now).bobbleAgeText == nil)
+    }
+
+    @Test("The Bobble delta follows Small Line") func bobbleDeltaText() {
+        var state = bobbleState()
+        #expect(makeModel(.glucoseBobble, state, at: now).bobbleDeltaText == "+3")
+        #expect(makeModel(.glucoseBobble, state, at: now.addingTimeInterval(15 * 60 + 1)).bobbleDeltaText == nil)
+        #expect(makeModel(.glucoseBobble, bobbleState(secondaryValue: .iob), at: now).bobbleDeltaText == nil)
+        state.delta = ComplicationState.missingValue
+        #expect(makeModel(.glucoseBobble, state, at: now).bobbleDeltaText == nil)
+        state.delta = ""
+        #expect(makeModel(.glucoseBobble, state, at: now).bobbleDeltaText == nil)
+    }
+
+    @Test("The Bobble colours follow the colour mode and staleness") func bobbleColors() {
+        var state = bobbleState()
+        let colored = makeModel(.glucoseBobble, state, at: now)
+        #expect(colored.bobbleTintColor != nil)
+        #expect(colored.bobbleValueColor != .white)
+
+        state.colorMode = .monochrome
+        let monochrome = makeModel(.glucoseBobble, state, at: now)
+        #expect(monochrome.bobbleValueColor == .white)
+        #expect(monochrome.bobbleTintColor != nil)
+
+        state.colorMode = nil
+        let tinted = ComplicationModel(
+            kind: .glucoseBobble,
+            state: state,
+            rendering: ComplicationRendering(referenceDate: now, fullColor: false)
+        )
+        #expect(tinted.bobbleTintColor == nil)
+        #expect(tinted.bobbleValueColor == .white)
+
+        let stale = makeModel(.glucoseBobble, state, at: now.addingTimeInterval(15 * 60 + 1))
+        #expect(stale.bobbleValueColor == ComplicationModel.staleText)
+        #expect(stale.bobbleTintColor == nil)
+        #expect(placeholderModel(.glucoseBobble, state).bobbleTintColor == nil)
+    }
+
+    @Test("The Bobble background decides the system disc and the ring colour") func bobbleBackgroundAndRing() {
+        var state = bobbleState()
+        state.bobbleBackground = .glucoseTint
+        let tint = makeModel(.glucoseBobble, state, at: now)
+        #expect(tint.bobbleTintColor != nil)
+        #expect(!tint.showsAccessoryBackground)
+        state.bobbleBackground = .system
+        let system = makeModel(.glucoseBobble, state, at: now)
+        #expect(system.bobbleTintColor == nil)
+        #expect(system.showsAccessoryBackground)
+        state.bobbleBackground = .hidden
+        let hidden = makeModel(.glucoseBobble, state, at: now)
+        #expect(hidden.bobbleTintColor == nil)
+        #expect(!hidden.showsAccessoryBackground)
+        #expect(!makeModel(.gauge, state, at: now).showsAccessoryBackground)
+        #expect(makeModel(.glucose, state, at: now).showsAccessoryBackground)
+
+        state.bobbleRing = .trendGradient
+        #expect(makeModel(.glucoseBobble, state, at: now).bobbleRingColor == nil)
+        state.bobbleRing = .loopStatus
+        #expect(makeModel(.glucoseBobble, state, at: now).bobbleRingColor != nil)
+    }
+
+    @Test("The Bobble arrow points along the trend") func bobbleTrendRotation() {
+        func model(_ trend: String) -> ComplicationModel {
+            makeModel(.glucoseBobble, bobbleState(trend: trend), at: now)
+        }
+        #expect(model("SingleUp").bobbleTrendRotation == -90)
+        #expect(model("FortyFiveUp").bobbleTrendRotation == -45)
+        #expect(model("Flat").bobbleTrendRotation == 0)
+        #expect(model("FortyFiveDown").bobbleTrendRotation == 45)
+        #expect(model("DoubleDown").bobbleTrendRotation == 90)
+        #expect(model("DoubleDown").bobbleShowsDoubleArrow)
+        #expect(!model("SingleUp").bobbleShowsDoubleArrow)
+        #expect(model("").bobbleTrendRotation == nil)
+        #expect(model("NOT COMPUTABLE").bobbleTrendRotation == nil)
+        #expect(!model("").bobbleShowsDoubleArrow)
+    }
+
+    @Test("A lighter colour of the same hue parses six digit hex only") func lighterSameHueColor() {
+        #expect(ComplicationModel.lighterSameHueColor(hex: "#ff0000") != nil)
+        #expect(ComplicationModel.lighterSameHueColor(hex: "ff0000") != nil)
+        #expect(ComplicationModel.lighterSameHueColor(hex: "#xyz") == nil)
+        #expect(ComplicationModel.lighterSameHueColor(hex: "#ff00") == nil)
+        #expect(ComplicationModel.lighterSameHueColor(hex: "") == nil)
+    }
+
+    @Test("The Bobble is circular only and comes last") func bobbleKind() {
+        #expect(ComplicationKind.glucoseBobble.slots == [.circular])
+        #expect(ComplicationKind.allCases.last == .glucoseBobble)
+        #expect(ComplicationKind.glucoseBobble.widgetKind == "TrioGlucoseBobbleComplication")
+    }
+
+    @Test("Only the Bobble steps its timeline per minute for the first half hour") func timelineGridDates() {
+        let span: TimeInterval = 2 * 60 * 60
+        let step: TimeInterval = 5 * 60
+        let bobble = ComplicationKind.glucoseBobble.timelineGridDates(from: now, span: span, step: step)
+        let expected = (0 ..< 30).map { now.addingTimeInterval(TimeInterval($0) * 60) }
+            + stride(from: 30 * 60, through: span, by: step).map { now.addingTimeInterval($0) }
+        #expect(bobble == expected)
+        #expect(zip(bobble, bobble.dropFirst()).allSatisfy { $0 < $1 })
+        let glucose = ComplicationKind.glucose.timelineGridDates(from: now, span: span, step: step)
+        #expect(glucose == stride(from: 0, through: span, by: step).map { now.addingTimeInterval($0) })
     }
 }
 

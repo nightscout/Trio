@@ -72,6 +72,9 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var watchComplicationSecondaryValue: WatchComplicationValue = WatchComplicationDefaults.secondaryValue
     var watchComplicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
     var watchComplicationColorMode: WatchComplicationColorMode = WatchComplicationDefaults.colorMode
+    var watchComplicationBobbleShowsAge: Bool = WatchComplicationDefaults.bobbleShowsAge
+    var watchComplicationBobbleBackground: WatchComplicationBobbleBackground = WatchComplicationDefaults.bobbleBackground
+    var watchComplicationBobbleRing: WatchComplicationBobbleRing = WatchComplicationDefaults.bobbleRing
     var overrideFactor: Decimal = 0.8
     var fattyMeals: Bool = false
     var fattyMealFactor: Decimal = 0.7
@@ -363,6 +366,18 @@ extension TrioSettings: Decodable {
 
         if let value = try? container.decode(WatchComplicationColorMode.self, forKey: .watchComplicationColorMode) {
             settings.watchComplicationColorMode = value
+        }
+
+        if let value = try? container.decode(Bool.self, forKey: .watchComplicationBobbleShowsAge) {
+            settings.watchComplicationBobbleShowsAge = value
+        }
+
+        if let value = try? container.decode(WatchComplicationBobbleBackground.self, forKey: .watchComplicationBobbleBackground) {
+            settings.watchComplicationBobbleBackground = value
+        }
+
+        if let value = try? container.decode(WatchComplicationBobbleRing.self, forKey: .watchComplicationBobbleRing) {
+            settings.watchComplicationBobbleRing = value
         }
 
         if let displayPresets = try? container.decode(Bool.self, forKey: .displayPresets) {

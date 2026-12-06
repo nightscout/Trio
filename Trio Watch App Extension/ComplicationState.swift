@@ -17,6 +17,9 @@ struct ComplicationSlotSettings {
     var secondaryValue = WatchComplicationDefaults.secondaryValue
     var staleMinutes = WatchComplicationDefaults.staleMinutes
     var colorMode = WatchComplicationDefaults.colorMode
+    var bobbleShowsAge = WatchComplicationDefaults.bobbleShowsAge
+    var bobbleBackground = WatchComplicationDefaults.bobbleBackground
+    var bobbleRing = WatchComplicationDefaults.bobbleRing
 }
 
 struct ComplicationState: Codable, Equatable {
@@ -33,6 +36,9 @@ struct ComplicationState: Codable, Equatable {
     var secondaryValue: WatchComplicationValue
     var staleMinutes: Int
     var colorMode: WatchComplicationColorMode?
+    var bobbleShowsAge: Bool?
+    var bobbleBackground: WatchComplicationBobbleBackground?
+    var bobbleRing: WatchComplicationBobbleRing?
 
     var units: String
     var glucoseValue: Double?
@@ -93,6 +99,9 @@ struct ComplicationState: Codable, Equatable {
             secondaryValue: settings.secondaryValue,
             staleMinutes: settings.staleMinutes,
             colorMode: settings.colorMode,
+            bobbleShowsAge: settings.bobbleShowsAge,
+            bobbleBackground: settings.bobbleBackground,
+            bobbleRing: settings.bobbleRing,
             units: units,
             glucoseValue: history.last?.glucose,
             history: history,
@@ -125,6 +134,12 @@ struct ComplicationState: Codable, Equatable {
     var staleAfter: TimeInterval { TimeInterval(staleMinutes) * 60 }
 
     var isMonochrome: Bool { colorMode == .monochrome }
+
+    var showsBobbleAge: Bool { bobbleShowsAge ?? WatchComplicationDefaults.bobbleShowsAge }
+
+    var bobbleBackgroundStyle: WatchComplicationBobbleBackground { bobbleBackground ?? WatchComplicationDefaults.bobbleBackground }
+
+    var bobbleRingStyle: WatchComplicationBobbleRing { bobbleRing ?? WatchComplicationDefaults.bobbleRing }
 
     var gaugeRange: ClosedRange<Double> {
         isMmol ? WatchComplicationDefaults.gaugeRangeMmol : WatchComplicationDefaults.gaugeRangeMgdl

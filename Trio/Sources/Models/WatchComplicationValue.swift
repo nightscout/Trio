@@ -35,9 +35,42 @@ enum WatchComplicationColorMode: String, CaseIterable, Identifiable, Codable, Ha
     }
 }
 
+enum WatchComplicationBobbleBackground: String, CaseIterable, Identifiable, Codable, Hashable {
+    case glucoseTint
+    case system
+    case hidden
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .glucoseTint: return String(localized: "Glucose Tint", comment: "")
+        case .system: return String(localized: "System", comment: "")
+        case .hidden: return String(localized: "None", comment: "")
+        }
+    }
+}
+
+enum WatchComplicationBobbleRing: String, CaseIterable, Identifiable, Codable, Hashable {
+    case trendGradient
+    case loopStatus
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .trendGradient: return String(localized: "Trend Gradient", comment: "")
+        case .loopStatus: return String(localized: "Loop Status", comment: "")
+        }
+    }
+}
+
 enum WatchComplicationDefaults {
     static let cornerValue: WatchComplicationValue = .iob
     static let colorMode: WatchComplicationColorMode = .color
+    static let bobbleShowsAge = true
+    static let bobbleBackground: WatchComplicationBobbleBackground = .glucoseTint
+    static let bobbleRing: WatchComplicationBobbleRing = .trendGradient
     static let secondaryValue: WatchComplicationValue = .delta
     static let staleMinutes = 15
     static let staleMinutesRange = 10 ... 30

@@ -27,6 +27,8 @@ struct TrioGlucoseEntry: TimelineEntry {
 }
 
 struct TrioGlucoseProvider: TimelineProvider {
+    let kind: ComplicationKind
+
     private static let timelineStep: TimeInterval = 5 * 60
     private static let timelineSpan: TimeInterval = 2 * 60 * 60
 
@@ -50,7 +52,7 @@ struct TrioGlucoseProvider: TimelineProvider {
             return
         }
 
-        let gridDates = stride(from: 0, through: Self.timelineSpan, by: Self.timelineStep).map { now.addingTimeInterval($0) }
+        let gridDates = kind.timelineGridDates(from: now, span: Self.timelineSpan, step: Self.timelineStep)
         let state = current.content.state
         let dates = gridDates
             + state.staleTransitionDates(after: now, within: Self.timelineSpan)
@@ -118,7 +120,7 @@ struct TrioComplicationEntryView: View {
         #endif
         default:
             ZStack {
-                if kind != .gauge {
+                if model.showsAccessoryBackground {
                     AccessoryWidgetBackground()
                 }
                 ComplicationCircularContent(model: model)
@@ -146,7 +148,7 @@ private func families(for kind: ComplicationKind) -> [WidgetFamily] {
 }
 
 private func complicationConfiguration(for kind: ComplicationKind) -> some WidgetConfiguration {
-    StaticConfiguration(kind: kind.widgetKind, provider: TrioGlucoseProvider()) { entry in
+    StaticConfiguration(kind: kind.widgetKind, provider: TrioGlucoseProvider(kind: kind)) { entry in
         TrioComplicationEntryView(kind: kind, entry: entry)
     }
     .configurationDisplayName(kind.displayName)
@@ -172,6 +174,10 @@ struct TrioChartComplication: Widget {
 
 struct TrioLoopComplication: Widget {
     var body: some WidgetConfiguration { complicationConfiguration(for: .loop) }
+}
+
+struct TrioGlucoseBobbleComplication: Widget {
+    var body: some WidgetConfiguration { complicationConfiguration(for: .glucoseBobble) }
 }
 
 // MARK: - Timeline Entry
@@ -281,6 +287,7 @@ struct TrioWatchComplication: Widget {
         TrioIobComplication()
         TrioChartComplication()
         TrioLoopComplication()
+        TrioGlucoseBobbleComplication()
         TrioWatchComplication()
     }
 }
