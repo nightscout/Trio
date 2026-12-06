@@ -503,6 +503,9 @@ extension Home {
                 await self.setupPumpSettings()
                 await self.setupCGMSettings()
                 self.registerObservers()
+                // After registering, so a change made meanwhile is not missed. This task is not on
+                // the main actor, and SwiftUI reads the name on the main thread.
+                await self.updateActiveTherapyProfileName()
 
                 // Set up the NSFetchedResultsControllers. These are bound to the viewContext,
                 // so `performFetch` and the initial population must run on the main actor.
@@ -560,12 +563,12 @@ extension Home {
                 .store(in: &subscriptions)
         }
 
-        private func updateActiveTherapyProfileName() {
+        /// Main actor because SwiftUI reads `activeTherapyProfileName` while drawing the chart.
+        @MainActor func updateActiveTherapyProfileName() {
             activeTherapyProfileName = therapyProfileManager.profiles().count > 1 ? therapyProfileManager.activeProfileName : nil
         }
 
         private func registerObservers() {
-            updateActiveTherapyProfileName()
             broadcaster.register(TherapyProfilesObserver.self, observer: self)
             broadcaster.register(DeterminationObserver.self, observer: self)
             broadcaster.register(SettingsObserver.self, observer: self)
@@ -1102,7 +1105,10 @@ extension Home.StateModel:
     }
 
     func therapyProfilesDidChange() {
-        updateActiveTherapyProfileName()
+        // TherapyProfileManager notifies on the main queue.
+        MainActor.assumeIsolated {
+            updateActiveTherapyProfileName()
+        }
     }
 
     func basalProfileDidChange(_: [BasalProfileEntry]) {
