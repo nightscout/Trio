@@ -173,9 +173,17 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     }
 
     /// The watch sends its readings only while the phone's own CGM gives none (`WatchReadingsToPhone`); a phone copy
-    /// that lost the race to the watch's still shows the phone reads the sensor itself.
+    /// that lost the race to the watch's still shows the phone reads the sensor itself. Only a reading that arrives
+    /// while current counts: a tester with the Dexcom app, 6 December, after re-adding the CGM, got each reading only
+    /// with the next (a backfill 5 min late); counted, those told the watch the phone read the sensor, and Trio's
+    /// readings stayed 5 min late until the iPhone restarted.
+    private static let ownReadingCurrentWithin: TimeInterval = 2.5 * 60
     private func noteOwnCGMReadings(_ glucose: [BloodGlucose]) {
-        guard let newest = glucose.filter({ $0.sgv != nil }).map(\.dateString).max() else { return }
+        let now = Date()
+        guard let newest = glucose
+            .filter({ $0.sgv != nil && now.timeIntervalSince($0.dateString) <= Self.ownReadingCurrentWithin })
+            .map(\.dateString).max()
+        else { return }
         ownCGMReadingLock.lock()
         defer { ownCGMReadingLock.unlock() }
         if newest > (_newestOwnCGMReading ?? .distantPast) { _newestOwnCGMReading = newest }
