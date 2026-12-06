@@ -743,6 +743,27 @@ import WatchConnectivity
         #expect(!model("").bobbleShowsDoubleArrow)
     }
 
+    @Test("The Bobble speaks the trend only when it draws the arrow") func bobbleTrendDescription() {
+        func model(_ trend: String) -> ComplicationModel {
+            makeModel(.glucoseBobble, bobbleState(trend: trend), at: now)
+        }
+        #expect(model("TripleUp").bobbleTrendDescription == "rising quickly")
+        #expect(model("DoubleUp").bobbleTrendDescription == "rising quickly")
+        #expect(model("SingleUp").bobbleTrendDescription == "rising")
+        #expect(model("FortyFiveUp").bobbleTrendDescription == "rising slowly")
+        #expect(model("Flat").bobbleTrendDescription == "steady")
+        #expect(model("FortyFiveDown").bobbleTrendDescription == "falling slowly")
+        #expect(model("SingleDown").bobbleTrendDescription == "falling")
+        #expect(model("DoubleDown").bobbleTrendDescription == "falling quickly")
+        #expect(model("TripleDown").bobbleTrendDescription == "falling quickly")
+        #expect(model("").bobbleTrendDescription == nil)
+        #expect(model("NOT COMPUTABLE").bobbleTrendDescription == nil)
+
+        let stale = makeModel(.glucoseBobble, bobbleState(trend: "SingleDown"), at: now.addingTimeInterval(15 * 60 + 1))
+        #expect(stale.bobbleTrendDescription == nil)
+        #expect(placeholderModel(.glucoseBobble, bobbleState(trend: "SingleDown")).bobbleTrendDescription == nil)
+    }
+
     @Test("A lighter colour of the same hue parses six digit hex only") func lighterSameHueColor() {
         #expect(ComplicationModel.lighterSameHueColor(hex: "#ff0000") != nil)
         #expect(ComplicationModel.lighterSameHueColor(hex: "ff0000") != nil)

@@ -328,6 +328,23 @@ struct ComplicationModel {
         guard bobbleTrendRotation != nil else { return false }
         return ["DoubleUp", "DoubleDown", "TripleUp", "TripleDown"].contains(displayedState.trend)
     }
+
+    /// Spoken trend for VoiceOver, present exactly when the Bobble draws its arrow.
+    var bobbleTrendDescription: String? {
+        guard bobbleTrendRotation != nil else { return nil }
+        switch displayedState.trend {
+        case "DoubleUp",
+             "TripleUp": return String(localized: "rising quickly", comment: "Accessibility: glucose trend")
+        case "SingleUp": return String(localized: "rising", comment: "Accessibility: glucose trend")
+        case "FortyFiveUp": return String(localized: "rising slowly", comment: "Accessibility: glucose trend")
+        case "Flat": return String(localized: "steady", comment: "Accessibility: glucose trend")
+        case "FortyFiveDown": return String(localized: "falling slowly", comment: "Accessibility: glucose trend")
+        case "SingleDown": return String(localized: "falling", comment: "Accessibility: glucose trend")
+        case "DoubleDown",
+             "TripleDown": return String(localized: "falling quickly", comment: "Accessibility: glucose trend")
+        default: return nil
+        }
+    }
 }
 
 private struct GlucoseRingGauge: View {
@@ -551,7 +568,7 @@ struct ComplicationBobbleContent: View {
         if model.isPlaceholder {
             return String(localized: "No glucose data", comment: "Accessibility label of a complication without a reading")
         }
-        return [model.glucoseText, model.bobbleDeltaText, model.bobbleAgeText]
+        return [model.glucoseText, model.bobbleTrendDescription, model.bobbleDeltaText, model.bobbleAgeText]
             .compactMap { $0 }
             .joined(separator: ", ")
     }
