@@ -396,6 +396,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 // as LoopKit/Loop#2545's WatchDataManager does
                 let sharingCGM = self.fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing
                 watchState.watchReadsSensor = sharingCGM?.isConfigurationSharingEnabled ?? false
+                watchState.phoneOwnReadingAt = self.fetchGlucoseManager.newestOwnCGMReading
                 if let cgm = sharingCGM, cgm.isConfigurationSharingEnabled {
                     // without the export's time, so an unchanged sensor leaves the watch state unchanged
                     let export = cgm.exportConfiguration()
@@ -629,6 +630,9 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         dictionary[WatchMessageKeys.useCriticalAlertsWatch] = state.useCriticalAlertsWatch
         dictionary[WatchMessageKeys.watchSensorConfiguration] = state.watchSensorConfiguration
         dictionary[WatchMessageKeys.watchReadsSensor] = state.watchReadsSensor
+        if let own = state.phoneOwnReadingAt {
+            dictionary[WatchMessageKeys.phoneOwnReadingAt] = own.timeIntervalSince1970
+        }
         dictionary[WatchMessageKeys.glucoseRangeLow] = NSDecimalNumber(decimal: state.glucoseRangeLow).doubleValue
         dictionary[WatchMessageKeys.glucoseRangeHigh] = NSDecimalNumber(decimal: state.glucoseRangeHigh).doubleValue
         dictionary[WatchMessageKeys.glucoseRangeTarget] = NSDecimalNumber(decimal: state.glucoseRangeTarget).doubleValue
@@ -805,6 +809,11 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 return
             }
 
+            if let readings = message[WatchMessageKeys.watchReadings] as? [[Any]] {
+                self.receiveWatchReadings(readings)
+                return
+            }
+
             if let snoozeMinutes = message[WatchMessageKeys.snoozeDuration] as? Int {
                 info(.watch, "Watch requested alert snooze for \(snoozeMinutes) min")
                 await self.notificationsManager.applySnooze(for: TimeInterval(snoozeMinutes * 60))
@@ -933,6 +942,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             WatchLogIngest.legacyRecords(from: logs).forEach(TrioLogger.sink.accept)
         }
 
+        if let readings = userInfo[WatchMessageKeys.watchReadings] as? [[Any]] {
+            Task { @MainActor [weak self] in
+                self?.receiveWatchReadings(readings)
+            }
+        }
+
         if let snoozeMinutes = userInfo[WatchMessageKeys.snoozeDuration] as? Int {
             info(.watch, "Watch requested alert snooze for \(snoozeMinutes) min")
             Task { @MainActor [weak self] in
@@ -940,6 +955,39 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 await self.notificationsManager.applySnooze(for: TimeInterval(snoozeMinutes * 60))
             }
         }
+    }
+
+    /// Readings the watch read itself (Read on Apple Watch) that this phone's CGM missed; see `WatchReadingsToPhone`.
+    /// Only while the CGM shares its configuration with the watch, so a CGM switched since gets none of the old one's.
+    @MainActor private func receiveWatchReadings(_ raw: [[Any]]) {
+        guard (fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing)?.isConfigurationSharingEnabled == true else {
+            info(.watch, "\(raw.count) reading(s) from the watch left out: the CGM no longer shares with the watch")
+            return
+        }
+        let now = Date()
+        let readings: [BloodGlucose] = raw.compactMap { entry in
+            guard entry.count >= 2,
+                  let seconds = (entry[0] as? NSNumber)?.doubleValue,
+                  let value = (entry[1] as? NSNumber)?.intValue,
+                  (39 ... 400).contains(value)
+            else { return nil }
+            let date = Date(timeIntervalSince1970: seconds)
+            guard date <= now.addingTimeInterval(60), date > now.addingTimeInterval(-24 * 60 * 60) else { return nil }
+            let direction = (entry.count > 2 ? entry[2] as? String : nil).flatMap(BloodGlucose.Direction.init(rawValue:))
+            return BloodGlucose(
+                sgv: value,
+                direction: direction,
+                date: Decimal(Int64(seconds * 1000)),
+                dateString: date,
+                unfiltered: Decimal(value),
+                glucose: value,
+                type: "sgv"
+            )
+        }.sorted { $0.dateString < $1.dateString }
+        guard let newest = readings.last else { return }
+        let age = Int(now.timeIntervalSince(newest.dateString) / 60)
+        info(.watch, "\(readings.count) reading(s) from the watch's own sensor link, newest \(age) min old")
+        fetchGlucoseManager.newGlucoseFromWatch(readings)
     }
 
     func session(_: WCSession, didReceive file: WCSessionFile) {

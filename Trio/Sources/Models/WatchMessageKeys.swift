@@ -78,6 +78,12 @@ enum WatchMessageKeys {
     static let watchSensorConfiguration = "watchSensorConfiguration"
     /// The CGM's Read on Apple Watch; independent of whether the phone's CGM manager is loaded yet.
     static let watchReadsSensor = "watchReadsSensor"
+    /// Watch to phone: readings of the watch's own sensor link that the phone's CGM missed, oldest first, each
+    /// [seconds since 1970, mg/dL, direction raw value or ""].
+    static let watchReadings = "watchReadings"
+    /// Phone to watch: when the phone's own CGM last delivered a reading (seconds since 1970), whether it was stored or
+    /// the watch's copy came first; tells the watch whether the phone reads the sensor itself.
+    static let phoneOwnReadingAt = "phoneOwnReadingAt"
     /// mg/dL bounds, target and color scheme the watch colors its own readings by.
     static let glucoseRangeLow = "glucoseRangeLow"
     static let glucoseRangeHigh = "glucoseRangeHigh"
