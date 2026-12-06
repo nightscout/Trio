@@ -23,6 +23,11 @@ extension BasalProfileEditor {
             supportedBasalRates.filter { $0 > 0 }.map { Decimal($0).rounded(scale: 3) }
         }
 
+        var minimumScheduleEntryDuration: TimeInterval {
+            // 30 minutes is the editor's previous default. No supported pump holds a shorter entry.
+            deviceManager.pumpManager?.minimumBasalScheduleEntryDuration ?? 30.minutes.timeInterval
+        }
+
         func saveProfile(_ profile: [BasalProfileEntry]) -> AnyPublisher<Void, Error> {
             guard let pump = deviceManager?.pumpManager else {
                 warning(.settings, "Basal profile not saved, no pump connected")

@@ -85,7 +85,18 @@ extension BasalProfileEditor {
 
         var unsupportedRatesWarning: some View {
             Text(
-                "Some basal rates of this schedule are above the max basal rate or are not rates your pump supports. Each is shown as the nearest rate that can be saved. Check them before you save."
+                "Your pump does not have some of these rates, or they are above max basal. Each shows the nearest rate you can save."
+            )
+            .bold()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Color.tabBar)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+
+        var unsupportedTimesWarning: some View {
+            Text(
+                "Your pump cannot hold some of these start times. Each shows the nearest it can hold."
             )
             .bold()
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,6 +140,11 @@ extension BasalProfileEditor {
 
                                 if state.hasUnsupportedRates {
                                     unsupportedRatesWarning
+                                        .padding()
+                                }
+
+                                if state.hasUnsupportedTimes {
+                                    unsupportedTimesWarning
                                         .padding()
                                 }
 

@@ -769,7 +769,8 @@ import Testing
     private let timeValues = stride(from: 0.0, to: 86400.0, by: 1800.0).map { $0 }
 
     private func rows(_ entries: [BasalProfileEntry], rates: [Decimal]) -> ([BasalProfileEditor.Item], Bool) {
-        BasalProfileEditor.StateModel.items(for: entries, rateValues: rates, timeValues: timeValues)
+        let mapping = BasalProfileEditor.StateModel.mapping(for: entries, rateValues: rates, timeValues: timeValues)
+        return (mapping.items, mapping.hasUnsupportedRates)
     }
 
     @Test("Every Dana rate opens as itself, whether it reads as an exact or a noisy decimal") func everyDanaRate() throws {
