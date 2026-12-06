@@ -759,16 +759,24 @@ import WatchConnectivity
         #expect(ComplicationKind.glucoseBobble.widgetKind == "TrioGlucoseBobbleComplication")
     }
 
-    @Test("Only the Bobble steps its timeline per minute for the first half hour") func timelineGridDates() {
+    @Test("The Bobble gets a timeline date at each minute of the reading's first hour") func bobbleAgeTransitionDates() {
+        var state = ComplicationState.sample(units: "mg/dL", date: now.addingTimeInterval(-90))
         let span: TimeInterval = 2 * 60 * 60
-        let step: TimeInterval = 5 * 60
-        let bobble = ComplicationKind.glucoseBobble.timelineGridDates(from: now, span: span, step: step)
-        let expected = (0 ..< 30).map { now.addingTimeInterval(TimeInterval($0) * 60) }
-            + stride(from: 30 * 60, through: span, by: step).map { now.addingTimeInterval($0) }
-        #expect(bobble == expected)
-        #expect(zip(bobble, bobble.dropFirst()).allSatisfy { $0 < $1 })
-        let glucose = ComplicationKind.glucose.timelineGridDates(from: now, span: span, step: step)
-        #expect(glucose == stride(from: 0, through: span, by: step).map { now.addingTimeInterval($0) })
+        let dates = state.bobbleAgeTransitionDates(after: now, within: span)
+        #expect(dates == (2 ... 60).map { state.date.addingTimeInterval(TimeInterval($0 * 60)) })
+        for date in dates {
+            let before = ComplicationModel.bobbleAge(from: state.date, at: date.addingTimeInterval(-1))
+            #expect(ComplicationModel.bobbleAge(from: state.date, at: date) != before)
+        }
+
+        #expect(state.bobbleAgeTransitionDates(after: now, within: 10 * 60).count == 10)
+
+        state.date = now.addingTimeInterval(-2 * 60 * 60)
+        #expect(state.bobbleAgeTransitionDates(after: now, within: span).isEmpty)
+
+        state.date = now.addingTimeInterval(-90)
+        state.bobbleShowsAge = false
+        #expect(state.bobbleAgeTransitionDates(after: now, within: span).isEmpty)
     }
 }
 

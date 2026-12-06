@@ -80,17 +80,6 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
              .loop: return [.corner, .circular, .rectangular, .inline]
         }
     }
-
-    private static let bobbleMinuteSteppedSpan: TimeInterval = 30 * 60
-
-    func timelineGridDates(from now: Date, span: TimeInterval, step: TimeInterval) -> [Date] {
-        var offsets = Array(stride(from: 0, through: span, by: step))
-        if self == .glucoseBobble {
-            offsets = Array(stride(from: 0, to: Self.bobbleMinuteSteppedSpan, by: 60))
-                + Array(stride(from: Self.bobbleMinuteSteppedSpan, through: span, by: step))
-        }
-        return offsets.map { now.addingTimeInterval($0) }
-    }
 }
 
 enum ComplicationSlot {
@@ -244,10 +233,10 @@ struct ComplicationModel {
 
     static func bobbleAge(from reading: Date, at reference: Date) -> String {
         let minutes = max(0, Int(reference.timeIntervalSince(reading) / 60))
-        if minutes < 1 { return "NOW" }
-        if minutes < 60 { return "\(minutes)m" }
-        if minutes < 24 * 60 { return "\(minutes / 60)h" }
-        return "\(minutes / (24 * 60))d"
+        if minutes < 1 { return String(localized: "NOW", comment: "Glucose Bobble reading age under one minute") }
+        if minutes < 60 { return String(localized: "\(minutes)m", comment: "Glucose Bobble reading age in minutes") }
+        if minutes < 24 * 60 { return String(localized: "\(minutes / 60)h", comment: "Glucose Bobble reading age in hours") }
+        return String(localized: "\(minutes / (24 * 60))d", comment: "Glucose Bobble reading age in days")
     }
 
     var bobbleAgeText: String? {

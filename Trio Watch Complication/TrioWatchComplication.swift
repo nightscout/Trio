@@ -52,11 +52,13 @@ struct TrioGlucoseProvider: TimelineProvider {
             return
         }
 
-        let gridDates = kind.timelineGridDates(from: now, span: Self.timelineSpan, step: Self.timelineStep)
+        let gridDates = stride(from: 0, through: Self.timelineSpan, by: Self.timelineStep).map { now.addingTimeInterval($0) }
         let state = current.content.state
+        let ageDates = kind == .glucoseBobble ? state.bobbleAgeTransitionDates(after: now, within: Self.timelineSpan) : []
         let dates = gridDates
             + state.staleTransitionDates(after: now, within: Self.timelineSpan)
             + state.loopFreshnessTransitionDates(after: now, within: Self.timelineSpan)
+            + ageDates
         let entries = dates.sorted().map { TrioGlucoseEntry(date: $0, content: current.content) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }

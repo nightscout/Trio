@@ -196,6 +196,14 @@ struct ComplicationState: Codable, Equatable {
             .filter { $0 > now && $0 < end }
     }
 
+    func bobbleAgeTransitionDates(after now: Date, within span: TimeInterval) -> [Date] {
+        guard showsBobbleAge else { return [] }
+        let end = now.addingTimeInterval(span)
+        return (1 ... 60)
+            .map { date.addingTimeInterval(TimeInterval($0 * 60)) }
+            .filter { $0 > now && $0 < end }
+    }
+
     enum LoopFreshness {
         case fresh
         case late
