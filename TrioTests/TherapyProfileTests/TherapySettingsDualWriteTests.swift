@@ -1,0 +1,144 @@
+import Foundation
+import Testing
+@testable import Trio
+
+/// The therapy settings in use are written to the settings files as well as Core Data, so that a downgrade to an earlier
+/// version finds them. They are read from Core Data; the launch check compares the files with it.
+@Suite("Therapy Settings Dual Write Tests", .serialized) struct TherapySettingsDualWriteTests {
+    private let sport = TherapyProfileFixtures.profile("Sport", basal: [(0, 0.5)], sens: [(0, 70)], target: [(0, 120, 120)])
+
+    private func fromFiles(_ context: TherapyProfileTestContext) throws -> TrioTherapyProfile {
+        try TherapySettingsFiles.read(
+            from: context.fileStorage,
+            present: Set(TherapySettingsFiles.names),
+            fallback: .bundledDefaults
+        )
+    }
+
+    private func importer(_ context: TherapyProfileTestContext) -> LegacyTherapySettingsImporter {
+        LegacyTherapySettingsImporter(fileStorage: context.fileStorage, profileStorage: context.profileStorage)
+    }
+
+    @Test("Storing the active profile's values writes all four files with them") func storeWritesFiles() async throws {
+        let context = try await TherapyProfileTestContext.make()
+
+        let stored = try #require(try await context.profileStorage.fetchProfiles().activeProfileValues)
+        #expect(TherapySettingsFiles.names.allSatisfy { context.fileStorage.exists($0) })
+        #expect(try fromFiles(context).hasSameValues(as: stored))
+        #expect(try context.profileStorage.requireLiveSettings() == stored)
+    }
+
+    @Test("Switching profiles writes the new active profile's values to the files") func switchWritesFiles() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)
+
+        try await context.manager.activate("Sport", expectedFingerprint: nil)
+
+        #expect(try fromFiles(context).hasSameValues(as: sport))
+        #expect(try context.profileStorage.requireLiveSettings() == sport)
+    }
+
+    @Test("Saving an inactive profile keeps the active values in the files") func inactiveSaveKeepsFiles() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let before = try fromFiles(context)
+
+        try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)
+
+        #expect(try fromFiles(context).hasSameValues(as: before))
+    }
+
+    @Test("Settings in use are read from Core Data; a file an earlier version changed is caught at launch") func readsCoreData(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try #require(try await context.profileStorage.fetchProfiles().activeProfile)
+        // As when an earlier version changed the carb ratio after a downgrade.
+        context.fileStorage.save(
+            CarbRatios(units: .grams, schedule: [CarbRatioEntry(start: "00:00:00", offset: 0, ratio: 7)]),
+            as: OpenAPS.Settings.carbRatios
+        )
+
+        #expect(try context.profileStorage.requireLiveSettings() == stored)
+        // The next launch asks the user to confirm the values from the files before storing them.
+        #expect(try await importer(context).needsConfirmation())
+    }
+
+    @Test("A missing file does not change the settings in use, and the launch writes it again") func missingFile() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try #require(try await context.profileStorage.fetchProfiles().activeProfile)
+        context.fileStorage.remove(OpenAPS.Settings.basalProfile)
+
+        #expect(try context.profileStorage.requireLiveSettings() == stored)
+        #expect(try await !importer(context).needsConfirmation())
+
+        try await importer(context).importIfNeeded()
+
+        #expect(context.fileStorage.exists(OpenAPS.Settings.basalProfile))
+        #expect(try fromFiles(context).hasSameValues(as: stored))
+    }
+
+    @Test("Without files or stored settings the bundled defaults are in use") func noFilesNoStore() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+
+        #expect(context.profileStorage.storedLiveSettings == nil)
+        #expect(try context.profileStorage.requireLiveSettings() == TrioTherapyProfile.bundledDefaults)
+    }
+
+    @Test("A file that cannot be read stops the launch check, not the settings in use") func unreadableFile() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try #require(try await context.profileStorage.fetchProfiles().activeProfile)
+        context.fileStorage.write(Data([0xFF, 0xFE, 0xFD]), as: OpenAPS.Settings.insulinSensitivities)
+
+        #expect(try context.profileStorage.requireLiveSettings() == stored)
+        await #expect(throws: LegacyTherapySettingsImportError.unreadableFile(OpenAPS.Settings.insulinSensitivities)) {
+            try await importer(context).needsConfirmation()
+        }
+    }
+
+    @Test("While the profiles are blocked the settings in use cannot be read") func blockedThrows() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        context.profileStorage.blockProfiles(.legacyImportUnconfirmed)
+
+        #expect(throws: TherapyProfileStorageError.legacyImportUnconfirmed) {
+            try context.profileStorage.requireLiveSettings()
+        }
+    }
+
+    @Test("A file that cannot be written stops the save and leaves the files and Core Data as they were") func failedWrite(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let before = try await context.profileStorage.fetchProfiles()
+        let filesBefore = context.fileStorage.files
+        context.fileStorage.failingWrites = [OpenAPS.Settings.carbRatios]
+        var edited = before
+        edited.activeProfileValues = TherapyProfileFixtures.profile("Default", basal: [(0, 0.6)], carbratio: [(0, 8)])
+
+        await #expect(throws: TherapyProfileStorageError.settingsFilesNotWritten) {
+            try await context.profileStorage.storeProfiles(edited)
+        }
+
+        #expect(try await context.profileStorage.fetchProfiles() == before)
+        #expect(context.fileStorage.sameContents(as: filesBefore))
+        #expect(try context.profileStorage.requireLiveSettings() == before.activeProfile)
+    }
+
+    @Test("Values with more digits than the files keep are read as stored") func precision() async throws {
+        let third = Decimal(1) / Decimal(3)
+        let context = try await TherapyProfileTestContext.make()
+        var profiles = try await context.profileStorage.fetchProfiles()
+        let values = try #require(profiles.activeProfileValues)
+        profiles.activeProfileValues = TrioTherapyProfile(
+            name: values.name,
+            basal: values.basal,
+            carbRatio: [TherapyScheduleEntry(seconds: 0, value: 10 + third)],
+            sensitivity: values.sensitivity,
+            target: values.target
+        )
+
+        try await context.profileStorage.storeProfiles(profiles)
+
+        let stored = try #require(try await context.profileStorage.fetchProfiles().activeProfile)
+        #expect(try context.profileStorage.requireLiveSettings() == stored)
+        #expect(try await !importer(context).needsConfirmation())
+        #expect(try await !importer(context).importIfNeeded())
+    }
+}

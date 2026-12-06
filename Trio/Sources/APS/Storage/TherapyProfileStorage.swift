@@ -59,6 +59,8 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
     /// the stored ones are to be used.
     case legacyImportUnconfirmed
     case incompleteSettings
+    /// The settings files did not read back as written, so neither they nor Core Data were changed.
+    case settingsFilesNotWritten
 
     var errorDescription: String? {
         switch self {
@@ -74,6 +76,8 @@ enum TherapyProfileStorageError: Error, LocalizedError, Equatable {
             return String(localized: "The therapy settings of the previous version are not confirmed yet.")
         case .incompleteSettings:
             return String(localized: "The therapy settings are incomplete.")
+        case .settingsFilesNotWritten:
+            return String(localized: "The therapy settings files could not be written.")
         }
     }
 }
@@ -148,6 +152,10 @@ extension TherapyProfileStorage {
 final class BaseTherapyProfileStorage: TherapyProfileStorage {
     /// One context for all operations, so each replace of the stored profiles runs in order with every other read and write.
     private let context: NSManagedObjectContext
+    /// The settings files every store of the active profile's values writes as well as Core Data, so that a downgrade to
+    /// an earlier version, which reads them, finds the settings in use. Nothing reads the settings in use from them; the
+    /// launch check compares them with Core Data. Without it, only Core Data is written.
+    private let fileStorage: FileStorage?
     private let lock = NSLock()
     private var cachedProfiles: StoredTherapyProfiles?
     private var blockedError: TherapyProfileStorageError?
@@ -156,9 +164,10 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
 
     var blockedBy: TherapyProfileStorageError? { lock.withLock { blockedError } }
 
-    init(contextProvider: (() -> NSManagedObjectContext)? = nil) {
+    init(contextProvider: (() -> NSManagedObjectContext)? = nil, fileStorage: FileStorage? = nil) {
         context = contextProvider?() ?? CoreDataStack.shared.newTaskContext()
         context.name = "therapyProfileStorage"
+        self.fileStorage = fileStorage
     }
 
     func storedProfiles() throws -> StoredTherapyProfiles {
@@ -258,8 +267,17 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
             warning(.storage, "Therapy profiles not saved", error: error)
             throw error
         }
-        try await context.perform { [context, lock] in
+        try await context.perform { [context, lock, fileStorage] in
+            // The files are written first, on the context's queue so that stores run one at a time, and put back as they
+            // were when the save fails, so that they and Core Data hold the same values.
+            var filesSnapshot: [String: RawJSON?]?
             do {
+                if let fileStorage, let activeProfileName = profiles.activeProfileName,
+                   let values = profiles.activeProfileValues
+                {
+                    filesSnapshot = TherapySettingsFiles.snapshot(of: fileStorage)
+                    try TherapySettingsFiles.write(values.renamed(activeProfileName), to: fileStorage)
+                }
                 for row in try context.fetch(TherapyProfileStored.fetchRequest()) {
                     context.delete(row)
                 }
@@ -298,6 +316,9 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
                 }
             } catch {
                 context.rollback()
+                if let fileStorage, let filesSnapshot {
+                    TherapySettingsFiles.restore(filesSnapshot, to: fileStorage)
+                }
                 warning(.storage, "Saving therapy profiles failed", error: error)
                 throw error
             }

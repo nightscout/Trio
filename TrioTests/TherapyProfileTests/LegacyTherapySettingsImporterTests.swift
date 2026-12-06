@@ -91,6 +91,7 @@ import Testing
     private let unreadableData = Data([0xFF, 0xFE, 0xFD])
 
     private let migratedFiles = Set(LegacyTherapySettingsImporter.files.map(LegacyTherapySettingsImporter.migratedName))
+    private let settingsFiles = Set(LegacyTherapySettingsImporter.files)
 
     @Test("Migrated files keep their name with a migrated suffix") func migratedNames() {
         #expect(
@@ -105,7 +106,7 @@ import Testing
         ])
     }
 
-    @Test("Settings files become the Default profile's values and are moved aside") func importsFiles() async throws {
+    @Test("Settings files become the Default profile's values and stay in place") func importsFiles() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage)
 
@@ -120,11 +121,11 @@ import Testing
         #expect(live.carbRatio.map(\.value) == [TherapyProfileFixtures.decimal(7.5), 12])
         #expect(live.sensitivity.map(\.value) == [TherapyProfileFixtures.decimal(42.5), 55])
         #expect(live.target.map(\.low) == [100, 110])
-        #expect(remainingFiles(context) == migratedFiles)
+        #expect(remainingFiles(context) == settingsFiles)
         #expect(try await context.profileStorage.profileSwitchesNotYetUploaded().isEmpty)
         #expect(try context.relaunched().profileStorage.requireLiveSettings() == live)
 
-        // The next launch finds nothing to import and leaves the stored values alone.
+        // The next launch finds the files holding the stored values and leaves them alone.
         #expect(try await !importer(context).importIfNeeded())
         #expect(try await context.profileStorage.fetchProfiles() == stored)
     }
@@ -154,7 +155,7 @@ import Testing
         #expect(live.basal.map(\.seconds) == [0, 21600, 81000])
         #expect(live.basal.map(\.value) == [0.85, 1.05, 0.7].map(TherapyProfileFixtures.decimal))
         #expect(live.target.map(\.low) == [100, 110])
-        #expect(remainingFiles(context) == migratedFiles)
+        #expect(remainingFiles(context) == settingsFiles)
         #expect(try context.relaunched().profileStorage.requireLiveSettings() == live)
     }
 
@@ -227,7 +228,7 @@ import Testing
         #expect(live.insulinSensitivities.units == .mgdL)
         #expect(live.bgTargets.units == .mgdL)
         #expect(live.basal.map(\.value) == [0.85, 1.05, 0.7].map(TherapyProfileFixtures.decimal))
-        #expect(remainingFiles(context) == migratedFiles)
+        #expect(remainingFiles(context) == settingsFiles)
     }
 
     @Test("Without settings files nothing is stored and the bundled defaults stay in use") func noFiles() async throws {
@@ -279,7 +280,7 @@ import Testing
         let relaunched = try context.relaunched()
         #expect(relaunched.manager.activeProfileName == "Sport")
         #expect(relaunched.liveSettings == sport)
-        #expect(remainingFiles(context) == migratedFiles)
+        #expect(remainingFiles(context) == settingsFiles)
     }
 
     @Test("A failed save leaves the files and the stored profiles as they were") func failedSave() async throws {
@@ -298,7 +299,7 @@ import Testing
         context.profileStorage.failsToStore = false
         #expect(try await importer(context).importIfNeeded())
         #expect(context.liveSettings.carbRatio.map(\.value) == [TherapyProfileFixtures.decimal(7.5), 12])
-        #expect(remainingFiles(context) == migratedFiles)
+        #expect(remainingFiles(context) == settingsFiles)
     }
 
     @Test("A file with invalid contents stops the import instead of taking the defaults") func invalidFile() async throws {
@@ -353,19 +354,43 @@ import Testing
         #expect(try await context.profileStorage.fetchProfiles() == .empty)
     }
 
-    @Test("Files left over after an import stopped while moving them keep the stored values of the moved ones") func partlyMoved(
-    ) async throws {
+    @Test("Missing files take the stored values and are written from them") func missingFilesWritten() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage)
         try await importer(context).importIfNeeded()
         let imported = try await context.profileStorage.fetchProfiles()
 
-        // As when the app stopped after moving two of the four files.
-        write(context.fileStorage, basal: nil, carbRatios: nil)
+        // As when an earlier build of this version moved two of the four files aside.
+        context.fileStorage.remove(OpenAPS.Settings.basalProfile)
+        context.fileStorage.remove(OpenAPS.Settings.carbRatios)
 
-        #expect(try await importer(context).importIfNeeded())
+        #expect(try await !importer(context).importIfNeeded())
         #expect(try await context.profileStorage.fetchProfiles() == imported)
-        #expect(remainingFiles(context) == migratedFiles)
+        #expect(remainingFiles(context) == settingsFiles)
+        #expect(try context.relaunched().profileStorage.requireLiveSettings() == imported.activeProfile)
+    }
+
+    @Test("Files moved aside by an earlier build of this version are written again from the stored values") func filesRestored(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await importer(context).importIfNeeded()
+        let imported = try await context.profileStorage.fetchProfiles()
+        for name in LegacyTherapySettingsImporter.files {
+            context.fileStorage.rename(name, to: LegacyTherapySettingsImporter.migratedName(name))
+        }
+
+        #expect(try await !importer(context).importIfNeeded())
+
+        #expect(try await context.profileStorage.fetchProfiles() == imported)
+        #expect(Set(context.fileStorage.files.keys).isSuperset(of: settingsFiles))
+        let fromFiles = try TherapySettingsFiles.read(
+            from: context.fileStorage,
+            present: settingsFiles,
+            fallback: .bundledDefaults
+        )
+        #expect(imported.activeProfileValues?.hasSameValues(as: fromFiles) == true)
+        #expect(try await !importer(context).needsConfirmation())
     }
 
     @Test("Without a file for a setting on a fresh store, that setting takes the bundled default") func missingFile() async throws {
@@ -389,13 +414,8 @@ import Testing
         #expect(try await importer(context).importIfNeeded())
 
         #expect(try context.relaunched().liveSettings == edited)
-        #expect(remainingFiles(context) == migratedFiles)
-        #expect(
-            context.fileStorage.retrieve(
-                LegacyTherapySettingsImporter.migratedName(OpenAPS.Settings.carbRatios),
-                as: CarbRatios.self
-            )?.schedule.map(\.ratio) == [9]
-        )
+        #expect(remainingFiles(context) == settingsFiles)
+        #expect(context.fileStorage.retrieve(OpenAPS.Settings.carbRatios, as: CarbRatios.self)?.schedule.map(\.ratio) == [9])
     }
 
     // MARK: - Recovery after a failed import
@@ -439,6 +459,8 @@ import Testing
     ) async throws {
         let context = try await TherapyProfileTestContext.make()
         write(context.fileStorage, basal: nil, carbRatios: "{")
+        // The store wrote the stored values to the files; without a basal file they are offered from the store.
+        context.fileStorage.remove(OpenAPS.Settings.basalProfile)
         await failImport(context)
 
         let recoverable = await importer(context).recoverableSettings()
@@ -451,7 +473,7 @@ import Testing
         #expect(recoverable.target?.source == .legacyFile)
     }
 
-    @Test("Confirmed settings lift the block, are stored and move the files aside") func recover() async throws {
+    @Test("Confirmed settings lift the block, are stored and written to the files, and the old files are kept aside") func recover() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage, carbRatios: "{")
         await failImport(context)
@@ -461,7 +483,9 @@ import Testing
 
         #expect(context.profileStorage.blockedBy == nil)
         #expect(try context.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
-        #expect(existingFiles(context) == failedFiles)
+        #expect(existingFiles(context) == settingsFiles.union(failedFiles))
+        #expect(context.fileStorage.retrieveRaw(LegacyTherapySettingsImporter.failedName(OpenAPS.Settings.carbRatios)) == "{")
+        #expect(context.fileStorage.retrieve(OpenAPS.Settings.carbRatios, as: CarbRatios.self)?.schedule.map(\.ratio) == [8])
 
         // The next launch has nothing to import and reads the confirmed settings.
         let relaunched = try context.relaunched()
@@ -531,7 +555,7 @@ import Testing
         #expect(context.recorder.events.contains(.liveChanged))
         #expect(context.recorder.events.contains(.recompute))
         #expect(context.recorder.pumpWrites == 0)
-        #expect(existingFiles(context) == failedFiles)
+        #expect(existingFiles(context) == settingsFiles.union(failedFiles))
     }
 
     @Test("Onboarding's save is the way out while a failed import blocks the profiles") func onboardingSaveRecovers() async throws {
@@ -573,7 +597,7 @@ import Testing
         #expect(try await importer(fresh).needsConfirmation())
         // Nothing is stored or moved before the user confirms.
         #expect(try await fresh.profileStorage.fetchProfiles() == .empty)
-        #expect(existingFiles(fresh) == Set(LegacyTherapySettingsImporter.files))
+        #expect(existingFiles(fresh) == settingsFiles)
 
         // Files left over with the values that are stored already need none.
         try await importer(fresh).importIfNeeded()
@@ -590,7 +614,7 @@ import Testing
         }
     }
 
-    @Test("Unconfirmed values block the profiles, and confirming stores them and moves the files aside") func confirm() async throws {
+    @Test("Unconfirmed values block the profiles, and confirming stores them and writes them to the files") func confirm() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage)
         try await awaitConfirmation(context)
@@ -610,7 +634,8 @@ import Testing
 
         #expect(!context.manager.isBlockedByLegacyImport)
         #expect(try context.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
-        #expect(existingFiles(context) == migratedFiles)
+        #expect(existingFiles(context) == settingsFiles)
+        #expect(context.fileStorage.retrieve(OpenAPS.Settings.carbRatios, as: CarbRatios.self)?.schedule.map(\.ratio) == [9])
         #expect(context.recorder.events.contains(.recompute))
         #expect(context.recorder.pumpWrites == 0)
 
@@ -635,7 +660,7 @@ import Testing
         #expect(stored.activeProfileName == "Sport")
         #expect(stored.activeProfileValues == sport)
         #expect(stored.inactiveProfiles == [defaultValues])
-        #expect(existingFiles(context) == migratedFiles)
+        #expect(existingFiles(context) == settingsFiles)
     }
 
     @Test("A failed save of confirmed values leaves the profiles blocked and the files in place") func confirmStoreFails() async throws {
@@ -649,7 +674,7 @@ import Testing
         }
 
         #expect(context.manager.isBlockedByLegacyImport)
-        #expect(existingFiles(context) == Set(LegacyTherapySettingsImporter.files))
+        #expect(existingFiles(context) == settingsFiles)
         #expect(try await context.profileStorage.fetchProfiles() == .empty)
     }
 }

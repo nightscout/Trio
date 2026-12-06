@@ -291,7 +291,7 @@ extension Notification.Name {
                 info(.storage, "Legacy therapy settings wait for the user to confirm them")
                 return .unconfirmed
             }
-            // Moves aside files whose values are stored already.
+            // Stores values from the files that are not stored yet, and writes any missing file from the stored values.
             try await importer.importIfNeeded()
         } catch {
             profileStorage.blockProfiles(.legacyImportFailed(error.localizedDescription))
