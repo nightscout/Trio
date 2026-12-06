@@ -706,6 +706,19 @@ import WatchConnectivity
         #expect(model("NOT COMPUTABLE").bobbleTrendRotation == nil)
     }
 
+    @Test("Bobble draws two arrows for a double and three for a triple trend") func bobbleArrowCount() {
+        func model(_ trend: String) -> ComplicationModel {
+            makeModel(.glucoseBobble, bobbleState(trend: trend), at: now)
+        }
+        #expect(model("Flat").bobbleTrendArrowCount == 1)
+        #expect(model("SingleUp").bobbleTrendArrowCount == 1)
+        #expect(model("FortyFiveDown").bobbleTrendArrowCount == 1)
+        #expect(model("DoubleUp").bobbleTrendArrowCount == 2)
+        #expect(model("DoubleDown").bobbleTrendArrowCount == 2)
+        #expect(model("TripleUp").bobbleTrendArrowCount == 3)
+        #expect(model("TripleDown").bobbleTrendArrowCount == 3)
+    }
+
     @Test("The Bobble speaks the trend only when it draws the arrow") func bobbleTrendDescription() {
         func model(_ trend: String) -> ComplicationModel {
             makeModel(.glucoseBobble, bobbleState(trend: trend), at: now)

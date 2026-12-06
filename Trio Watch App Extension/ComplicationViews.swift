@@ -269,6 +269,17 @@ struct ComplicationModel {
         }
     }
 
+    /// Arrows the Bobble draws: two for a double and three for a triple trend, as the trend's own arrow glyph has.
+    var bobbleTrendArrowCount: Int {
+        switch displayedState.trend {
+        case "DoubleDown",
+             "DoubleUp": return 2
+        case "TripleDown",
+             "TripleUp": return 3
+        default: return 1
+        }
+    }
+
     var bobbleTrendRotation: Double? {
         guard !isStale, !isPlaceholder else { return nil }
         switch displayedState.trend {
@@ -404,109 +415,28 @@ struct ComplicationCircularContent: View {
     }
 }
 
-/// Arrowhead pointing right; its tip is narrower than a right angle so it still reads as an arrow at ±45°.
-private struct BobbleWedge: Shape {
-    static let depth: CGFloat = 34
-    static let halfWidth: CGFloat = 22
-
-    let tipRadius: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX
-        let cy = rect.midY
-        let tipX = cx + tipRadius
-        var path = Path()
-        path.move(to: CGPoint(x: tipX, y: cy))
-        path.addLine(to: CGPoint(x: tipX - Self.depth, y: cy - Self.halfWidth))
-        path.addQuadCurve(
-            to: CGPoint(x: tipX - Self.depth, y: cy + Self.halfWidth),
-            control: CGPoint(x: tipX - Self.depth + Self.depth / 3, y: cy)
-        )
-        path.closeSubpath()
-        return path
-    }
-}
-
 struct ComplicationBobbleContent: View {
     let model: ComplicationModel
-
-    private static let canvas: CGFloat = 256
-    private static let ringDiameter: CGFloat = 243
-    private static let ringWidth: CGFloat = 9
-    private static let gapDegrees = 30.0
-    private static let ringGradient = AngularGradient(
-        colors: [
-            Color(red: 0.7215686275, green: 0.3411764706, blue: 1),
-            Color(red: 0.6235294118, green: 0.4235294118, blue: 0.9803921569),
-            Color(red: 0.4862745098, green: 0.5450980392, blue: 0.9529411765),
-            Color(red: 0.3411764706, green: 0.6666666667, blue: 0.9254901961),
-            Color(red: 0.262745098, green: 0.7333333333, blue: 0.9137254902),
-            Color(red: 0.7215686275, green: 0.3411764706, blue: 1)
-        ],
-        center: .center,
-        startAngle: .degrees(270),
-        endAngle: .degrees(-90)
-    )
-
-    private static let arrowColor = Color(red: 0.262745098, green: 0.7333333333, blue: 0.9137254902)
-
-    private var tipRadius: CGFloat { (Self.ringDiameter + Self.ringWidth) / 2 }
 
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
-            canvas
-                .frame(width: Self.canvas, height: Self.canvas)
-                .scaleEffect(side / Self.canvas)
-                .frame(width: side, height: side)
+            GlucoseBobbleContactView(
+                glucoseText: model.glucoseText,
+                minutesAgoText: model.bobbleAgeText,
+                deltaText: model.bobbleDeltaText,
+                glucoseColor: model.bobbleValueColor,
+                rotationDegrees: model.bobbleTrendRotation ?? 0,
+                trendArrowPlacement: .insideRing,
+                trendArrowCount: model.bobbleTrendArrowCount,
+                showsTrendArrow: model.bobbleTrendRotation != nil,
+                ringFill: model.fullColor ? .black : nil
+            )
+            .scaleEffect(side / GlucoseBobbleContactView.Layout.nativeSize)
+            .frame(width: side, height: side)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
-    }
-
-    private var canvas: some View {
-        ZStack {
-            Circle().fill(Color.black).frame(width: Self.ringDiameter, height: Self.ringDiameter)
-            ringAndArrow
-            VStack(spacing: -16) {
-                Text(model.glucoseText)
-                    .font(.system(size: 100, weight: .bold, design: .rounded))
-                    .foregroundStyle(model.bobbleValueColor)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                if let secondLine {
-                    Text(secondLine)
-                        .font(.system(size: 46, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .frame(maxWidth: 148)
-                }
-            }
-            .frame(width: 170)
-        }
-    }
-
-    private var secondLine: String? {
-        let parts = [model.bobbleAgeText, model.bobbleDeltaText].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
-    }
-
-    private var ringAndArrow: some View {
-        let rotation = model.bobbleTrendRotation
-        let gap = Self.gapDegrees / 2 / 360
-        return ZStack {
-            Circle()
-                .trim(from: rotation == nil ? 0 : gap, to: rotation == nil ? 1 : 1 - gap)
-                .stroke(Self.ringGradient, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
-                .frame(width: Self.ringDiameter, height: Self.ringDiameter)
-            if rotation != nil {
-                BobbleWedge(tipRadius: tipRadius)
-                    .fill(Self.arrowColor)
-                    .frame(width: Self.canvas, height: Self.canvas)
-            }
-        }
-        .rotationEffect(.degrees(rotation ?? 0))
     }
 
     private var accessibilityText: String {
