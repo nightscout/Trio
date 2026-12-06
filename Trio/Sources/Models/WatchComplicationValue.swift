@@ -38,6 +38,7 @@ enum WatchComplicationColorMode: String, CaseIterable, Identifiable, Codable, Ha
 enum WatchComplicationDefaults {
     static let cornerValue: WatchComplicationValue = .iob
     static let colorMode: WatchComplicationColorMode = .color
+    static let bobbleShowsAge = true
     static let secondaryValue: WatchComplicationValue = .delta
     static let staleMinutes = 15
     static let staleMinutesRange = 10 ... 30

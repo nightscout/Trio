@@ -17,6 +17,7 @@ struct ComplicationSlotSettings {
     var secondaryValue = WatchComplicationDefaults.secondaryValue
     var staleMinutes = WatchComplicationDefaults.staleMinutes
     var colorMode = WatchComplicationDefaults.colorMode
+    var bobbleShowsAge = WatchComplicationDefaults.bobbleShowsAge
 }
 
 struct ComplicationState: Codable, Equatable {
@@ -33,6 +34,7 @@ struct ComplicationState: Codable, Equatable {
     var secondaryValue: WatchComplicationValue
     var staleMinutes: Int
     var colorMode: WatchComplicationColorMode?
+    var bobbleShowsAge: Bool?
 
     var units: String
     var glucoseValue: Double?
@@ -93,6 +95,7 @@ struct ComplicationState: Codable, Equatable {
             secondaryValue: settings.secondaryValue,
             staleMinutes: settings.staleMinutes,
             colorMode: settings.colorMode,
+            bobbleShowsAge: settings.bobbleShowsAge,
             units: units,
             glucoseValue: history.last?.glucose,
             history: history,
@@ -125,6 +128,8 @@ struct ComplicationState: Codable, Equatable {
     var staleAfter: TimeInterval { TimeInterval(staleMinutes) * 60 }
 
     var isMonochrome: Bool { colorMode == .monochrome }
+
+    var showsBobbleAge: Bool { bobbleShowsAge ?? WatchComplicationDefaults.bobbleShowsAge }
 
     var gaugeRange: ClosedRange<Double> {
         isMmol ? WatchComplicationDefaults.gaugeRangeMmol : WatchComplicationDefaults.gaugeRangeMgdl
@@ -176,6 +181,14 @@ struct ComplicationState: Codable, Equatable {
         let end = now.addingTimeInterval(span)
         return [date, loopDate]
             .compactMap { $0?.addingTimeInterval(staleAfter + 1) }
+            .filter { $0 > now && $0 < end }
+    }
+
+    func bobbleAgeTransitionDates(after now: Date, within span: TimeInterval) -> [Date] {
+        guard showsBobbleAge else { return [] }
+        let end = now.addingTimeInterval(span)
+        return (1 ... 60)
+            .map { date.addingTimeInterval(TimeInterval($0 * 60)) }
             .filter { $0 > now && $0 < end }
     }
 

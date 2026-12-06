@@ -6,6 +6,7 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
     case iob
     case chart
     case loop
+    case glucoseBobble
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
         case .iob: return "TrioIobComplication"
         case .chart: return "TrioChartComplication"
         case .loop: return "TrioLoopComplication"
+        case .glucoseBobble: return "TrioGlucoseBobbleComplication"
         }
     }
 
@@ -26,6 +28,10 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
         case .iob: return String(localized: "Trio IOB", comment: "Name of the insulin on board watch complication")
         case .chart: return String(localized: "Trio Chart", comment: "Name of the glucose chart watch complication")
         case .loop: return String(localized: "Trio Loop", comment: "Name of the loop status watch complication")
+        case .glucoseBobble: return String(
+                localized: "Trio Glucose Bobble",
+                comment: "Name of the glucose bobble watch complication"
+            )
         }
     }
 
@@ -56,12 +62,18 @@ enum ComplicationKind: String, CaseIterable, Identifiable {
                 localized: "Shows if Trio is looping. Green: looped in the last 5 minutes. Yellow: up to 10 minutes ago. Red: longer ago. Below is the time of the last loop.",
                 comment: "Description of the loop status watch complication"
             )
+        case .glucoseBobble:
+            return String(
+                localized: "Glucose inside a ring, with the trend arrow on the ring and the reading's age and delta below. Circular slots only. The delta shows when Small Line is Delta.",
+                comment: "Description of the glucose bobble watch complication"
+            )
         }
     }
 
     var slots: [ComplicationSlot] {
         switch self {
         case .chart: return [.rectangular]
+        case .glucoseBobble: return [.circular]
         case .gauge: return [.corner, .circular, .rectangular]
         case .glucose,
              .iob,
@@ -157,7 +169,8 @@ struct ComplicationModel {
         case .iob: return displayedState.iob
         case .gauge: return glucoseText
         case .chart,
-             .glucose: return glucoseWithArrow
+             .glucose,
+             .glucoseBobble: return glucoseWithArrow
         case .loop: return loopTimeText
         }
     }
@@ -217,6 +230,142 @@ struct ComplicationModel {
         guard !stops.isEmpty else { return Self.neutralRing }
         return Gradient(stops: stops)
     }
+
+    static func bobbleAge(from reading: Date, at reference: Date) -> String {
+        let minutes = max(0, Int(reference.timeIntervalSince(reading) / 60))
+        if minutes < 1 { return String(localized: "NOW", comment: "Glucose Bobble reading age under one minute") }
+        if minutes < 60 { return String(localized: "\(minutes)m", comment: "Glucose Bobble reading age in minutes") }
+        if minutes < 24 * 60 { return String(localized: "\(minutes / 60)h", comment: "Glucose Bobble reading age in hours") }
+        return String(localized: "\(minutes / (24 * 60))d", comment: "Glucose Bobble reading age in days")
+    }
+
+    var bobbleAgeText: String? {
+        guard !isPlaceholder, displayedState.showsBobbleAge else { return nil }
+        return Self.bobbleAge(from: displayedState.date, at: referenceDate)
+    }
+
+    var bobbleDeltaText: String? {
+        let delta = displayedState.delta
+        guard displayedState.secondaryValue == .delta, !isStale, !isPlaceholder,
+              delta != ComplicationState.missingValue, !delta.isEmpty
+        else { return nil }
+        return delta
+    }
+
+    var bobbleValueColor: Color {
+        if isStale || isPlaceholder { return Self.staleText }
+        if !fullColor || displayedState.isMonochrome { return .white }
+        return Color(complicationHex: displayedState.glucoseColorHex) ?? .white
+    }
+
+    var showsAccessoryBackground: Bool {
+        switch kind {
+        case .gauge,
+             .glucoseBobble: return false
+        case .chart,
+             .glucose,
+             .iob,
+             .loop: return true
+        }
+    }
+
+    /// Arrows the Bobble draws: two for a double and three for a triple trend, as the trend's own arrow glyph has.
+    var bobbleTrendArrowCount: Int {
+        switch displayedState.trend {
+        case "DoubleDown",
+             "DoubleUp": return 2
+        case "TripleDown",
+             "TripleUp": return 3
+        default: return 1
+        }
+    }
+
+    var bobbleTrendRotation: Double? {
+        guard !isStale, !isPlaceholder else { return nil }
+        switch displayedState.trend {
+        case "DoubleUp",
+             "SingleUp",
+             "TripleUp": return -90
+        case "FortyFiveUp": return -45
+        case "Flat": return 0
+        case "FortyFiveDown": return 45
+        case "DoubleDown",
+             "SingleDown",
+             "TripleDown": return 90
+        default: return nil
+        }
+    }
+
+    /// Spoken age of a reading for VoiceOver, mirroring `Date.formattedSpokenTimeAgo()` (which the watch targets don't
+    /// compile): "less than a minute ago", "1 minute ago", "1 hour, 59 minutes ago".
+    static func bobbleSpokenAge(from reading: Date, at reference: Date) -> String {
+        let seconds = reference.timeIntervalSince(reading)
+        if seconds < 60 {
+            return String(localized: "less than a minute ago", comment: "Accessibility: elapsed time")
+        }
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.day, .hour, .minute]
+        formatter.unitsStyle = .full
+        formatter.maximumUnitCount = 2
+        let span = formatter.string(from: TimeInterval(Int(seconds / 60) * 60)) ?? ""
+        return String(
+            localized: "\(span) ago",
+            comment: "Accessibility: elapsed time; %@ is a duration like \"1 hour, 59 minutes\". Word it so %@ stays unchanged (German: \"%@ her\")."
+        )
+    }
+
+    /// One VoiceOver sentence for the Bobble, matching the phone HUD, e.g.
+    /// "Glucose 79 mg/dL, in range, falling, delta -2, 1 minute ago". The delta and age are spoken whatever the
+    /// Small Line and Show Reading Age settings are, since those only choose what fits on screen.
+    var bobbleAccessibilityText: String {
+        if isPlaceholder {
+            return String(localized: "No glucose data", comment: "Accessibility label of a complication without a reading")
+        }
+        let age = Self.bobbleSpokenAge(from: displayedState.date, at: referenceDate)
+        if isStale {
+            return [String(localized: "Glucose unavailable", comment: "Accessibility: no fresh glucose"), age]
+                .joined(separator: ", ")
+        }
+        let state = displayedState
+        let topOfScale = state.isMmol ? 22.2 : 400.0
+        let value = (state.glucoseValue ?? 0) >= topOfScale
+            ? String(localized: "high", comment: "Accessibility: glucose is at the top of the scale")
+            : state.glucose
+        var parts = [String(localized: "Glucose", comment: "Accessibility: glucose label") + " \(value) \(state.units)"]
+        if let reading = state.glucoseValue {
+            let band = state.inRangeBand
+            if reading < band.lowerBound {
+                parts.append(String(localized: "below range", comment: "Accessibility: glucose range"))
+            } else if reading > band.upperBound {
+                parts.append(String(localized: "above range", comment: "Accessibility: glucose range"))
+            } else {
+                parts.append(String(localized: "in range", comment: "Accessibility: glucose range"))
+            }
+        }
+        if let trend = bobbleTrendDescription { parts.append(trend) }
+        if state.delta != ComplicationState.missingValue, !state.delta.isEmpty {
+            parts.append(String(localized: "delta", comment: "Accessibility: glucose delta") + " \(state.delta)")
+        }
+        parts.append(age)
+        return parts.joined(separator: ", ")
+    }
+
+    /// Spoken trend for VoiceOver, present exactly when the Bobble draws its arrow.
+    var bobbleTrendDescription: String? {
+        guard bobbleTrendRotation != nil else { return nil }
+        switch displayedState.trend {
+        case "DoubleUp",
+             "TripleUp": return String(localized: "rising quickly", comment: "Accessibility: glucose trend")
+        case "SingleUp": return String(localized: "rising", comment: "Accessibility: glucose trend")
+        case "FortyFiveUp": return String(localized: "rising slowly", comment: "Accessibility: glucose trend")
+        case "Flat": return String(localized: "steady", comment: "Accessibility: glucose trend")
+        case "FortyFiveDown": return String(localized: "falling slowly", comment: "Accessibility: glucose trend")
+        case "SingleDown": return String(localized: "falling", comment: "Accessibility: glucose trend")
+        case "DoubleDown",
+             "TripleDown": return String(localized: "falling quickly", comment: "Accessibility: glucose trend")
+        default: return nil
+        }
+    }
 }
 
 private struct GlucoseRingGauge: View {
@@ -270,6 +419,8 @@ struct ComplicationCircularContent: View {
                 iob
             case .loop:
                 loop
+            case .glucoseBobble:
+                ComplicationBobbleContent(model: model)
             }
         }
         .fontDesign(.rounded)
@@ -318,6 +469,31 @@ struct ComplicationCircularContent: View {
     }
 }
 
+struct ComplicationBobbleContent: View {
+    let model: ComplicationModel
+
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            GlucoseBobbleContactView(
+                glucoseText: model.glucoseText,
+                minutesAgoText: model.bobbleAgeText,
+                deltaText: model.bobbleDeltaText,
+                glucoseColor: model.bobbleValueColor,
+                rotationDegrees: model.bobbleTrendRotation ?? 0,
+                trendArrowPlacement: .insideRing,
+                trendArrowCount: model.bobbleTrendArrowCount,
+                showsTrendArrow: model.bobbleTrendRotation != nil,
+                ringFill: model.fullColor ? .black : nil
+            )
+            .scaleEffect(side / GlucoseBobbleContactView.Layout.nativeSize)
+            .frame(width: side, height: side)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.bobbleAccessibilityText)
+    }
+}
+
 struct ComplicationCornerMain: View {
     let model: ComplicationModel
 
@@ -336,7 +512,8 @@ struct ComplicationCornerMain: View {
             case .gauge:
                 Text(model.cornerMainText).foregroundStyle(model.glucoseTextColor)
             case .chart,
-                 .glucose:
+                 .glucose,
+                 .glucoseBobble:
                 model.glucoseWithArrowText
             }
         }
@@ -369,7 +546,8 @@ struct ComplicationCornerLabel: View {
                     : "COB \(model.cobText) · \(model.glucoseText)"
             )
         case .chart,
-             .glucose:
+             .glucose,
+             .glucoseBobble:
             Text(model.cornerText)
         case .loop:
             Text("Loop \(model.loopTimeText)")
@@ -383,7 +561,8 @@ struct ComplicationRectangularContent: View {
     var body: some View {
         Group {
             switch model.kind {
-            case .glucose:
+            case .glucose,
+                 .glucoseBobble:
                 glucose
             case .gauge:
                 gauge
@@ -531,6 +710,7 @@ struct ComplicationInlineContent: View {
         case .chart,
              .gauge,
              .glucose,
+             .glucoseBobble,
              .loop:
             return model.isStale
                 ? "\(model.glucoseText) · \(model.ageText) ago"

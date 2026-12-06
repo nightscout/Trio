@@ -36,6 +36,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     var complicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
     var complicationColorMode: WatchComplicationColorMode = WatchComplicationDefaults.colorMode
     var complicationRingStops: [ComplicationRingStop] = []
+    var complicationBobbleShowsAge: Bool = WatchComplicationDefaults.bobbleShowsAge
 
     // Forecast options
     var showForecast: Bool = false
@@ -96,6 +97,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
             lhs.complicationStaleMinutes == rhs.complicationStaleMinutes &&
             lhs.complicationColorMode == rhs.complicationColorMode &&
             lhs.complicationRingStops == rhs.complicationRingStops &&
+            lhs.complicationBobbleShowsAge == rhs.complicationBobbleShowsAge &&
             lhs.showForecast == rhs.showForecast &&
             lhs.isForecastCone == rhs.isForecastCone &&
             lhs.forecastStartDate == rhs.forecastStartDate &&
@@ -137,6 +139,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         hasher.combine(complicationStaleMinutes)
         hasher.combine(complicationColorMode)
         hasher.combine(complicationRingStops)
+        hasher.combine(complicationBobbleShowsAge)
         hasher.combine(showForecast)
         hasher.combine(isForecastCone)
         hasher.combine(watchSensorConfiguration)

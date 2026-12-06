@@ -14,6 +14,9 @@ struct WatchConfigAppleWatchView: BaseView {
     static let colorModeHint = String(
         localized: "Color: the glucose number uses the same colors as the Trio app on your iPhone.\n\nMonochrome: the glucose number is white. This can be easier to read in the dark.\n\nThe ring and the chart line always keep their colors. Small text, like the trend arrow, is always white."
     )
+    static let glucoseBobbleHint = String(
+        localized: "Trio Glucose Bobble shows the glucose inside the ring of Trio's glucose bobble, with the trend arrow in a gap in the ring. Under the glucose it shows how long ago the reading was taken and, when Small Line is Delta, the delta. Color Mode and Mark Stale After apply as for the other complications."
+    )
     static let contactImageHint = String(
         localized: "Use this when the Trio complications fall behind. Your watch only lets complications update a few times an hour, so they can show old numbers. The Contact Image does not have this limit: it changes with every new reading.\n\nTrio draws your data into the photo of a contact on your iPhone. You pick what it shows, like glucose, trend, IOB, COB or the last loop. Add that contact to a watch face with the Contacts complication."
     )
@@ -49,7 +52,8 @@ struct WatchConfigAppleWatchView: BaseView {
                 cornerValue: state.complicationCornerValue,
                 secondaryValue: state.complicationSecondaryValue,
                 staleMinutes: state.complicationStaleMinutes,
-                colorMode: state.complicationColorMode
+                colorMode: state.complicationColorMode,
+                bobbleShowsAge: state.complicationBobbleShowsAge
             ),
             ringStops: state.complicationRingStops
         )
@@ -234,6 +238,17 @@ struct WatchConfigAppleWatchView: BaseView {
                         miniHint: String(localized: "Glucose number in color or in white."),
                         label: String(localized: "Color Mode"),
                         hint: Self.colorModeHint
+                    )
+                }
+            }.listRowBackground(Color.chart)
+
+            Section(header: Text("Trio Glucose Bobble")) {
+                VStack {
+                    Toggle("Show Reading Age", isOn: $state.complicationBobbleShowsAge).padding(.top)
+                    hintRow(
+                        miniHint: String(localized: "Options for the Trio Glucose Bobble complication."),
+                        label: String(localized: "Trio Glucose Bobble"),
+                        hint: Self.glucoseBobbleHint
                     )
                 }
             }.listRowBackground(Color.chart)

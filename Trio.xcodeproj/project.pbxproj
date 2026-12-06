@@ -344,6 +344,8 @@
 				Sources/Models/TempTargetPresetWatch.swift,
 				Sources/Models/WatchComplicationValue.swift,
 				Sources/Models/WatchMessageKeys.swift,
+				Sources/Services/ContactImage/GlucoseBobbleContactView.swift,
+				Sources/Views/GlucoseTrendTriangle.swift,
 			);
 			target = BDFF797B2D25AA870016C40C /* Trio Watch App */;
 		};
@@ -355,6 +357,8 @@
 				Sources/Helpers/Formatters.swift,
 				Sources/Localizations/Main/Localizable.xcstrings,
 				Sources/Models/WatchComplicationValue.swift,
+				Sources/Services/ContactImage/GlucoseBobbleContactView.swift,
+				Sources/Views/GlucoseTrendTriangle.swift,
 			);
 			target = BD8207C22D2B42E50023339D /* Trio Watch Complication Extension */;
 		};

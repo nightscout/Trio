@@ -67,6 +67,7 @@ import WidgetKit
     var complicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
     var complicationColorMode: WatchComplicationColorMode = WatchComplicationDefaults.colorMode
     var complicationRingStops: [ComplicationRingStop] = []
+    var complicationBobbleShowsAge = WatchComplicationDefaults.bobbleShowsAge
     var lowGlucoseLimit: Double?
     var highGlucoseLimit: Double?
 
@@ -834,6 +835,10 @@ import WidgetKit
             complicationRingStops = stops.compactMap(ComplicationRingStop.init(payload:))
         }
 
+        if let showsAge = message[WatchMessageKeys.complicationBobbleShowsAge] as? Bool {
+            complicationBobbleShowsAge = showsAge
+        }
+
         if let low = (message[WatchMessageKeys.lowGlucoseLimit] as? NSNumber)?.doubleValue {
             lowGlucoseLimit = low
         }
@@ -1063,6 +1068,7 @@ extension WatchState {
         complicationStaleMinutes = saved.staleMinutes
         complicationColorMode = saved.colorMode ?? WatchComplicationDefaults.colorMode
         complicationRingStops = saved.ringStops ?? []
+        complicationBobbleShowsAge = saved.showsBobbleAge
         lowGlucoseLimit = saved.limits?.lowerBound
         highGlucoseLimit = saved.limits?.upperBound
         lastSavedComplicationState = saved
@@ -1106,6 +1112,7 @@ extension WatchState {
             secondaryValue: complicationSecondaryValue,
             staleMinutes: complicationStaleMinutes,
             colorMode: complicationColorMode,
+            bobbleShowsAge: complicationBobbleShowsAge,
             units: glucoseRange.isMmol ? GlucoseUnits.mmolL.rawValue : GlucoseUnits.mgdL.rawValue,
             glucoseValue: glucoseValue,
             history: complicationHistory(until: readingDate),
