@@ -55,6 +55,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     private var pumpEventsTask: Task<Void, Never>?
 
     @Persisted(key: "BaseDeviceDataManager.lastEventDate") var lastEventDate: Date? = nil
+    @SyncAccess(lock: accessLock) private var lastPumpEventQueryStart: Date? = nil
     @SyncAccess(lock: accessLock) @Persisted(key: "BaseDeviceDataManager.lastHeartBeatTime") var lastHeartBeatTime: Date =
         .distantPast
 
@@ -71,6 +72,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     var pumpManager: PumpManagerUI? {
         didSet {
+            lastPumpEventQueryStart = nil
             if let oldValue = oldValue {
                 trioAlertManager?.unregister(managerIdentifier: oldValue.pluginIdentifier)
             }
@@ -566,6 +568,7 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     ) {
         dispatchPrecondition(condition: .onQueue(processQueue))
 
+        let coveredSince = lastPumpEventQueryStart
         pumpEventsTask = Task { [previousBatch = pumpEventsTask] in
             await previousBatch?.value
             do {
@@ -578,9 +581,12 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
                 debug(.pump, "Storing \(events.count) new pump events")
                 let purgedUploadedIds = try await pumpHistoryStorage.storePumpEvents(
                     events,
-                    replacePendingEvents: replacePendingEvents
+                    replacePendingEvents: replacePendingEvents,
+                    coveredSince: coveredSince
                 )
-                lastEventDate = events.last?.date
+                if let queryDate = Self.pumpEventQueryDate(after: events) {
+                    lastEventDate = queryDate
+                }
                 completion(nil)
                 // the pump withdrew these events; remove their NS treatments
                 if !purgedUploadedIds.isEmpty, let nightscoutManager = resolver?.resolve(NightscoutManager.self) {
@@ -631,7 +637,17 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     }
 
     func startDateToFilterNewPumpEvents(for _: PumpManager) -> Date {
-        lastEventDate?.addingTimeInterval(-15.minutes.timeInterval) ?? Date().addingTimeInterval(-2.hours.timeInterval)
+        let startDate = lastEventDate?.addingTimeInterval(-15.minutes.timeInterval) ??
+            Date().addingTimeInterval(-2.hours.timeInterval)
+        lastPumpEventQueryStart = startDate
+        return startDate
+    }
+
+    /// LoopKit DoseStore rule: advance only on finalized events, never past the earliest pending one
+    static func pumpEventQueryDate(after events: [NewPumpEvent]) -> Date? {
+        guard let lastFinalDate = events.filter({ $0.dose?.isMutable != true }).map(\.date).max() else { return nil }
+        let firstMutableDate = events.filter({ $0.dose?.isMutable == true }).map(\.date).min()
+        return min(firstMutableDate ?? lastFinalDate, lastFinalDate)
     }
 }
 
