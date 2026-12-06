@@ -93,17 +93,12 @@ extension View {
         let host = resolver.resolve(SmartwatchHost.self)!
         return self
             .sheet(item: sheet) { item in
-                SmartwatchViewControllerView { completionDelegate in
+                SmartwatchPluginSheet(close: { sheet.wrappedValue = nil }) { close in
                     switch item {
-                    case let .setup(identifier):
-                        host.setupViewController(for: identifier, completionDelegate: completionDelegate)
-                    case .settings:
-                        host.settingsViewController(completionDelegate: completionDelegate)
+                    case let .setup(identifier): host.setupView(for: identifier, onDismiss: close)
+                    case .settings: host.settingsView(onDismiss: close)
                     }
-                } onComplete: {
-                    sheet.wrappedValue = nil
                 }
-                .ignoresSafeArea()
                 .interactiveDismissDisabled()
             }
             .onReceive(host.smartwatchManagerChanged.receive(on: DispatchQueue.main)) { _ in
@@ -112,36 +107,28 @@ extension View {
     }
 }
 
-/// Hosts a plugin's setup or settings view controller and closes the sheet when
-/// the plugin reports it is done.
-private struct SmartwatchViewControllerView: UIViewControllerRepresentable {
-    let makeViewController: @MainActor(CompletionDelegate) -> UIViewController?
-    let onComplete: () -> Void
+/// The plugin's setup or settings view in Trio's navigation, in which the plugin
+/// pushes its own screens. Made once, when the sheet appears, so the plugin's
+/// state survives Trio redrawing the screen behind it.
+private struct SmartwatchPluginSheet: View {
+    let close: () -> Void
+    let makeView: @MainActor(@escaping () -> Void) -> AnyView?
+    @State private var view: AnyView?
+    @State private var isMade = false
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onComplete: onComplete)
-    }
-
-    func makeUIViewController(context: Context) -> UIViewController {
-        guard let viewController = makeViewController(context.coordinator) else {
-            // Set up without user interaction, or nothing to show.
-            DispatchQueue.main.async(execute: onComplete)
-            return UIViewController()
-        }
-        return viewController
-    }
-
-    func updateUIViewController(_: UIViewController, context _: Context) {}
-
-    final class Coordinator: CompletionDelegate {
-        let onComplete: () -> Void
-
-        init(onComplete: @escaping () -> Void) {
-            self.onComplete = onComplete
-        }
-
-        func completionNotifyingDidComplete(_: CompletionNotifying) {
-            DispatchQueue.main.async(execute: onComplete)
+    var body: some View {
+        NavigationStack {
+            if let view {
+                view
+            } else {
+                // Until it is made, or for an unknown plugin or no watch: nothing to show.
+                Color.clear.onAppear {
+                    guard !isMade else { return }
+                    isMade = true
+                    view = makeView(close)
+                    if view == nil { DispatchQueue.main.async(execute: close) }
+                }
+            }
         }
     }
 }

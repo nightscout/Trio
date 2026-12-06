@@ -6,6 +6,7 @@ import LoopKitUI
 import LupedSmartwatchKit
 import LupedSmartwatchKitUI
 import os
+import struct SwiftUI.AnyView
 import Swinject
 
 /// A watch plugin Trio can host. Trio links its plugins statically.
@@ -41,11 +42,11 @@ protocol SmartwatchHost: AnyObject {
     var smartwatchManagerChanged: AnyPublisher<Void, Never> { get }
     var availableSmartwatchManagers: [SmartwatchManagerDescriptor] { get }
 
-    @MainActor func setupViewController(
-        for identifier: String,
-        completionDelegate: CompletionDelegate?
-    ) -> UIViewController?
-    @MainActor func settingsViewController(completionDelegate: CompletionDelegate?) -> UIViewController?
+    /// The plugin's setup view for a new watch, shown in Trio's navigation;
+    /// `nil` for an unknown plugin. `onDismiss` closes it.
+    @MainActor func setupView(for identifier: String, onDismiss: @escaping () -> Void) -> AnyView?
+    /// The watch's settings view, shown in Trio's navigation; `nil` without a watch.
+    @MainActor func settingsView(onDismiss: @escaping () -> Void) -> AnyView?
 
     /// Offers a URL Trio doesn't handle itself, such as a companion app's callback.
     @MainActor func handle(_ url: URL) -> Bool
@@ -171,39 +172,24 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
 
     // MARK: - Setup and settings
 
-    @MainActor func setupViewController(
-        for identifier: String,
-        completionDelegate: CompletionDelegate?
-    ) -> UIViewController? {
+    @MainActor func setupView(for identifier: String, onDismiss: @escaping () -> Void) -> AnyView? {
         guard let managerType = SmartwatchPlugin.managerType(for: identifier) else { return nil }
-        let result = managerType.setupViewController(
-            bluetoothProvider: deviceDataManager.bluetoothManager,
-            displayGlucosePreference: displayGlucosePreference(),
-            colorPalette: .default,
-            allowDebugFeatures: false
-        )
-        switch result {
-        case var .userInteractionRequired(viewController):
-            viewController.smartwatchManagerOnboardingDelegate = self
-            viewController.completionDelegate = completionDelegate
-            return viewController
-        case let .createdAndOnboarded(manager):
-            smartwatchManagerOnboarding(didCreateSmartwatchManager: manager)
-            smartwatchManagerOnboarding(didOnboardSmartwatchManager: manager)
-            return nil
-        }
+        return managerType.setupView(context: uiContext(), didCreate: { [weak self] manager in
+            self?.smartwatchManagerCreated(manager)
+        }, onDismiss: onDismiss)
     }
 
-    @MainActor func settingsViewController(completionDelegate: CompletionDelegate?) -> UIViewController? {
-        guard let manager = smartwatchManager else { return nil }
-        var viewController = manager.settingsViewController(
+    @MainActor func settingsView(onDismiss: @escaping () -> Void) -> AnyView? {
+        smartwatchManager?.settingsView(context: uiContext(), onDismiss: onDismiss)
+    }
+
+    private func uiContext() -> SmartwatchManagerUIContext {
+        SmartwatchManagerUIContext(
             bluetoothProvider: deviceDataManager.bluetoothManager,
             displayGlucosePreference: displayGlucosePreference(),
             colorPalette: .default,
             allowDebugFeatures: false
         )
-        viewController.completionDelegate = completionDelegate
-        return viewController
     }
 
     private func displayGlucosePreference() -> DisplayGlucosePreference {
@@ -797,17 +783,14 @@ extension BaseSmartwatchHost {
     func recordRetractedAlert(_: Alert, at _: Date) async throws {}
 }
 
-// MARK: - SmartwatchManagerOnboardingDelegate
+// MARK: - Watch manager setup
 
-extension BaseSmartwatchHost: SmartwatchManagerOnboardingDelegate {
-    func smartwatchManagerOnboarding(didCreateSmartwatchManager manager: SmartwatchManagerUI) {
+extension BaseSmartwatchHost {
+    /// Keeps the watch manager the plugin's setup created, and starts sending to it.
+    @MainActor func smartwatchManagerCreated(_ manager: SmartwatchManagerUI) {
         debug(.watch, "Watch manager \(manager.pluginIdentifier) created")
         smartwatchManager = manager
-    }
-
-    func smartwatchManagerOnboarding(didOnboardSmartwatchManager manager: SmartwatchManagerUI) {
-        debug(.watch, "Watch manager \(manager.pluginIdentifier) onboarded")
-        Task { @MainActor in self.refresh() }
+        refresh()
     }
 }
 
