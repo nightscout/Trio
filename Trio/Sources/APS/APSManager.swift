@@ -532,7 +532,7 @@ final class BaseAPSManager: APSManager, Injectable {
         // basalProfile is empty until therapy settings are first stored. Now the fetch throws if it fails rather than storing a TDD without a scheduled basal which would consecutively lead to a different TDD.
         let basalProfile: [BasalProfileEntry]
         do {
-            basalProfile = try therapyProfileStorage.readLiveSettings()?.basalProfileEntries ?? []
+            basalProfile = try therapyProfileStorage.storedProfiles().activeProfile?.basalProfileEntries ?? []
         } catch {
             throw APSError.apsError(message: "Error determining basal: \(error.localizedDescription)")
         }

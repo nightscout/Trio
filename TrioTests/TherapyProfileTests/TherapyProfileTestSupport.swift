@@ -93,19 +93,6 @@ final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sen
         return profiles
     }
 
-    func readLiveSettings() throws -> TrioTherapyProfile? {
-        if failsToFetch {
-            readFailed = true
-            throw TherapyProfileError.storageFailed
-        }
-        let settings = try base.readLiveSettings()
-        if readFailed {
-            readFailed = false
-            readableAgainHandler?()
-        }
-        return settings
-    }
-
     func onReadableAgain(_ handler: @escaping @Sendable() -> Void) {
         readableAgainHandler = handler
         base.onReadableAgain(handler)
