@@ -65,8 +65,8 @@ extension BaseSmartwatchHost {
         // check (20 % within 6 minutes) is for remote commands and Shortcuts, which
         // can arrive late or twice from someone who can't see what was just given;
         // like Trio's Apple Watch app, a watch bolus goes without it. With it, a
-        // small bolus for more carbs was refused after almost every SMB. A window
-        // starting now leaves that check nothing to count.
+        // small bolus for more carbs was refused after almost every SMB. So the watch
+        // gets `validateLimits`, as Trio's Apple Watch does.
         //
         // What stands in for it no longer runs here but in each watch plugin, with
         // its own checks and limits. Luped: the bolus was confirmed on the watch
@@ -80,9 +80,7 @@ extension BaseSmartwatchHost {
         // for that freshness and pacing; here it keeps Max Bolus, Max IOB, one bolus
         // at a time and a truthful outcome.
         do {
-            if case let .rejected(reason) = try await bolusSafetyValidator
-                .validate(bolusAmount: Decimal(rounded), lookbackStart: Date())
-            {
+            if case let .rejected(reason) = bolusSafetyValidator.validateLimits(bolusAmount: Decimal(rounded)) {
                 log(manager, .error, "Bolus request rejected by Trio's bolus safety checks: \(reason)")
                 throw Self.bolusError(for: reason)
             }
