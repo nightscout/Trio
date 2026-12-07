@@ -233,7 +233,7 @@ struct ComplicationModel {
 
     static func bobbleAge(from reading: Date, at reference: Date) -> String {
         let minutes = max(0, Int(reference.timeIntervalSince(reading) / 60))
-        if minutes < 1 { return String(localized: "NOW", comment: "Glucose Bobble reading age under one minute") }
+        if minutes < 1 { return String(localized: "<1m", comment: "Glucose Bobble reading age under one minute, as Trio's app shows it") }
         if minutes < 60 { return String(localized: "\(minutes)m", comment: "Glucose Bobble reading age in minutes") }
         if minutes < 24 * 60 { return String(localized: "\(minutes / 60)h", comment: "Glucose Bobble reading age in hours") }
         return String(localized: "\(minutes / (24 * 60))d", comment: "Glucose Bobble reading age in days")

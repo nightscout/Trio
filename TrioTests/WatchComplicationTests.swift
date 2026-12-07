@@ -640,15 +640,15 @@ import WatchConnectivity
         func age(_ seconds: TimeInterval) -> String {
             ComplicationModel.bobbleAge(from: now, at: now.addingTimeInterval(seconds))
         }
-        #expect(age(0) == "NOW")
-        #expect(age(59) == "NOW")
+        #expect(age(0) == "<1m")
+        #expect(age(59) == "<1m")
         #expect(age(60) == "1m")
         #expect(age(59 * 60) == "59m")
         #expect(age(60 * 60) == "1h")
         #expect(age(3 * 3600 + 59 * 60) == "3h")
         #expect(age(24 * 3600) == "1d")
         #expect(age(48 * 3600) == "2d")
-        #expect(age(-300) == "NOW")
+        #expect(age(-300) == "<1m")
     }
 
     @Test("The Bobble age shows unless it is a placeholder or switched off") func bobbleAgeText() {
