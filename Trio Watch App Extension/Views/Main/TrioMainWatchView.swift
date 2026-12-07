@@ -291,7 +291,8 @@ struct TrioMainWatchView: View {
     private func updateRotation(for trend: String?) {
         switch trend {
         case "DoubleUp",
-             "SingleUp":
+             "SingleUp",
+             "TripleUp":
             rotationDegrees = -90
         case "FortyFiveUp":
             rotationDegrees = -45
@@ -300,7 +301,8 @@ struct TrioMainWatchView: View {
         case "FortyFiveDown":
             rotationDegrees = 45
         case "DoubleDown",
-             "SingleDown":
+             "SingleDown",
+             "TripleDown":
             rotationDegrees = 90
         default:
             rotationDegrees = 0
