@@ -441,29 +441,27 @@ struct CircleShape: View {
 }
 
 struct TriangleShape: View {
+    @Environment(\.colorScheme) var colorScheme
+
     let color: Color
     var cutouts = 0
 
     var body: some View {
-        Group {
-            if cutouts > 0 {
-                CutArrow(cutouts: cutouts).fill(color, style: FillStyle(eoFill: true))
-            } else {
-                Triangle().fill(color)
-            }
-        }
-        .frame(width: 35, height: 35)
-        .rotationEffect(.degrees(90))
-        .offset(x: 85)
+        Triangle().fill(color)
+            // in the background's color, so the sensor arc and the glow don't shine through
+            .overlay { CutArrow(cutouts: cutouts).fill(colorScheme == .dark ? Color.bgDarkBlue : Color(.systemGray6)) }
+            .frame(width: 35, height: 35)
+            .rotationEffect(.degrees(90))
+            .offset(x: 85)
     }
 }
 
-/// `Triangle` with one (double) or two (triple) smaller arrows cut out of it.
+/// The one (double) or two (triple) smaller arrows laid on `Triangle`.
 struct CutArrow: Shape {
     let cutouts: Int
 
     func path(in rect: CGRect) -> Path {
-        var path = Triangle().path(in: rect)
+        var path = Path()
         let x = rect.midX
         func hole(tip: CGFloat, base: CGFloat, halfWidth: CGFloat) {
             path.move(to: CGPoint(x: x, y: rect.minY + rect.height * tip))
@@ -473,7 +471,7 @@ struct CutArrow: Shape {
         }
         if cutouts == 1 {
             hole(tip: 21 / 35, base: 27.5 / 35, halfWidth: 5 / 35)
-        } else {
+        } else if cutouts == 2 {
             hole(tip: 19.5 / 35, base: 23.5 / 35, halfWidth: 3.5 / 35)
             hole(tip: 25 / 35, base: 29.5 / 35, halfWidth: 5.5 / 35)
         }
