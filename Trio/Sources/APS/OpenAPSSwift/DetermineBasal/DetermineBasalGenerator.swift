@@ -79,7 +79,11 @@ enum DeterminationGenerator {
             trioCustomOrefVariables: trioCustomOrefVariables,
             currentTime: currentTime
         )
-        determination?.rate = determination?.rate.map(TempBasalFunctions.roundRate)
+        // read into a local first: assigning `determination?.rate` from an expression that reads
+        // `determination` overlaps the write access the optional chain opens
+        if let rate = determination?.rate {
+            determination?.rate = TempBasalFunctions.roundRate(rate)
+        }
         return determination
     }
 
