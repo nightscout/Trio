@@ -1148,6 +1148,30 @@
     "This is the rate of rise per 5 minutes, measured over the last 15 minutes. Fires when glucose rises at least this fast." : {
 
     },
+    "%@ cannot be activated again until it is edited: %@" : {
+
+    },
+    "%@ cannot be activated. This start will not switch until it is edited." : {
+
+    },
+    "Cannot be activated: %@" : {
+
+    },
+    "Cannot be switched back to after another profile is activated: %@" : {
+
+    },
+    "Profiles Need Attention" : {
+
+    },
+    "Some basal rates of this schedule are above the max basal rate or are not rates your pump supports. Each is shown as the nearest rate that can be saved. Check them before you save." : {
+
+    },
+    "These profiles cannot be activated until they are edited: %@. Open Therapy Profiles to see why." : {
+
+    },
+    "These profiles have basal rates above %@ U/hr and cannot be activated until they are edited: %@." : {
+
+    },
     " " : {
       "localizations" : {
         "bg" : {
@@ -1807,7 +1831,6 @@
       }
     },
     " %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -8043,6 +8066,9 @@
         }
       }
     },
+    "%.2f U" : {
+      "comment" : "Insulin amount in units in the meal-time reminder summary"
+    },
     "%@" : {
       "comment" : "Info message\nunits",
       "localizations" : {
@@ -8606,6 +8632,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@ starts"
+          }
+        }
+      }
+    },
+    "%@ · loop %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · loop %2$@"
           }
         }
       }
@@ -9311,6 +9347,16 @@
     },
     "%@ ago" : {
       "comment" : "Accessibility: elapsed time; %@ is a duration like \"1 hour, 59 minutes\". Word it so %@ stays unchanged (German: \"%@ her\")."
+    },
+    "%@ ago · loop %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ ago · loop %2$@"
+          }
+        }
+      }
     },
     "%@ already starts %@." : {
       "localizations" : {
@@ -10795,15 +10841,6 @@
         }
       }
     },
-    "%@: each entry needs a start time and a value." : {
-
-    },
-    "Invalid value %@." : {
-
-    },
-    "Unknown glucose units %@." : {
-
-    },
     "%@ is used by 1 scheduled switch, which will be removed." : {
 
     },
@@ -11069,6 +11106,16 @@
         }
       }
     },
+    "%@ starts %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ starts %2$@ %3$@"
+          }
+        }
+      }
+    },
     "%@ starts every %@ and stays active until the next scheduled start." : {
       "localizations" : {
         "en" : {
@@ -11089,49 +11136,6 @@
         }
       }
     },
-    "%@ Trio imports its values as the Default profile." : {
-
-    },
-    "The active Nightscout profile %@ can not be imported: %@" : {
-
-    },
-    "Trio keeps at most %lld profiles." : {
-
-    },
-    "Glucose Targets: each entry needs a start time, a low and a high value." : {
-
-    },
-    "Invalid start time %@." : {
-
-    },
-    "Some Profiles Were Not Imported" : {
-
-    },
-    "The Default profile takes the values of the active profile %@." : {
-
-    },
-    "The profile could not be read." : {
-
-    },
-    "Trio imported the other profiles. You can create the missing ones later in Settings > Therapy > Therapy Profiles." : {
-
-    },
-    "%lld scheduled switches could not be read." : {
-
-    },
-    "%@ starts %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ starts %2$@ %3$@"
-          }
-        }
-      }
-    },
-    "Its profile was not imported." : {
-
-    },
     "%@ to below %@" : {
       "localizations" : {
         "en" : {
@@ -11141,6 +11145,9 @@
           }
         }
       }
+    },
+    "%@ Trio imports its values as the Default profile." : {
+
     },
     "%@-%@" : {
       "localizations" : {
@@ -11413,6 +11420,9 @@
           }
         }
       }
+    },
+    "%@: each entry needs a start time and a value." : {
+
     },
     "%@: start times must be in ascending order." : {
 
@@ -13428,6 +13438,7 @@
       }
     },
     "%lld g" : {
+      "comment" : "Carb amount in grams in the meal-time reminder summary",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -13948,6 +13959,7 @@
       }
     },
     "%lld min" : {
+      "comment" : "Watch: age of the shown glucose reading",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -14078,6 +14090,9 @@
       }
     },
     "%lld of %lld characters" : {
+
+    },
+    "%lld scheduled switches could not be read." : {
 
     },
     "%lld starts paused." : {
@@ -35492,6 +35507,9 @@
         }
       }
     },
+    "Add Preset" : {
+
+    },
     "Add Preset or Override by tapping 'Add Override +' in the top right-hand corner of the screen." : {
       "localizations" : {
         "bg" : {
@@ -39460,6 +39478,9 @@
           }
         }
       }
+    },
+    "Adjustments:" : {
+
     },
     "Advanced" : {
       "extractionState" : "manual",
@@ -62599,6 +62620,9 @@
         }
       }
     },
+    "BG" : {
+
+    },
     "BGI" : {
       "localizations" : {
         "bg" : {
@@ -67878,6 +67902,9 @@
           }
         }
       }
+    },
+    "Bolus, carb and meal entries, overrides and temp targets." : {
+
     },
     "Bolus/Basal %" : {
       "localizations" : {
@@ -81772,6 +81799,12 @@
         }
       }
     },
+    "Choose which actions can be started from the Apple Watch. Actions the selected mode does not allow are hidden on the watch and rejected by Trio." : {
+
+    },
+    "Choose which actions can be started from the Apple Watch. See hint for more details." : {
+
+    },
     "Choose which datafield to support. Can be used independently of watchface selection." : {
       "localizations" : {
         "bg" : {
@@ -83481,6 +83514,9 @@
         }
       }
     },
+    "COB %@" : {
+
+    },
     "COBpredBG" : {
       "localizations" : {
         "bg" : {
@@ -84004,6 +84040,10 @@
         }
       }
     },
+    "Color: the glucose number uses the same colors as the Trio app on your iPhone.\n\nMonochrome: the glucose number is white. This can be easier to read in the dark.\n\nThe ring and the chart line always keep their colors. Small text, like the trend arrow, is always white." : {
+      "comment" : "The description of the color mode setting for watch complications.",
+      "isCommentAutoGenerated" : true
+    },
     "Combined score" : {
       "comment" : "Sum of the weighted GRI components before applying the cap."
     },
@@ -84140,6 +84180,9 @@
           }
         }
       }
+    },
+    "Companion (Default):" : {
+
     },
     "complete" : {
       "comment" : "Accessibility: onboarding chapter complete",
@@ -84402,6 +84445,12 @@
           }
         }
       }
+    },
+    "Complication Previews" : {
+
+    },
+    "Complication Settings" : {
+
     },
     "Cone" : {
       "localizations" : {
@@ -90479,6 +90528,12 @@
         }
       }
     },
+    "Corner Label" : {
+
+    },
+    "Corner Label is the curved text on Trio Glucose corner slots." : {
+
+    },
     "Could not access documents directory" : {
       "localizations" : {
         "bg" : {
@@ -91942,6 +91997,9 @@
           }
         }
       }
+    },
+    "Critical Alerts on Watch" : {
+
     },
     "Crying" : {
       "comment" : "Name of a sound file that plays a crying sound.",
@@ -93533,6 +93591,9 @@
           }
         }
       }
+    },
+    "Curved text on Trio Glucose corner slots." : {
+
     },
     "Custom" : {
       "comment" : "Custom temp target",
@@ -121122,6 +121183,10 @@
     "Each scheduled switch needs its own id." : {
 
     },
+    "Eating now" : {
+      "comment" : "Text for the \"Eating now\" button on the meal-time reminder countdown alert.",
+      "isCommentAutoGenerated" : true
+    },
     "Edge" : {
       "localizations" : {
         "bg" : {
@@ -124452,6 +124517,9 @@
           }
         }
       }
+    },
+    "Enable Meal-Time Reminder Option" : {
+
     },
     "Enable Quick-Pick Treatments" : {
       "comment" : "Label for the hint displayed in the settings.",
@@ -128652,6 +128720,9 @@
           }
         }
       }
+    },
+    "Enabling this option adds a \"Remind Me to Eat\" row to the bolus calculator. When enabled for a meal, it lets you set a timer based on your configured presets." : {
+
     },
     "Enabling this setting adds a \"Reduced Bolus\" option to the bolus calculator. Once this feature is enabled, a percentage setting will appear for you to select." : {
       "localizations" : {
@@ -150792,6 +150863,9 @@
         }
       }
     },
+    "Glucose and trend. Small Line sits under the glucose on circular slots, Corner Label on corners." : {
+      "comment" : "Description of the glucose watch complication"
+    },
     "Glucose App Badge" : {
       "localizations" : {
         "bg" : {
@@ -153287,6 +153361,9 @@
         }
       }
     },
+    "Glucose inside a ring that fills from low to high. Rectangular slots add Small Line, IOB and COB." : {
+      "comment" : "Description of the glucose ring watch complication"
+    },
     "Glucose is stale for calibration" : {
       "localizations" : {
         "bg" : {
@@ -153813,6 +153890,12 @@
           }
         }
       }
+    },
+    "Glucose number in color or in white." : {
+
+    },
+    "Glucose on the Watch" : {
+
     },
     "Glucose out of range: %@." : {
       "localizations" : {
@@ -155263,6 +155346,9 @@
         }
       }
     },
+    "Glucose Targets: each entry needs a start time, a low and a high value." : {
+
+    },
     "Glucose trace WILL NOT be affected by any insulin or carb entries." : {
       "localizations" : {
         "bg" : {
@@ -156188,6 +156274,9 @@
         }
       }
     },
+    "Glucose, the Small Line and IOB next to the last three hours of readings. Rectangular slots only." : {
+      "comment" : "Description of the glucose chart watch complication"
+    },
     "Glucose, Trend, Delta" : {
       "comment" : "Live Activity widget icon label for Glucose, Trend, Delta",
       "localizations" : {
@@ -156734,6 +156823,10 @@
           }
         }
       }
+    },
+    "Grace period" : {
+      "comment" : "Text displayed in a notification when a sensor is in the grace period.",
+      "isCommentAutoGenerated" : true
     },
     "Gradient Purple = As readings approach and exceed above target, they become more purple." : {
       "localizations" : {
@@ -173327,6 +173420,9 @@
         }
       }
     },
+    "Insulin on board first, with COB and glucose alongside. Fixed layout; only Mark Stale After applies." : {
+      "comment" : "Description of the insulin on board watch complication"
+    },
     "Insulin Peak Time" : {
       "comment" : "Insulin Peak Time",
       "localizations" : {
@@ -176126,6 +176222,9 @@
         }
       }
     },
+    "Invalid start time %@." : {
+
+    },
     "Invalid URL" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -176262,6 +176361,9 @@
           }
         }
       }
+    },
+    "Invalid value %@." : {
+
     },
     "IOB" : {
       "localizations" : {
@@ -176519,6 +176621,19 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "IOB（體內胰島素）"
+          }
+        }
+      }
+    },
+    "IOB %@" : {
+
+    },
+    "IOB %@ · COB %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "IOB %1$@ · COB %2$@"
           }
         }
       }
@@ -178094,6 +178209,9 @@
         }
       }
     },
+    "Its profile was not imported." : {
+
+    },
     "Its Widget Configuration lets you set the size of the glucose reading." : {
 
     },
@@ -179038,6 +179156,10 @@
           }
         }
       }
+    },
+    "Last loop" : {
+      "comment" : "A label displayed under the time of the last loop.",
+      "isCommentAutoGenerated" : true
     },
     "last loop %@" : {
       "comment" : "Accessibility: loop age",
@@ -187729,6 +187851,22 @@
         }
       }
     },
+    "Loop" : {
+
+    },
+    "Loop –" : {
+      "comment" : "Watch: the phone's last loop is not known"
+    },
+    "Loop %@" : {
+      "comment" : "A label that displays the time of the last loop.",
+      "isCommentAutoGenerated" : true
+    },
+    "Loop %lld min" : {
+      "comment" : "Watch: minutes since the phone's last loop"
+    },
+    "Loop Age" : {
+      "comment" : "Minutes since the last loop"
+    },
     "Loop at %@ failed." : {
       "localizations" : {
         "bg" : {
@@ -194593,6 +194731,12 @@
         }
       }
     },
+    "Mark Stale After" : {
+
+    },
+    "Mark Stale After applies to every complication: once the reading is older than this, the glucose shows -- with the reading's age, and IOB and COB show -- when the loop has not run within that time.\n\nComplications can fall behind the phone, sometimes by a lot: with the watch app closed, watchOS limits how often they refresh. The Contact Image updates with every reading, so use it if you want every reading on your watch face." : {
+
+    },
     "Marks when a short-term temporary glucose target is or was active, (potentially) altering when or how much insulin is delivered." : {
       "localizations" : {
         "bg" : {
@@ -201310,6 +201454,17 @@
         }
       }
     },
+    "Meal-Time Reminder" : {
+      "comment" : "A label displayed above the meal-time reminder lead time field.",
+      "isCommentAutoGenerated" : true
+    },
+    "Meal-Time Reminder Presets" : {
+
+    },
+    "Meal-time reminder: %lld min" : {
+      "comment" : "A prefix that is added to a meal note to record the meal-time reminder lead time. The argument is the number of minutes.",
+      "isCommentAutoGenerated" : true
+    },
     "Meals" : {
       "comment" : "History Mode\nTitle for meal-related statistics",
       "localizations" : {
@@ -203954,7 +204109,7 @@
       }
     },
     "min" : {
-      "comment" : "Minutes abbreviation",
+      "comment" : "Minutes abbreviation\nUnits for meal-time reminder lead time",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -211898,6 +212053,9 @@
         }
       }
     },
+    "no data" : {
+
+    },
     "No data." : {
       "localizations" : {
         "bg" : {
@@ -215335,6 +215493,9 @@
         }
       }
     },
+    "No treatments, overrides or temp targets. Alerts can still be snoozed from the watch." : {
+
+    },
     "No URL available" : {
       "localizations" : {
         "bg" : {
@@ -216938,6 +217099,9 @@
           }
         }
       }
+    },
+    "Not allowed by the Watch Usage Mode in Trio settings." : {
+      "comment" : "Failure message sent to watch when the watch usage mode does not allow the requested action"
     },
     "not complete" : {
       "comment" : "Accessibility: onboarding chapter not complete",
@@ -220994,6 +221158,9 @@
     },
     "Notes carry the state name the CGM itself uses, such as sensorFailed or warmup. Each state is noted once, and a state that returns after usable readings resume is noted again." : {
 
+    },
+    "Nothing" : {
+      "comment" : "Complication slot shows nothing"
     },
     "Nothing is currently running." : {
       "comment" : "No active adjustment to cancel",
@@ -225615,6 +225782,9 @@
       "comment" : "Name of a sound file.",
       "isCommentAutoGenerated" : true
     },
+    "Open CGM Settings" : {
+
+    },
     "Open failed" : {
       "localizations" : {
         "bg" : {
@@ -226396,6 +226566,9 @@
           }
         }
       }
+    },
+    "Open Treatments" : {
+
     },
     "Open Wrapper" : {
       "comment" : "Name of a sound file.",
@@ -228259,6 +228432,9 @@
           }
         }
       }
+    },
+    "Opens the Treatments screen in Trio." : {
+
     },
     "Opt out" : {
       "localizations" : {
@@ -231562,6 +231738,9 @@
         }
       }
     },
+    "Overrides and temp targets only. No bolus, carb or meal entries." : {
+
+    },
     "Overrides and temporary targets are not part of a profile. One that is running stays on and applies on top of the newly active profile." : {
 
     },
@@ -232881,6 +233060,13 @@
         }
       }
     },
+    "Pairing: keep Trio open at the next reading" : {
+      "comment" : "Text displayed in the status bar when the watch is pairing with a CGM.",
+      "isCommentAutoGenerated" : true
+    },
+    "Pairing: keep Trio open, accept the request" : {
+
+    },
     "Pairinginfo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -234105,7 +234291,8 @@
 
     },
     "Paused" : {
-
+      "comment" : "A label displayed in the Lock Screen when a meal-time reminder is paused.",
+      "isCommentAutoGenerated" : true
     },
     "per" : {
       "comment" : "Accessibility: unit separator, as in grams per unit",
@@ -239390,6 +239577,9 @@
         }
       }
     },
+    "Preset %lld" : {
+      "comment" : "Numbered meal-time reminder preset button"
+    },
     "Preset name" : {
       "comment" : "Placeholder for the text field where the user names a report preset.",
       "isCommentAutoGenerated" : true,
@@ -239924,6 +240114,9 @@
           }
         }
       }
+    },
+    "Previews use sample data in your units and follow your complication settings. Add them from the watch face editor under Trio. Corner slots curve the label round the face." : {
+
     },
     "Previous field" : {
       "localizations" : {
@@ -246658,6 +246851,10 @@
         }
       }
     },
+    "Quick buttons for the reminder lead time. Add up to 3 presets, swipe to delete." : {
+      "comment" : "A description of the meal-time reminder presets.",
+      "isCommentAutoGenerated" : true
+    },
     "Quick Pick Treatments" : {
       "comment" : "A label for a button that opens a view that allows users to pick a treatment from their recent entries.",
       "localizations" : {
@@ -248488,6 +248685,9 @@
           }
         }
       }
+    },
+    "Read on Apple Watch" : {
+
     },
     "Read the full release notes" : {
       "comment" : "Link to the complete release notes on GitHub",
@@ -251898,6 +252098,9 @@
           }
         }
       }
+    },
+    "Remind Me to Eat" : {
+
     },
     "Remote Control" : {
       "comment" : "Allow remote control from NS",
@@ -260848,6 +261051,9 @@
         }
       }
     },
+    "Second line on Trio Glucose, Trio Gauge and Trio Chart." : {
+
+    },
     "Secondary Font Size" : {
       "localizations" : {
         "bg" : {
@@ -264540,6 +264746,10 @@
         }
       }
     },
+    "Sensor code needed" : {
+      "comment" : "Text displayed in a watch when the CGM's sensor needs a code to be paired.",
+      "isCommentAutoGenerated" : true
+    },
     "Sensor Ending Soon" : {
       "comment" : "Sensor Ending Soon",
       "extractionState" : "manual",
@@ -264815,6 +265025,10 @@
         }
       }
     },
+    "Sensor expired" : {
+      "comment" : "Text displayed in a notification when a sensor has expired.",
+      "isCommentAutoGenerated" : true
+    },
     "Sensor expires soon" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -264951,6 +265165,10 @@
           }
         }
       }
+    },
+    "Sensor failed" : {
+      "comment" : "Text displayed in a notification when a CGM sensor has failed.",
+      "isCommentAutoGenerated" : true
     },
     "Sensor Footer checksum" : {
       "extractionState" : "manual",
@@ -265225,6 +265443,10 @@
           }
         }
       }
+    },
+    "Sensor issue" : {
+      "comment" : "Text displayed in a notification when a sensor has a temporary issue.",
+      "isCommentAutoGenerated" : true
     },
     "Sensor Lifecycle Scenario" : {
       "localizations" : {
@@ -266042,6 +266264,10 @@
         }
       }
     },
+    "Sensor warmup" : {
+      "comment" : "Text displayed in a notification when a CGM sensor is warming up.",
+      "isCommentAutoGenerated" : true
+    },
     "Sent Reports" : {
 
     },
@@ -266567,6 +266793,9 @@
         }
       }
     },
+    "Set a lead time between bolusing and eating, with an alarm when it is time to eat." : {
+
+    },
     "Set boundaries for insulin delivery and carb entries to help Trio keep you safe." : {
       "localizations" : {
         "bg" : {
@@ -266826,6 +267055,9 @@
           }
         }
       }
+    },
+    "Set how many minutes before eating you want to bolus. The reminder starts off for each meal. Once the bolus is confirmed, an alarm counts down until it is time to eat." : {
+
     },
     "Set limits for each type of macro per meal entry." : {
       "localizations" : {
@@ -269883,6 +270115,9 @@
         }
       }
     },
+    "Show -- once data is older than this. Complications can lag." : {
+
+    },
     "Show All" : {
       "comment" : "Name of the bolus display threshold option that shows all bolus amounts.",
       "localizations" : {
@@ -272379,6 +272614,9 @@
     "Shows Glycemia Risk Index details" : {
       "comment" : "An accessibility hint for the \"GRI\" button that triggers the sheet.",
       "isCommentAutoGenerated" : true
+    },
+    "Shows if Trio is looping. Green: looped in the last 5 minutes. Yellow: up to 10 minutes ago. Red: longer ago. Below is the time of the last loop." : {
+      "comment" : "Description of the loop status watch complication"
     },
     "Shows the COB value calculated by the algorithm at a specific time in the past. These values are snapshots and won’t change if carbs are added or removed after the fact." : {
       "localizations" : {
@@ -275005,6 +275243,12 @@
     },
     "Small" : {
       "comment" : "Live Activity glucose reading font size"
+    },
+    "Small Line" : {
+
+    },
+    "Small Line is the text under the glucose on Trio Glucose circular slots, beside the ring on Trio Gauge rectangular slots, and the second line of Trio Chart. Trio IOB has a fixed layout." : {
+
     },
     "Smaller iPhone Screens" : {
       "comment" : "UI/UX option",
@@ -278953,6 +279197,9 @@
         }
       }
     },
+    "snoozed, %@ remaining" : {
+      "comment" : "Accessibility: alarm snooze; %@ is a duration like \"15 minutes\". Word it so %@ stays unchanged."
+    },
     "snoozed, %d minutes remaining" : {
       "comment" : "Accessibility: alarm snooze",
       "localizations" : {
@@ -279095,9 +279342,6 @@
           }
         }
       }
-    },
-    "Some basal rates of this schedule are not rates your pump supports. Each is shown as the nearest supported rate. Check them before you save." : {
-
     },
     "Some files didn't reach the Trio team's server. Please try again." : {
 
@@ -279491,6 +279735,9 @@
           }
         }
       }
+    },
+    "Some Profiles Were Not Imported" : {
+
     },
     "Some ui element was incorrectly specified" : {
       "extractionState" : "manual",
@@ -280964,6 +281211,9 @@
           }
         }
       }
+    },
+    "Start Meal-Time Reminder" : {
+
     },
     "Start new Profile" : {
       "extractionState" : "manual",
@@ -284407,6 +284657,10 @@
           }
         }
       }
+    },
+    "Stop meal-time reminder" : {
+      "comment" : "A button that stops the meal-time reminder.",
+      "isCommentAutoGenerated" : true
     },
     "Stop override" : {
       "localizations" : {
@@ -294404,6 +294658,9 @@
     "Thank you. Your report ID is %@. Mention it if you ask about this on Discord or Facebook." : {
 
     },
+    "The active Nightscout profile %@ can not be imported: %@" : {
+
+    },
     "The active profile cannot be deleted." : {
 
     },
@@ -296133,6 +296390,9 @@
 
     },
     "The Default profile cannot be renamed." : {
+
+    },
+    "The Default profile takes the values of the active profile %@." : {
 
     },
     "The default setting is based on this calculation:" : {
@@ -299804,6 +300064,9 @@
         }
       }
     },
+    "The profile could not be read." : {
+
+    },
     "The profiles could not be saved, and the pump may still hold the basal rates of profile %@ while Trio uses those of profile %@. Check the basal schedule on the pump." : {
       "localizations" : {
         "en" : {
@@ -301021,6 +301284,9 @@
           }
         }
       }
+    },
+    "The watch’s urgent low alarm sounds through Silent Mode" : {
+
     },
     "The weekday of a scheduled switch must be 1 to 7." : {
 
@@ -312904,6 +313170,48 @@
         }
       }
     },
+    "Time to eat" : {
+
+    },
+    "Time to eat in" : {
+      "comment" : "Title of a countdown timer displayed in an alarm.",
+      "isCommentAutoGenerated" : true
+    },
+    "Time to eat!" : {
+
+    },
+    "Time to eat! You bolused %@ U for %@ g of carbs." : {
+      "comment" : "Text displayed in a local notification when the meal-time reminder fires. The first argument is the bolused insulin amount. The second argument is the amount of carbs to consume.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Time to eat! You bolused %1$@ U for %2$@ g of carbs."
+          }
+        }
+      }
+    },
+    "Time to eat! You bolused %@ U." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Time to eat! You bolused %1$@ U."
+          }
+        }
+      }
+    },
+    "Time to eat! You logged %@ g of carbs." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Time to eat! You logged %1$@ g of carbs."
+          }
+        }
+      }
+    },
     "time unknown" : {
       "comment" : "Accessibility: elapsed time unavailable",
       "extractionState" : "stale",
@@ -313035,6 +313343,10 @@
           }
         }
       }
+    },
+    "Time until you can eat" : {
+      "comment" : "A label describing the countdown timer.",
+      "isCommentAutoGenerated" : true
     },
     "Time-Sensitive" : {
       "localizations" : {
@@ -314371,6 +314683,9 @@
           }
         }
       }
+    },
+    "To bolus anyway, dial crown." : {
+
     },
     "To calculate the maximum SMB allowed based on this setting, use the following formula:" : {
       "localizations" : {
@@ -320572,6 +320887,9 @@
         }
       }
     },
+    "Trio Chart" : {
+      "comment" : "Name of the glucose chart watch complication"
+    },
     "Trio checks your glucose every five minutes and changes your insulin for you. You need a working CGM and a connected pump." : {
       "localizations" : {
         "bg" : {
@@ -321879,6 +322197,12 @@
         }
       }
     },
+    "Trio Gauge" : {
+      "comment" : "Name of the glucose ring watch complication"
+    },
+    "Trio Glucose" : {
+      "comment" : "Name of the glucose watch complication"
+    },
     "Trio has not been able to switch to %@ as scheduled at %@: %@ Open Trio." : {
       "localizations" : {
         "en" : {
@@ -322289,6 +322613,9 @@
         }
       }
     },
+    "Trio imported the other profiles. You can create the missing ones later in Settings > Therapy > Therapy Profiles." : {
+
+    },
     "Trio includes several algorithm settings that allow you to customize the oref algorithm behavior to suit your specific needs." : {
       "localizations" : {
         "bg" : {
@@ -322548,6 +322875,9 @@
           }
         }
       }
+    },
+    "Trio IOB" : {
+      "comment" : "Name of the insulin on board watch complication"
     },
     "Trio is a powerful app that helps you manage your diabetes. Let's get started by setting up a few important parameters that will help Trio work effectively for you." : {
       "localizations" : {
@@ -323199,6 +323529,9 @@
         }
       }
     },
+    "Trio keeps at most %lld profiles." : {
+
+    },
     "Trio leaves your basal alone unless your glucose goes low." : {
       "localizations" : {
         "bg" : {
@@ -323588,6 +323921,9 @@
           }
         }
       }
+    },
+    "Trio Loop" : {
+      "comment" : "Name of the loop status watch complication"
     },
     "Trio may lower or stop your basal insulin when it forecasts you are heading low. It will never give extra insulin to bring a high down.\nTrio does not wait for one set glucose number. It watches your forecast and lowers basal early. While this mode is on, Trio acts as if your Max IOB is 0. Your saved setting does not change." : {
       "extractionState" : "stale",
@@ -331233,6 +331569,9 @@
         }
       }
     },
+    "Unknown glucose units %@." : {
+
+    },
     "Unsuspend If No Temp" : {
       "comment" : "Unsuspend If No Temp",
       "localizations" : {
@@ -335999,6 +336338,9 @@
         }
       }
     },
+    "Use this if the Trio complications lag. It shows every new reading on your watch face." : {
+
+    },
     "Use this to check whether your basal rates hold you steady. Trio makes no changes unless your glucose goes low. Then it stops your basal until you come back up.\nTrio also stops adjusting for sensitivity, so you see your own settings at work. Turning this on cancels any temp basal Trio set. Use it for short, planned times." : {
       "localizations" : {
         "bg" : {
@@ -336128,6 +336470,10 @@
           }
         }
       }
+    },
+    "Use this when the Trio complications fall behind. Your watch only lets complications update a few times an hour, so they can show old numbers. The Contact Image does not have this limit: it changes with every new reading.\n\nTrio draws your data into the photo of a contact on your iPhone. You pick what it shows, like glucose, trend, IOB, COB or the last loop. Add that contact to a watch face with the Contacts complication." : {
+      "comment" : "A hint for the Contact Image setting.",
+      "isCommentAutoGenerated" : true
     },
     "Use your Tidepool credentials to log in. If you don't have a Tidepool account, you can sign up on the login page.\n\nWhen connected, Trio uploads your glucose, carb entries, insulin (bolus and basal), pump settings, and therapy settings to Tidepool.\n\nTherapy settings include basal schedules, carb ratios, insulin sensitivities, and glucose targets." : {
       "localizations" : {
@@ -338787,6 +339133,9 @@
         }
       }
     },
+    "View:" : {
+
+    },
     "Voice" : {
       "comment" : "Display name for the voice-only alarm sound set.",
       "isCommentAutoGenerated" : true
@@ -339188,6 +339537,9 @@
           }
         }
       }
+    },
+    "Warmup %lld min" : {
+      "comment" : "Watch: minutes left of the sensor's warmup"
     },
     "Warning when bolusing with a very low or forecasted very low glucose." : {
       "localizations" : {
@@ -340894,6 +341246,9 @@
         }
       }
     },
+    "Watch Usage Mode" : {
+
+    },
     "Watch/Carplay Widget Style" : {
       "localizations" : {
         "bg" : {
@@ -341020,6 +341375,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "手錶/Carplay 小工具樣式"
+          }
+        }
+      }
+    },
+    "watch_usage_mode_adjustments" : {
+      "comment" : "Watch usage mode",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adjustments"
+          }
+        }
+      }
+    },
+    "watch_usage_mode_companion" : {
+      "comment" : "Watch usage mode",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Companion"
+          }
+        }
+      }
+    },
+    "watch_usage_mode_view" : {
+      "comment" : "Watch usage mode",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View"
           }
         }
       }
@@ -346006,6 +346394,9 @@
           }
         }
       }
+    },
+    "When this is on, the urgent low alarm the watch raises for its own readings sounds even in Silent Mode. The watch asks for permission the first time." : {
+
     },
     "When true, raises BG target when autosens detects sensitivity" : {
       "comment" : "”Sensitivity Raises Target\"",
@@ -352078,6 +352469,21 @@
           }
         }
       }
+    },
+    "Your watch can get readings straight from your %@. This helps when your iPhone is out of reach.\n\nYour watch shows the readings from your iPhone first. If they stop coming, your watch reads the sensor itself. You then see a small watch symbol in the glucose bubble.\n\nTo turn this on or off, open your %@ settings and use “Read on Apple Watch”." : {
+      "comment" : "A description of how to enable or disable the \"Read on Apple Watch\" feature for a specific CGM device. The argument is the name of the CGM device.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your watch can get readings straight from your %1$@. This helps when your iPhone is out of reach.\n\nYour watch shows the readings from your iPhone first. If they stop coming, your watch reads the sensor itself. You then see a small watch symbol in the glucose bubble.\n\nTo turn this on or off, open your %2$@ settings and use “Read on Apple Watch”."
+          }
+        }
+      }
+    },
+    "Your watch can read your %@ by itself when your iPhone is out of reach." : {
+
     },
     "Zone %@" : {
       "comment" : "A label displaying the glycemic risk index zone. The argument is the zone letter (A through E).",

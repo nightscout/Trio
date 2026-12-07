@@ -22,11 +22,8 @@ struct LiveActivityView: View {
             VStack {
                 HStack {
                     LiveActivityBGLabelWatchView(context: context, glucoseColor: glucoseColor)
-                    LiveActivityIOBLabelWatchView(
-                        context: context,
-                        additionalState: context.state.detailedViewState,
-                        glucoseColor: glucoseColor
-                    )
+                    Spacer()
+                    LiveActivityIOBLabelWatchView(context: context, additionalState: context.state.detailedViewState)
                     Spacer()
                     LiveActivityUpdatedLabelView(context: context, isDetailedLayout: true)
                 }

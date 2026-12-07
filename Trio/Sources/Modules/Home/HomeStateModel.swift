@@ -31,11 +31,22 @@ extension Home {
         @ObservationIgnored @Injected() var bluetoothManager: BluetoothStateManager!
         @ObservationIgnored @Injected() var therapyProfileManager: TherapyProfileManager!
         @ObservationIgnored @Injected() var iobService: IOBService!
+        @ObservationIgnored @Injected() var mealTimeReminderService: MealTimeReminderService!
         @ObservationIgnored @Injected() var fileStorage: FileStorage!
         @ObservationIgnored @Injected() var unlockmanager: UnlockManager!
 
         var cgmStateModel: CGMSettings.StateModel {
             CGMSettings.StateModel.shared
+        }
+
+        @MainActor var pendingMealTimeReminder: PendingMealTimeReminder? {
+            guard resolver != nil else { return nil }
+            return mealTimeReminderService.pendingReminder
+        }
+
+        @MainActor func cancelMealTimeReminder() {
+            guard resolver != nil else { return }
+            mealTimeReminderService.cancelPendingReminders()
         }
 
         private let timer = DispatchTimer(timeInterval: 30)
@@ -921,7 +932,7 @@ extension Home {
             switch manager {
             case let g7 as G7CGMManager:
                 // Once a G7 enters grace period, `sensorExpiresAt` is in the past
-                // and would collapse the bobble countdown to "< 1 min" while the arc
+                // and would collapse the bobble countdown to "<1m" while the arc
                 // (driven by lifecycle.percentComplete against `sensorEndsAt`) is
                 // still mid-progress. Fall back to `sensorEndsAt` so bobble and
                 // arc agree, and the user sees grace-period time remaining.
