@@ -28,4 +28,9 @@ enum WatchUsageMode: String, CaseIterable, Identifiable, Codable, Hashable {
     var allowsAdjustments: Bool {
         self != .view
     }
+
+    static let notAllowedMessage = String(
+        localized: "Not allowed by the Watch Usage Mode in Trio settings.",
+        comment: "Failure message sent to watch when the watch usage mode does not allow the requested action"
+    )
 }
