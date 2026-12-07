@@ -32,11 +32,15 @@ struct AppGroupSource: GlucoseSource {
 
     let cgmDisplayState = CurrentValueSubject<CgmDisplayState?, Never>(nil)
     let cgmProgressHighlight = CurrentValueSubject<LoopKit.DeviceLifecycleProgress?, Never>(nil)
+    // Keep the decoded bridge information together so Settings always renders one matching snapshot.
+    let xDrip4iOSCGMState = CurrentValueSubject<XDrip4iOSCGMState?, Never>(nil)
 
     func fetch(_ heartbeat: DispatchTimer?) -> AnyPublisher<[BloodGlucose], Never> {
         guard let suiteName = Bundle.main.appGroupSuiteName,
               let sharedDefaults = UserDefaults(suiteName: suiteName)
         else {
+            xDrip4iOSCGMState.value = nil
+            applyRichState(nil)
             return Just([]).eraseToAnyPublisher()
         }
 
@@ -48,29 +52,36 @@ struct AppGroupSource: GlucoseSource {
     }
 
     private func fetchLastBGs(_ count: Int, _ sharedDefaults: UserDefaults, _ heartbeat: DispatchTimer?) -> [BloodGlucose] {
-        guard let sharedData = sharedDefaults.data(forKey: "latestReadings") else {
-            return []
-        }
-
         HeartBeatManager.shared.checkCGMBluetoothTransmitter(sharedUserDefaults: sharedDefaults, heartbeat: heartbeat)
         debug(.cgm, "Reading glucose shared through the app group")
-        let decoded = try? JSONSerialization.jsonObject(with: sharedData, options: [])
 
-        // Two shapes accepted:
-        //   Legacy (xDrip4iOS today): top-level array of reading dicts.
-        //   Rich (xDrip4iOS extended for CGM lifecycle):
-        //   top-level dict carrying readings under
-        //   `recentReadings` plus sibling keys for CGM status, sensor
-        //   lifecycle, and transmitter info — see `applyRichState`.
+        // Metadata can still be useful during warmup or failure when xDrip4iOS intentionally publishes no readings.
+        let decoded = sharedDefaults.data(forKey: "latestReadings")
+            .flatMap { try? JSONSerialization.jsonObject(with: $0, options: []) }
+
+        // Keep accepting the released reading array and the experimental dictionary
+        // which placed readings under `recentReadings` — see `applyRichState`.
         let sgvs: [AnyObject]
         if let dict = decoded as? [String: Any] {
-            applyRichState(dict)
             sgvs = (dict["recentReadings"] as? [AnyObject]) ?? []
         } else if let arr = decoded as? [AnyObject] {
-            applyRichState(nil)
             sgvs = arr
         } else {
-            return []
+            sgvs = []
+        }
+
+        // The separate envelope is additive, so the legacy reading array remains unchanged for older Trio versions.
+        xDrip4iOSCGMState.value = XDrip4iOSCGMMetadataDecoder.decode(
+            sharedDefaults: sharedDefaults,
+            readings: sgvs,
+            source: from,
+            parseDate: parseDate
+        )
+        if xDrip4iOSCGMState.value != nil {
+            refreshCGMStatus()
+        } else {
+            // Unsupported or absent envelopes retain the experimental dictionary's Home behavior.
+            applyRichState(decoded as? [String: Any])
         }
 
         var results: [BloodGlucose] = []
@@ -118,9 +129,17 @@ struct AppGroupSource: GlucoseSource {
         return results
     }
 
+    // Refresh presentation from the same immutable snapshot used by Settings. Home's
+    // existing timer calls this without fetching glucose or writing shared defaults.
+    func refreshCGMStatus(at now: Date = Date()) {
+        guard let information = xDrip4iOSCGMState.value else { return }
+        cgmDisplayState.value = information.presentation(at: now)?.homeHighlight
+        cgmProgressHighlight.value = information.lifecycleProgress(at: now)
+    }
+
     /// Reads the rich top-level dict from xDrip4iOS (when present) and
     /// pushes status + lifecycle into the publishers HomeStateModel
-    /// subscribes to. Defensive on every key — xdrip ships partial dicts
+    /// subscribes to. Defensive on every key — xDrip4iOS ships partial dicts
     /// during warmup / failure / between sensors.
     private func applyRichState(_ payload: [String: Any]?) {
         guard let payload else {

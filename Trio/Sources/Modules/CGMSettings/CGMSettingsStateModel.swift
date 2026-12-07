@@ -1,5 +1,6 @@
 import CGMBLEKit
 import Combine
+import Foundation
 import G7SensorKit
 import LoopKitUI
 import SwiftUI
@@ -51,10 +52,13 @@ extension CGMSettings {
         @Published var cgmCurrent = cgmDefaultModel
         @Published var smoothGlucose = false
         @Published var cgmTransmitterDeviceAddress: String? = nil
+        // Rich xDrip4iOS information is optional and does not replace the normal glucose data flow.
+        @Published var xDrip4iOSCGMState: XDrip4iOSCGMState?
         @Published var listOfCGM: [CGMModel] = []
         @Published var url: URL?
 
         var shouldRunDeleteOnSettingsChange = true
+        private var xDrip4iOSStateSubscription: AnyCancellable?
 
         override func subscribe() {
             units = settingsManager.settings.units
@@ -95,6 +99,9 @@ extension CGMSettings {
 
             cgmTransmitterDeviceAddress = UserDefaults.standard.cgmTransmitterDeviceAddress
 
+            // The app-group source may already contain a snapshot from an earlier fetch.
+            subscribeToXDrip4iOSState()
+
             subscribeSetting(\.smoothGlucose, on: $smoothGlucose, initial: { smoothGlucose = $0 })
         }
 
@@ -112,10 +119,25 @@ extension CGMSettings {
                 settingsManager.settings.cgm = cgmCurrent.type
                 settingsManager.settings.cgmPluginIdentifier = ""
                 fetchGlucoseManager.updateGlucoseSource(cgmGlucoseSourceType: cgmCurrent.type, cgmGlucosePluginId: cgmCurrent.id)
+                // Reconnect after changing CGM because updateGlucoseSource replaces the source instance.
+                subscribeToXDrip4iOSState()
                 broadcaster.notify(GlucoseObserver.self, on: .main) {
                     $0.glucoseDidUpdate([])
                 }
             }
+        }
+
+        private func subscribeToXDrip4iOSState() {
+            // Dropping the old subscription also prevents information from the previous source leaking into this view.
+            xDrip4iOSStateSubscription = nil
+            guard let source = fetchGlucoseManager.glucoseSource as? AppGroupSource else {
+                xDrip4iOSCGMState = nil
+                return
+            }
+            xDrip4iOSCGMState = source.xDrip4iOSCGMState.value
+            xDrip4iOSStateSubscription = source.xDrip4iOSCGMState
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] information in self?.xDrip4iOSCGMState = information }
         }
 
         // Note: This function does _not_ get called for plugin CGMs
