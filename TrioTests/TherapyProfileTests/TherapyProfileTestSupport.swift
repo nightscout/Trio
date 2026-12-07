@@ -32,6 +32,11 @@ final class InMemoryFileStorage: FileStorage, @unchecked Sendable {
     }
 
     func retrieveRawAsync(_ name: String) async -> RawJSON? { retrieveRaw(name) }
+    func exists(_ name: String) -> Bool { lock.withLock { contents[name] != nil } }
+
+    /// Stores the bytes as they are, also when they are not readable as text.
+    func write(_ data: Data, as name: String) { lock.withLock { contents[name] = data } }
+
     func append<Value: JSON>(_: Value, to _: String) {}
     func append<Value: JSON>(_: [Value], to _: String) {}
     func append<Value: JSON, T: Equatable>(_: Value, to _: String, uniqBy _: KeyPath<Value, T>) {}
@@ -58,21 +63,53 @@ final class InMemoryFileStorage: FileStorage, @unchecked Sendable {
     }
 }
 
-/// Core Data profile storage whose saves can be made to fail.
+/// Profile storage whose saves can be made to fail.
 final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sendable {
     private let base: TherapyProfileStorage
     var failsToStore = false
     var failsToFetch = false
-    let fetchCount = LockedCounter()
     /// Runs before every store; a throw stops the store.
     var beforeStore: (() throws -> Void)?
+    /// Awaited inside every store, to hold a save in flight.
+    var storeGate: (() async -> Void)?
 
     init(base: TherapyProfileStorage) {
         self.base = base
     }
 
+    private var readFailed = false
+    private var readableAgainHandler: (@Sendable() -> Void)?
+
+    func storedProfiles() throws -> StoredTherapyProfiles {
+        if failsToFetch {
+            readFailed = true
+            throw TherapyProfileError.storageFailed
+        }
+        let profiles = try base.storedProfiles()
+        if readFailed {
+            readFailed = false
+            readableAgainHandler?()
+        }
+        return profiles
+    }
+
+    func onReadableAgain(_ handler: @escaping @Sendable() -> Void) {
+        readableAgainHandler = handler
+        base.onReadableAgain(handler)
+    }
+
+    func blockProfiles(_ error: TherapyProfileStorageError) {
+        base.blockProfiles(error)
+    }
+
+    var blockedBy: TherapyProfileStorageError? { base.blockedBy }
+
+    func storeProfilesLiftingBlock(_ profiles: StoredTherapyProfiles, switchDate: Date?) async throws {
+        if failsToStore { throw TherapyProfileError.storageFailed }
+        try await base.storeProfilesLiftingBlock(profiles, switchDate: switchDate)
+    }
+
     func fetchProfiles() async throws -> StoredTherapyProfiles {
-        fetchCount.increment()
         if failsToFetch { throw TherapyProfileError.storageFailed }
         return try await base.fetchProfiles()
     }
@@ -84,6 +121,7 @@ final class FailableTherapyProfileStorage: TherapyProfileStorage, @unchecked Sen
     ) async throws {
         if failsToStore { throw TherapyProfileError.storageFailed }
         try beforeStore?()
+        await storeGate?()
         try await base.storeProfiles(profiles, switchDate: switchDate, switchTrigger: switchTrigger)
     }
 
@@ -212,37 +250,40 @@ struct TherapyProfileTestContext {
     let recorder: TherapyProfileTestRecorder
     let resolver: Resolver
 
-    var liveBasal: [Decimal] {
-        fileStorage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)?.map(\.rate) ?? []
-    }
+    /// The therapy settings in use, as every reader gets them.
+    var liveSettings: TrioTherapyProfile { profileStorage.liveSettings }
 
+    var liveBasal: [Decimal] { liveSettings.basal.map(\.value) }
+
+    /// A store whose Default profile is active with the values of `live`; an empty store when `live` is nil.
     static func make(
-        live: TrioTherapyProfile = TherapyProfileFixtures
+        live: TrioTherapyProfile? = TherapyProfileFixtures
             .profile("Default")
     ) async throws -> TherapyProfileTestContext {
-        let fileStorage = InMemoryFileStorage()
-        fileStorage.save(live.basalProfileEntries, as: OpenAPS.Settings.basalProfile)
-        fileStorage.save(live.carbRatios, as: OpenAPS.Settings.carbRatios)
-        fileStorage.save(live.insulinSensitivities, as: OpenAPS.Settings.insulinSensitivities)
-        fileStorage.save(live.bgTargets, as: OpenAPS.Settings.bgTargets)
-        let context = try make(coreDataStack: try await CoreDataStack.createForTests(), fileStorage: fileStorage)
-        await context.manager.completeInterruptedSwitch()
+        let context = try make(coreDataStack: try await CoreDataStack.createForTests(), fileStorage: InMemoryFileStorage())
+        if let live {
+            try await context.profileStorage.storeProfiles(
+                StoredTherapyProfiles(
+                    activeProfileName: TrioTherapyProfile.defaultName,
+                    inactiveProfiles: [],
+                    activeProfileValues: live.renamed(TrioTherapyProfile.defaultName)
+                )
+            )
+        }
         return context
     }
 
-    /// A new manager over the same Core Data store and settings files, as after an app restart.
+    /// A new manager and profile storage over the same Core Data store, as after an app restart.
     func relaunched() throws -> TherapyProfileTestContext {
         try Self.make(coreDataStack: coreDataStack, fileStorage: fileStorage)
     }
 
     private static func make(coreDataStack: CoreDataStack, fileStorage: InMemoryFileStorage) throws -> TherapyProfileTestContext {
         let profileStorage = FailableTherapyProfileStorage(
-            base: BaseTherapyProfileStorage(contextProvider: { coreDataStack.newTaskContext() })
+            base: BaseTherapyProfileStorage(contextProvider: { coreDataStack.newTaskContext() }, fileStorage: fileStorage)
         )
         let recorder = TherapyProfileTestRecorder()
-        recorder.liveBasal = {
-            fileStorage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)?.map(\.rate) ?? []
-        }
+        recorder.liveBasal = { profileStorage.liveSettings.basal.map(\.value) }
         let resolver = Assembler([
             StorageAssembly(),
             ServiceAssembly(),

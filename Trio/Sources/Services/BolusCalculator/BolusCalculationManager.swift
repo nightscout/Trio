@@ -19,6 +19,7 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
     @Injected() private var apsManager: APSManager!
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var fileStorage: FileStorage!
+    @Injected() private var therapyProfileStorage: TherapyProfileStorage!
     @Injected() private var determinationStorage: DeterminationStorage!
 
     init(resolver: Resolver) {
@@ -46,11 +47,16 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
         var insulinCalculated: Decimal
     }
 
-    private enum SettingType {
-        case basal
-        case carbRatio
-        case bgTarget
-        case isf
+    private enum BolusCalculationError: Error {
+        case therapySettingsUnreadable(Error)
+        case noCurrentValue(String)
+    }
+
+    private struct CurrentTherapyValues {
+        let basal: Decimal
+        let carbRatio: Decimal
+        let bgTarget: Decimal
+        let isf: Decimal
     }
 
     /// Retrieves current settings from the SettingsManager
@@ -71,65 +77,29 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
         )
     }
 
-    /// Gets the current setting value for a specific setting type based on the time of day
-    /// - Parameter type: The type of setting to retrieve (basal, carbRatio, bgTarget, or isf)
-    /// - Returns: The current decimal value for the specified setting type
-    private func getCurrentSettingValue(for type: SettingType) async -> Decimal {
-        let now = Date()
-        let calendar = Calendar.current
-        let entries: [(start: String, value: Decimal)]
-
-        switch type {
-        case .basal:
-            let basalEntries = await getBasalProfile()
-            entries = basalEntries.map { ($0.start, $0.rate) }
-        case .carbRatio:
-            let carbRatios = await getCarbRatios()
-            entries = carbRatios.schedule.map { ($0.start, $0.ratio) }
-        case .bgTarget:
-            let bgTargets = await getBGTargets()
-            entries = bgTargets.targets.map { ($0.start, $0.low) }
-        case .isf:
-            let isfValues = await getISFValues()
-            entries = isfValues.sensitivities.map { ($0.start, $0.sensitivity) }
+    /// The active profile's values for the current time of day, all from one read. Throws rather than calculate with
+    /// other values when the stored ones cannot be read or a schedule has no entry for now.
+    private func currentTherapyValues() throws -> CurrentTherapyValues {
+        let therapySettings: TrioTherapyProfile
+        do {
+            therapySettings = try therapyProfileStorage.requireLiveSettings()
+        } catch {
+            throw BolusCalculationError.therapySettingsUnreadable(error)
         }
 
-        for (index, entry) in entries.enumerated() {
-            guard let entryTime = TherapySettingsUtil.parseTime(entry.start) else {
-                warning(.bolus, "Skipped therapy setting entry with invalid start time \(entry.start)")
-                continue
+        func current(_ name: String, _ entries: [(start: String, value: Decimal)]) throws -> Decimal {
+            guard let value = TherapySettingsUtil.currentValue(of: entries) else {
+                throw BolusCalculationError.noCurrentValue(name)
             }
-
-            let entryComponents = calendar.dateComponents([.hour, .minute, .second], from: entryTime)
-            let entryStartTime = calendar.date(
-                bySettingHour: entryComponents.hour!,
-                minute: entryComponents.minute!,
-                second: entryComponents.second ?? 0, // Set seconds to 0 if not provided
-                of: now
-            )!
-
-            let entryEndTime: Date
-            if index < entries.count - 1 {
-                if let nextEntryTime = TherapySettingsUtil.parseTime(entries[index + 1].start) {
-                    let nextEntryComponents = calendar.dateComponents([.hour, .minute, .second], from: nextEntryTime)
-                    entryEndTime = calendar.date(
-                        bySettingHour: nextEntryComponents.hour!,
-                        minute: nextEntryComponents.minute!,
-                        second: nextEntryComponents.second ?? 0,
-                        of: now
-                    )!
-                } else {
-                    entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
-                }
-            } else {
-                entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
-            }
-
-            if now >= entryStartTime, now < entryEndTime {
-                return entry.value
-            }
+            return value
         }
-        return 0
+
+        return CurrentTherapyValues(
+            basal: try current("basal", therapySettings.basalProfileEntries.map { ($0.start, $0.rate) }),
+            carbRatio: try current("carb ratio", therapySettings.carbRatios.schedule.map { ($0.start, $0.ratio) }),
+            bgTarget: try current("glucose target", therapySettings.bgTargets.targets.map { ($0.start, $0.low) }),
+            isf: try current("ISF", therapySettings.insulinSensitivities.sensitivities.map { ($0.start, $0.sensitivity) })
+        )
     }
 
     /// Retrieves the pump settings from storage
@@ -138,42 +108,6 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
         await fileStorage.retrieveAsync(OpenAPS.Settings.settings, as: PumpSettings.self)
             ?? PumpSettings(from: OpenAPS.defaults(for: OpenAPS.Settings.settings))
             ?? PumpSettings(insulinActionCurve: 10, maxBolus: 10, maxBasal: 2)
-    }
-
-    /// Retrieves the basal profile from storage
-    /// - Returns: Array of BasalProfileEntry objects
-    private func getBasalProfile() async -> [BasalProfileEntry] {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
-            ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
-            ?? []
-    }
-
-    /// Retrieves carb ratios from storage
-    /// - Returns: CarbRatios object containing carb ratio schedule
-    private func getCarbRatios() async -> CarbRatios {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.carbRatios, as: CarbRatios.self)
-            ?? CarbRatios(from: OpenAPS.defaults(for: OpenAPS.Settings.carbRatios))
-            ?? CarbRatios(units: .grams, schedule: [])
-    }
-
-    /// Retrieves blood glucose targets from storage
-    /// - Returns: BGTargets object containing target schedule
-    private func getBGTargets() async -> BGTargets {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.bgTargets, as: BGTargets.self)
-            ?? BGTargets(from: OpenAPS.defaults(for: OpenAPS.Settings.bgTargets))
-            ?? BGTargets(units: .mgdL, userPreferredUnits: .mgdL, targets: [])
-    }
-
-    /// Retrieves insulin sensitivity factors from storage
-    /// - Returns: InsulinSensitivities object containing sensitivity schedule
-    private func getISFValues() async -> InsulinSensitivities {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.insulinSensitivities, as: InsulinSensitivities.self)
-            ?? InsulinSensitivities(from: OpenAPS.defaults(for: OpenAPS.Settings.insulinSensitivities))
-            ?? InsulinSensitivities(
-                units: .mgdL,
-                userPreferredUnits: .mgdL,
-                sensitivities: []
-            )
     }
 
     /// Retrieves Preferences from storage
@@ -297,10 +231,11 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
             let maxBolus = await getPumpSettings().maxBolus
 
             // Get current profile values
-            let currentBasal = await getCurrentSettingValue(for: .basal)
-            let currentCarbRatio = await getCurrentSettingValue(for: .carbRatio)
-            let currentBGTarget = await getCurrentSettingValue(for: .bgTarget)
-            let currentISF = await getCurrentSettingValue(for: .isf)
+            let therapyValues = try currentTherapyValues()
+            let currentBasal = therapyValues.basal
+            let currentCarbRatio = therapyValues.carbRatio
+            let currentBGTarget = therapyValues.bgTarget
+            let currentISF = therapyValues.isf
 
             // Get max IOB and max COB
             let preferences = await getPreferences()
@@ -510,7 +445,8 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
                 targetDifferenceInsulin: 0,
                 fifteenMinutesInsulin: 0,
                 wholeCob: 0,
-                wholeCobInsulin: 0
+                wholeCobInsulin: 0,
+                unavailableReason: calculationError is BolusCalculationError ? .therapySettingsUnavailable : .calculationFailed
             )
         }
     }
@@ -551,4 +487,20 @@ struct CalculationResult: Sendable {
     let fifteenMinutesInsulin: Decimal // Trend-based insulin adjustment
     let wholeCob: Decimal // Total carbs (COB + new carbs)
     let wholeCobInsulin: Decimal // Insulin needed for total carbs
+    var unavailableReason: BolusCalculationUnavailableReason? // Set when no recommendation could be calculated
+}
+
+/// Why the calculator returned no recommendation.
+enum BolusCalculationUnavailableReason: Sendable {
+    case therapySettingsUnavailable
+    case calculationFailed
+
+    var message: String {
+        switch self {
+        case .therapySettingsUnavailable:
+            return String(localized: "Therapy settings could not be read.")
+        case .calculationFailed:
+            return String(localized: "Bolus calculation failed.")
+        }
+    }
 }

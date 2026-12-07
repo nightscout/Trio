@@ -29,6 +29,7 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
     @Injected() private var glucoseStorage: GlucoseStorage!
     @Injected() private var carbsStorage: CarbsStorage!
     @Injected() private var storage: FileStorage!
+    @Injected() private var therapyProfileStorage: TherapyProfileStorage!
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
     @Injected() private var apsManager: APSManager!
     @Injected() private var settingsManager: SettingsManager!
@@ -441,6 +442,24 @@ extension BaseTidepoolManager {
         }
         guard !events.isEmpty else { return }
 
+        // Nil when the therapy settings cannot be read. Temp basals then stay pending for a later upload rather than go
+        // up with another scheduled basal rate.
+        let scheduledBasalRate = currentScheduledBasalRate()
+        func isUploaded(_ event: PumpHistoryEvent) -> Bool {
+            switch event.type {
+            case .bolus: return true
+            case .tempBasal,
+                 .tempBasalDuration: return scheduledBasalRate != nil
+            default: return false
+            }
+        }
+        if scheduledBasalRate == nil {
+            let heldBack = events.filter { $0.type == .tempBasal }.count
+            if heldBack > 0 {
+                warning(.tidepool, "Holding back \(heldBack) temp basals: therapy settings could not be read")
+            }
+        }
+
         do {
             let context = CoreDataStack.shared.newTaskContext()
             context.name = "uploadDose"
@@ -468,11 +487,14 @@ extension BaseTidepoolManager {
                         var result = result
                         switch event.type {
                         case .tempBasal:
-                            result
-                                .append(
-                                    contentsOf: self
-                                        .processTempBasalEvent(event, existingTempBasalEntries: existingTempBasalEntries)
+                            guard let scheduledBasalRate else { return result }
+                            result.append(
+                                contentsOf: self.processTempBasalEvent(
+                                    event,
+                                    existingTempBasalEntries: existingTempBasalEntries,
+                                    scheduledBasalRate: scheduledBasalRate
                                 )
+                            )
                         case .bolus:
                             guard let amount = event.amount else { return result }
                             // an interrupted bolus programmed more than it delivered
@@ -535,10 +557,7 @@ extension BaseTidepoolManager {
             switch doseResult {
             case .success:
                 info(.tidepool, "Uploaded \(insulinDoseEvents.count) dose entries to Tidepool")
-                let insulinEvents = events.filter {
-                    $0.type == .tempBasal || $0.type == .tempBasalDuration || $0.type == .bolus
-                }
-                await updateInsulinAsUploaded(insulinEvents)
+                await updateInsulinAsUploaded(events.filter(isUploaded))
             case let .failure(error):
                 warning(.tidepool, "Tidepool upload of \(insulinDoseEvents.count) dose entries failed", error: error)
             }
@@ -631,14 +650,13 @@ extension BaseTidepoolManager {
 
     private func processTempBasalEvent(
         _ event: PumpHistoryEvent,
-        existingTempBasalEntries: [PumpEventStored]
+        existingTempBasalEntries: [PumpEventStored],
+        scheduledBasalRate: Decimal
     ) -> [DoseEntry] {
         var insulinDoseEvents: [DoseEntry] = []
 
         // Caller (uploadDose) already executes within context.perform, so we run directly here
-        guard let duration = event.duration, let amount = event.amount,
-              let currentBasalRate = getCurrentBasalRate()
-        else {
+        guard let duration = event.duration, let amount = event.amount else {
             return insulinDoseEvents
         }
         // pump-reported delivery wins; rate x duration is the fallback
@@ -702,7 +720,7 @@ extension BaseTidepoolManager {
                 syncIdentifier: event.id,
                 scheduledBasalRate: LoopQuantity(
                     unit: .internationalUnitsPerHour,
-                    doubleValue: Double(currentBasalRate.rate)
+                    doubleValue: Double(scheduledBasalRate)
                 ),
                 insulinType: insulinType(for: event),
                 automatic: true,
@@ -716,51 +734,16 @@ extension BaseTidepoolManager {
         return insulinDoseEvents
     }
 
-    private func getCurrentBasalRate() -> BasalProfileEntry? {
-        let now = Date()
-        let calendar = Calendar.current
-
-        let basalEntries = storage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
-            ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
-            ?? []
-
-        var currentRate: BasalProfileEntry = basalEntries[0]
-
-        for (index, entry) in basalEntries.enumerated() {
-            guard let entryTime = TherapySettingsUtil.parseTime(entry.start) else {
-                warning(.settings, "Basal profile entry has invalid start time \(entry.start)")
-                continue
-            }
-
-            let entryComponents = calendar.dateComponents([.hour, .minute, .second], from: entryTime)
-            let entryStartTime = calendar.date(
-                bySettingHour: entryComponents.hour!,
-                minute: entryComponents.minute!,
-                second: entryComponents.second!,
-                of: now
-            )!
-
-            let entryEndTime: Date
-            if index < basalEntries.count - 1,
-               let nextEntryTime = TherapySettingsUtil.parseTime(basalEntries[index + 1].start)
-            {
-                let nextEntryComponents = calendar.dateComponents([.hour, .minute, .second], from: nextEntryTime)
-                entryEndTime = calendar.date(
-                    bySettingHour: nextEntryComponents.hour!,
-                    minute: nextEntryComponents.minute!,
-                    second: nextEntryComponents.second!,
-                    of: now
-                )!
-            } else {
-                entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
-            }
-
-            if now >= entryStartTime, now < entryEndTime {
-                currentRate = entry
-            }
+    /// The active profile's basal rate for the current time of day, nil when the therapy settings cannot be read.
+    private func currentScheduledBasalRate() -> Decimal? {
+        let basalEntries: [BasalProfileEntry]
+        do {
+            basalEntries = try therapyProfileStorage.requireLiveSettings().basalProfileEntries
+        } catch {
+            warning(.tidepool, "Therapy settings could not be read for the Tidepool dose upload", error: error)
+            return nil
         }
-
-        return currentRate
+        return TherapySettingsUtil.currentValue(of: basalEntries.map { ($0.start, $0.rate) }) ?? basalEntries.first?.rate
     }
 }
 
@@ -930,18 +913,14 @@ extension BaseTidepoolManager {
     /// Creates a StoredSettings object from current Trio settings
     /// - Parameter cgmDevice: Optional CGM device info (pass from FetchGlucoseManager to avoid circular dependency)
     func createStoredSettings(cgmDevice: HKDevice? = nil) -> StoredSettings? {
-        guard let basalProfile: [BasalProfileEntry] = storage
-            .retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self),
-            let carbRatios: CarbRatios = storage.retrieve(OpenAPS.Settings.carbRatios, as: CarbRatios.self),
-            let insulinSensitivities: InsulinSensitivities = storage.retrieve(
-                OpenAPS.Settings.insulinSensitivities,
-                as: InsulinSensitivities.self
-            ),
-            let bgTargets: BGTargets = storage.retrieve(OpenAPS.Settings.bgTargets, as: BGTargets.self)
-        else {
+        guard let therapySettings = therapyProfileStorage.storedLiveSettings else {
             warning(.tidepool, "Tidepool settings upload skipped: therapy settings could not be loaded")
             return nil
         }
+        let basalProfile = therapySettings.basalProfileEntries
+        let carbRatios = therapySettings.carbRatios
+        let insulinSensitivities = therapySettings.insulinSensitivities
+        let bgTargets = therapySettings.bgTargets
 
         let pumpSettings = settingsManager.pumpSettings
         let preferences: Preferences? = storage.retrieve(OpenAPS.Settings.preferences, as: Preferences.self)

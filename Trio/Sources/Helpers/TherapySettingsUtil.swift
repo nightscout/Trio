@@ -18,4 +18,42 @@ enum TherapySettingsUtil {
         }
         return nil
     }
+
+    /// The value of the schedule entry that covers the time of day of `now`, nil when none does.
+    static func currentValue(of entries: [(start: String, value: Decimal)], at now: Date = Date()) -> Decimal? {
+        let calendar = Calendar.current
+
+        for (index, entry) in entries.enumerated() {
+            guard let entryTime = parseTime(entry.start) else {
+                warning(.bolus, "Skipped therapy setting entry with invalid start time \(entry.start)")
+                continue
+            }
+
+            let entryComponents = calendar.dateComponents([.hour, .minute, .second], from: entryTime)
+            let entryStartTime = calendar.date(
+                bySettingHour: entryComponents.hour!,
+                minute: entryComponents.minute!,
+                second: entryComponents.second ?? 0,
+                of: now
+            )!
+
+            let entryEndTime: Date
+            if index < entries.count - 1, let nextEntryTime = parseTime(entries[index + 1].start) {
+                let nextEntryComponents = calendar.dateComponents([.hour, .minute, .second], from: nextEntryTime)
+                entryEndTime = calendar.date(
+                    bySettingHour: nextEntryComponents.hour!,
+                    minute: nextEntryComponents.minute!,
+                    second: nextEntryComponents.second ?? 0,
+                    of: now
+                )!
+            } else {
+                entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
+            }
+
+            if now >= entryStartTime, now < entryEndTime {
+                return entry.value
+            }
+        }
+        return nil
+    }
 }

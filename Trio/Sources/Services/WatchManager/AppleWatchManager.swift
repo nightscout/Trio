@@ -37,6 +37,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     @Injected() private var apsManager: APSManager!
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var fileStorage: FileStorage!
+    @Injected() private var therapyProfileStorage: TherapyProfileStorage!
     @Injected() private var glucoseStorage: GlucoseStorage!
     @Injected() private var determinationStorage: DeterminationStorage!
     @Injected() private var overrideStorage: OverrideStorage!
@@ -1346,51 +1347,9 @@ extension BaseWatchManager: SnoozeObserver {
 }
 
 extension BaseWatchManager {
-    /// Retrieves the current glucose target based on the time of day.
+    /// The scheduled glucose target that covers the current time of day.
     private func getCurrentGlucoseTarget() async -> Decimal? {
-        let now = Date()
-        let calendar = Calendar.current
-
-        let bgTargets = await fileStorage.retrieveAsync(OpenAPS.Settings.bgTargets, as: BGTargets.self)
-            ?? BGTargets(from: OpenAPS.defaults(for: OpenAPS.Settings.bgTargets))
-            ?? BGTargets(units: .mgdL, userPreferredUnits: .mgdL, targets: [])
-        let entries: [(start: String, value: Decimal)] = bgTargets.targets.map { ($0.start, $0.low) }
-
-        for (index, entry) in entries.enumerated() {
-            guard let entryTime = TherapySettingsUtil.parseTime(entry.start) else {
-                warning(.watch, "Skipped glucose target with invalid start time \(entry.start)")
-                continue
-            }
-
-            let entryComponents = calendar.dateComponents([.hour, .minute, .second], from: entryTime)
-            let entryStartTime = calendar.date(
-                bySettingHour: entryComponents.hour!,
-                minute: entryComponents.minute!,
-                second: entryComponents.second!,
-                of: now
-            )!
-
-            let entryEndTime: Date
-            if index < entries.count - 1,
-               let nextEntryTime = TherapySettingsUtil.parseTime(entries[index + 1].start)
-            {
-                let nextEntryComponents = calendar.dateComponents([.hour, .minute, .second], from: nextEntryTime)
-                entryEndTime = calendar.date(
-                    bySettingHour: nextEntryComponents.hour!,
-                    minute: nextEntryComponents.minute!,
-                    second: nextEntryComponents.second!,
-                    of: now
-                )!
-            } else {
-                entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
-            }
-
-            if now >= entryStartTime, now < entryEndTime {
-                return entry.value
-            }
-        }
-
-        return nil
+        therapyProfileStorage.liveSettings.bgTargets.currentTarget()
     }
 }
 
