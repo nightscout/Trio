@@ -7,9 +7,8 @@ import Testing
 /// Golden tests certifying that the native `PumpEventStored` → `[PumpHistoryEvent]` mapping
 /// (`OpenAPS.nativePumpHistory` / `PumpEventStored.toPumpHistoryEvents`) reproduces, field for
 /// field, the pump history the algorithm used to receive through the old JSON round-trip
-/// (`PumpEventStored` → `[PumpEventDTO]` → JSON → `JSONBridge.pumpHistory`) — with two deliberate
-/// changes: a nil `tempType` becomes `temp = nil` instead of throwing during decode, and a temp
-/// basal rate is normalised to the milliunit by `Decimal(basalRate:)`.
+/// (`PumpEventStored` → `[PumpEventDTO]` → JSON → `JSONBridge.pumpHistory`) — with one deliberate
+/// change: a nil `tempType` becomes `temp = nil` instead of throwing during decode.
 @Suite("Pump History Native Conversion Tests", .serialized) struct PumpHistoryNativeConversionTests {
     var coreDataStack: CoreDataStack!
     var testContext: NSManagedObjectContext!
@@ -166,36 +165,7 @@ import Testing
         try await assertNativeMatchesGolden([], golden: [])
     }
 
-    // MARK: - Deliberate behavioral changes
-
-    @Test("A temp basal rate stored as PumpHistoryStorage stores it maps to the pump's rate") func testStoredRate() async throws {
-        let reported: Double = 0.57
-        let ids = [
-            // PumpHistoryStorage stores `Decimal(dose.unitsPerHour)`
-            try await insertTempBasal(
-                id: uuid(1),
-                date: fixedDate(0),
-                storedRate: Decimal(reported) as NSDecimalNumber,
-                durationMinutes: 30,
-                tempType: "absolute"
-            ),
-            // the value iOS stored for it, which the old read-back through `doubleValue` gave oref
-            // as 0.5700000000000001 while the temp in force read 0.56999999999999998976
-            try await insertTempBasal(
-                id: uuid(2),
-                date: fixedDate(1),
-                storedRate: NSDecimalNumber(string: "0.56999999999999998976"),
-                durationMinutes: 30,
-                tempType: "absolute"
-            )
-        ]
-        try await assertNativeMatchesGolden(ids, golden: [
-            PumpHistoryEvent(id: uuid(1), type: .tempBasalDuration, timestamp: fixedDate(0), durationMin: 30),
-            PumpHistoryEvent(id: "_\(uuid(1))", type: .tempBasal, timestamp: fixedDate(0), rate: dec("0.57"), temp: .absolute),
-            PumpHistoryEvent(id: uuid(2), type: .tempBasalDuration, timestamp: fixedDate(1), durationMin: 30),
-            PumpHistoryEvent(id: "_\(uuid(2))", type: .tempBasal, timestamp: fixedDate(1), rate: dec("0.57"), temp: .absolute)
-        ])
-    }
+    // MARK: - The one deliberate behavioral change
 
     @Test("A nil tempType becomes temp = nil instead of throwing") func testNilTempTypeIsRobust() async throws {
         let ids = [
@@ -303,22 +273,6 @@ import Testing
         durationMinutes: Int,
         tempType: String?
     ) async throws -> NSManagedObjectID {
-        try await insertTempBasal(
-            id: id,
-            date: date,
-            storedRate: rate.map { NSDecimalNumber(value: $0) },
-            durationMinutes: durationMinutes,
-            tempType: tempType
-        )
-    }
-
-    private func insertTempBasal(
-        id: String,
-        date: Date,
-        storedRate: NSDecimalNumber?,
-        durationMinutes: Int,
-        tempType: String?
-    ) async throws -> NSManagedObjectID {
         try await testContext.perform {
             let event = PumpEventStored(context: self.testContext)
             event.id = id
@@ -326,7 +280,7 @@ import Testing
             event.type = PumpEventStored.EventType.tempBasal.rawValue
 
             let tempBasal = TempBasalStored(context: self.testContext)
-            tempBasal.rate = storedRate
+            tempBasal.rate = rate.map { NSDecimalNumber(value: $0) }
             tempBasal.duration = Int16(durationMinutes)
             tempBasal.tempType = tempType
             tempBasal.pumpEvent = event

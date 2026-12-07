@@ -43,7 +43,47 @@ enum DeterminationGenerator {
     /// Internal function to implement the core determine basal logic. We have a separate function
     /// from `generate` so that we can pass GlucoseStatus values directly into the function
     /// for testing.
+    ///
+    /// The temp in force comes in, and the rate to set goes out, through
+    /// `TempBasalFunctions.roundRate`: oref compared and emitted rates as JS numbers, and a
+    /// `Decimal` built from a pump's `Double` carries binary error that a JS number never showed,
+    /// so a rate never reaches the determination, or the comparisons, with it.
     static func determineBasal(
+        profile: Profile,
+        preferences: Preferences,
+        currentTemp: TempBasal,
+        iobData: [IobResult],
+        mealData: ComputedCarbs,
+        autosensData: Autosens,
+        glucoseStatus: GlucoseStatus,
+        microBolusAllowed: Bool,
+        trioCustomOrefVariables: TrioCustomOrefVariables,
+        currentTime: Date
+    ) throws -> Determination? {
+        let currentTemp = TempBasal(
+            duration: currentTemp.duration,
+            rate: TempBasalFunctions.roundRate(currentTemp.rate),
+            temp: currentTemp.temp,
+            timestamp: currentTemp.timestamp
+        )
+
+        var determination = try determineBasalUnrounded(
+            profile: profile,
+            preferences: preferences,
+            currentTemp: currentTemp,
+            iobData: iobData,
+            mealData: mealData,
+            autosensData: autosensData,
+            glucoseStatus: glucoseStatus,
+            microBolusAllowed: microBolusAllowed,
+            trioCustomOrefVariables: trioCustomOrefVariables,
+            currentTime: currentTime
+        )
+        determination?.rate = determination?.rate.map(TempBasalFunctions.roundRate)
+        return determination
+    }
+
+    private static func determineBasalUnrounded(
         profile: Profile,
         preferences: Preferences,
         currentTemp: TempBasal,

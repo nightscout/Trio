@@ -15,18 +15,6 @@ extension Decimal {
         return Double(NSDecimalString(&value, Locale(identifier: "en_US_POSIX")))
             ?? Double(truncating: self as NSNumber)
     }
-
-    /// A basal rate in U/hr, to the milliunit. Every route a rate takes into the algorithm leaves
-    /// binary error, and oref cancels the temp in force when its rate differs at all from the last
-    /// temp in pump history: a pump's 0.57 reached it as `Decimal(0.57)`, 0.56999999999999998976,
-    /// and back from storage through `doubleValue` as 0.5700000000000001.
-    init(basalRate value: Decimal) {
-        self = value.rounded(scale: 3)
-    }
-
-    init(basalRate value: Double) {
-        self.init(basalRate: Decimal(value))
-    }
 }
 
 extension Collection where Element == Decimal {
