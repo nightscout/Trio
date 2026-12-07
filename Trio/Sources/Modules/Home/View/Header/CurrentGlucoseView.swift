@@ -448,7 +448,6 @@ struct TriangleShape: View {
 
     var body: some View {
         Triangle().fill(color)
-            // in the background's color, so the sensor arc and the glow don't shine through
             .overlay { CutArrow(cutouts: cutouts).fill(colorScheme == .dark ? Color.bgDarkBlue : Color(.systemGray6)) }
             .frame(width: 35, height: 35)
             .rotationEffect(.degrees(90))

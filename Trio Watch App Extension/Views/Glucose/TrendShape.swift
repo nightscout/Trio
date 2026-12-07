@@ -3,9 +3,7 @@ import SwiftUI
 struct Triangle: Shape {
     /// Flag to be able to adjust size based on Apple Watch size
     let deviceType: WatchSize
-    /// Arrows laid on the triangle: one for a double, two for a triple trend arrow.
     var cutouts = 0
-    /// Draws only those arrows, to fill them with the background over the triangle.
     var cutoutsOnly = false
 
     private var triangleTipFactor: CGFloat {
@@ -53,8 +51,7 @@ struct Triangle: Shape {
             return path
         }
 
-        // holes as on the phone's arrow: start and end along the axis from the tip (0) to the back curve (1),
-        // and the hole's half width as a share of the triangle's at the hole's end
+        // as on the phone: start and end from the tip (0) to the back (1), half width as a share of the triangle's
         let holes: [(start: CGFloat, end: CGFloat, width: CGFloat)] = switch cutouts {
         case 1: [(0.37, 0.77, 0.46)]
         case 2: [(0.28, 0.52, 0.47), (0.62, 0.89, 0.43)]
@@ -81,7 +78,6 @@ struct TrendShape: View {
     let rotationDegrees: Double
     /// Flag to be able to adjust size based on Apple Watch size
     let deviceType: WatchSize
-    /// 1 for a double, 2 for a triple trend arrow
     var cutouts = 0
 
     // Angular gradient for the outer circle, transitioning through various blues and purples
@@ -188,7 +184,6 @@ struct TrendShape: View {
                 .background(Circle().fill(Color.black))
 
             // Triangle with the color of the last gradient color
-            // the cutouts take the background's color, so the bobble's glow doesn't shine through them
             Triangle(deviceType: deviceType)
                 .fill(triangleColor)
                 .overlay { Triangle(deviceType: deviceType, cutouts: cutouts, cutoutsOnly: true).fill(Color.bgDarkBlue) }
