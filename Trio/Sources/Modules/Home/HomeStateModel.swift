@@ -597,6 +597,8 @@ extension Home {
                     // sources publish their own state through `GlucoseSource`.
                     let manager = self.fetchGlucoseManager.cgmManager
                     let source = self.fetchGlucoseManager.glucoseSource
+                    // Recalculate bridge countdowns and freshness without another glucose fetch.
+                    (source as? AppGroupSource)?.refreshCGMStatus(at: self.timerDate)
                     let progress: DeviceLifecycleProgress?
                     let displayState: CgmDisplayState?
                     if let manager {
@@ -627,7 +629,7 @@ extension Home {
                         manager: manager,
                         glucoseSource: source
                     )
-                    self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(manager: manager)
+                    self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(manager: manager, glucoseSource: source)
                 }
             }
             timer.resume()
@@ -635,6 +637,7 @@ extension Home {
             Foundation.NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
                 .sink { [weak self] _ in
                     Task { @MainActor in
+                        (self?.fetchGlucoseManager.glucoseSource as? AppGroupSource)?.refreshCGMStatus()
                         self?.reanchorFetchWindows()
                     }
                 }
@@ -654,7 +657,8 @@ extension Home {
                         glucoseSource: self.fetchGlucoseManager.glucoseSource
                     )
                     self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(
-                        manager: self.fetchGlucoseManager.cgmManager
+                        manager: self.fetchGlucoseManager.cgmManager,
+                        glucoseSource: self.fetchGlucoseManager.glucoseSource
                     )
                 }
                 .store(in: &lifetime)
@@ -931,6 +935,9 @@ extension Home {
             if let sim = glucoseSource as? GlucoseSimulatorSource {
                 return sim.simulatedSensorExpiresAt
             }
+            if let source = glucoseSource as? AppGroupSource {
+                return source.xDrip4iOSCGMState.value?.lifecycleEnd
+            }
 
             switch manager {
             case let g7 as G7CGMManager:
@@ -976,7 +983,11 @@ extension Home {
 
         /// Wall-clock end of the sensor's warmup window; `nil` when not warming up.
         /// Note: Libre 2 & Eversense do not emit/have warming up periods
-        private static func resolveWarmupEndsAt(manager: CGMManagerUI?) -> Date? {
+        private static func resolveWarmupEndsAt(manager: CGMManagerUI?, glucoseSource: GlucoseSource?) -> Date? {
+            if let source = glucoseSource as? AppGroupSource {
+                let information = source.xDrip4iOSCGMState.value
+                return information?.presentation(at: Date())?.isWarmingUp == true ? information?.sensor?.warmupEndsAt : nil
+            }
             switch manager {
             case let g7 as G7CGMManager:
                 guard let ends = g7.sensorFinishesWarmupAt, ends > Date.now else {

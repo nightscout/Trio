@@ -297,6 +297,8 @@ struct CurrentGlucoseView: View {
     /// Arc shown for warmup, the last 48 h of a time-based sensor (incl.
     /// grace period), or any non-normal state from a battery-based manager.
     private var shouldShowArc: Bool {
+        // Bridge faults must remain visible even with fresh glucose and a distant expiry.
+        if cgmStatus?.alwaysShow == true { return true }
         if isInWarmup { return true }
         if let expiresAt = cgmSensorExpiresAt {
             return expiresAt.timeIntervalSinceNow <= 48 * 60 * 60
@@ -304,8 +306,9 @@ struct CurrentGlucoseView: View {
         return cgmProgress?.progressState != .normalCGM
     }
 
-    /// String sniff — loopandlearn LoopKit has no structural warmup flag.
+    /// Prefer structured bridge state; retain the string fallback for existing LoopKit managers.
     private var isInWarmup: Bool {
+        if let isWarmingUp = cgmStatus?.isWarmingUp { return isWarmingUp }
         guard let message = cgmStatus?.localizedMessage else { return false }
         let lowered = message.lowercased()
         return lowered.contains("warming up") || lowered.contains("warmup")
