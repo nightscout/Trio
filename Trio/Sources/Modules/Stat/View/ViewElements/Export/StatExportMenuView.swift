@@ -9,7 +9,7 @@ struct StatExportMenuView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppState.self) private var appState
 
-    @State private var selectedRange: Stat.StateModel.StatsTimeInterval = .month
+    @State private var selectedRange: Stat.StateModel.StatsTimeIntervalWithCustom = .month
 
     /// Last patient name used, to prefill the export prompt.
     @State private var patientName: String = ""
@@ -40,13 +40,17 @@ struct StatExportMenuView: View {
 
                 includeInReportSection
 
-                Section {
+                Section(footer: Group {
+                    if selectedRange == .custom {
+                        Text("Presets can't store picked days. Choose 24 h, W, M or 3 M to save one.")
+                    }
+                }) {
                     Button("Save as Preset…") {
                         // Presets aren't tied to a patient, so don't prefill the name.
                         presetNameInput = ""
                         showSavePresetPrompt = true
                     }
-                    .disabled(orderedSelectedCharts.isEmpty)
+                    .disabled(orderedSelectedCharts.isEmpty || selectedRange == .custom)
                 }
             }
             .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme))
@@ -164,7 +168,7 @@ struct StatExportMenuView: View {
         withAnimation {
             selectedCharts = Set(preset.chartTypes)
             expandedCategories = Set(preset.chartTypes.map(\.category))
-            selectedRange = preset.range
+            selectedRange = Stat.StateModel.StatsTimeIntervalWithCustom(rawValue: preset.range.rawValue) ?? .month
         }
     }
 
@@ -178,20 +182,28 @@ struct StatExportMenuView: View {
 
     private func saveCurrentSelectionAsPreset() {
         let trimmedName = presetNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return }
+        guard !trimmedName.isEmpty, let range = Stat.StateModel.StatsTimeInterval(rawValue: selectedRange.rawValue)
+        else { return }
 
-        let preset = ReportPreset(name: trimmedName, range: selectedRange, chartTypes: orderedSelectedCharts)
+        let preset = ReportPreset(name: trimmedName, range: range, chartTypes: orderedSelectedCharts)
         state.saveReportPreset(preset)
         savedPresets = state.loadReportPresets()
     }
 
     // MARK: - Range
 
-    /// Same D / W / M / 3 M picker as the Statistics screen.
+    /// Same picker as the Statistics screen's glucose tab. "Range" exports the days picked there.
     private var rangeSection: some View {
-        Section(header: Text("Range")) {
+        Section(
+            header: Text("Range"),
+            footer: Group {
+                if selectedRange == .custom {
+                    Text("The days picked on the Statistics screen: \(pickedDaysText)")
+                }
+            }
+        ) {
             Picker("Range", selection: $selectedRange) {
-                ForEach(Stat.StateModel.StatsTimeInterval.allCases) { interval in
+                ForEach(Stat.StateModel.StatsTimeIntervalWithCustom.allCases) { interval in
                     Text(interval.displayName).tag(interval)
                 }
             }
@@ -202,10 +214,17 @@ struct StatExportMenuView: View {
         }
     }
 
-    /// Per-day charts are disabled for the single-day range but stay selected, so a longer
+    private var pickedDaysText: String {
+        let range = state.selectedStatsRange
+        let first = range.lowerBound.formatted(date: .abbreviated, time: .omitted)
+        guard state.selectedStatsRangeDayCount > 1 else { return first }
+        return "\(first) – \(range.upperBound.formatted(date: .abbreviated, time: .omitted))"
+    }
+
+    /// Per-day charts are disabled for a single day but stay selected, so a longer
     /// range restores them.
     private func isAvailable(_ chart: ReportChartType) -> Bool {
-        !(selectedRange == .day && chart.isPerDay)
+        !(state.exportChartInterval(for: selectedRange) == .day && chart.isPerDay)
     }
 
     // MARK: - Include in Report
@@ -333,9 +352,10 @@ struct StatExportMenuView: View {
         Task { @MainActor in
             let reportMetadata = state.prepareReportMetadata()
             let trimmedReportName = patientName
-            let periodStart = selectedRange.periodStart
-            let periodEnd = Date()
-            let widenedInterval = Stat.StateModel.StatsTimeIntervalWithCustom(rawValue: selectedRange.rawValue) ?? .month
+            // the header shows days, so a picked range ends on its last day, not the midnight after
+            let window = state.exportWindow(for: selectedRange)
+            let periodStart = window.start
+            let periodEnd = selectedRange == .custom ? state.selectedStatsRange.upperBound : window.end
 
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyyMMdd_HHmmss"
@@ -345,7 +365,6 @@ struct StatExportMenuView: View {
             for item in orderedSelectedCharts {
                 pages.append(await buildPage(
                     for: item,
-                    widenedInterval: widenedInterval,
                     trimmedReportName: trimmedReportName,
                     reportMetadata: reportMetadata,
                     periodStart: periodStart,
@@ -368,7 +387,6 @@ struct StatExportMenuView: View {
     /// Builds one PDF page for a report item.
     @MainActor private func buildPage(
         for chartType: ReportChartType,
-        widenedInterval: Stat.StateModel.StatsTimeIntervalWithCustom,
         trimmedReportName: String,
         reportMetadata: Stat.StateModel.ReportMetadata,
         periodStart: Date,
@@ -376,13 +394,16 @@ struct StatExportMenuView: View {
     ) async -> AnyView {
         let dataTypeDisplayName = chartType.category.displayName
         let chartTypeDisplayName = chartType.displayName
+        let chartInterval = state.exportChartInterval(for: selectedRange)
+        let rangeDisplayName = Stat.StateModel.StatsTimeInterval(rawValue: selectedRange.rawValue)?.exportDisplayName
+            ?? String(localized: "Picked Days", comment: "PDF report range: the days picked on the Statistics screen")
 
         func page(@ViewBuilder content: () -> some View) -> some View {
             StatPDFPage(
                 reportName: trimmedReportName,
                 dataTypeDisplayName: dataTypeDisplayName,
                 chartTypeDisplayName: chartTypeDisplayName,
-                rangeDisplayName: selectedRange.exportDisplayName,
+                rangeDisplayName: rangeDisplayName,
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 generatedAt: Date(),
@@ -394,7 +415,7 @@ struct StatExportMenuView: View {
 
         switch chartType {
         case .glucoseDistributionByTime:
-            let data = await state.prepareGlucoseDistributionExportData(for: widenedInterval)
+            let data = await state.prepareGlucoseDistributionExportData(for: selectedRange)
             return AnyView(page {
                 GlucoseDistributionPDFContent(
                     glucose: data.glucose,
@@ -408,14 +429,18 @@ struct StatExportMenuView: View {
             })
 
         case .glucosePercentileByTime:
-            let data = await state.preparePercentileExportData(for: widenedInterval)
+            let data = await state.preparePercentileExportData(for: selectedRange)
             return AnyView(page {
                 GlucosePercentilePDFContent(
                     glucose: data.glucose,
                     highLimit: state.highLimit,
                     timeInRangeType: state.timeInRangeType,
                     units: state.units,
-                    hourlyStats: data.hourlyStats
+                    hourlyStats: data.hourlyStats,
+                    // only today has hours still to come
+                    isToday: selectedRange == .custom
+                        && state.selectedStatsRangeDayCount == 1
+                        && Calendar.current.isDateInToday(state.selectedStatsRange.lowerBound)
                 )
             })
 
@@ -427,7 +452,7 @@ struct StatExportMenuView: View {
                     highLimit: state.highLimit,
                     units: state.units,
                     timeInRangeType: state.timeInRangeType,
-                    selectedInterval: selectedRange
+                    selectedInterval: chartInterval
                 )
             })
 
@@ -439,12 +464,12 @@ struct StatExportMenuView: View {
                     highLimit: state.highLimit,
                     units: state.units,
                     timeInRangeType: state.timeInRangeType,
-                    selectedInterval: selectedRange
+                    selectedInterval: chartInterval
                 )
             })
 
         case .glucoseGlycemiaRiskIndex:
-            let data = await state.prepareGRIExportData(for: widenedInterval)
+            let data = await state.prepareGRIExportData(for: selectedRange)
             return AnyView(page {
                 GlycemiaRiskIndexPDFContent(result: data.result, units: state.units)
             })
@@ -452,22 +477,23 @@ struct StatExportMenuView: View {
         case .insulinTotalDailyDose:
             let data = state.prepareTDDExportData(for: selectedRange)
             return AnyView(page {
-                InsulinTDDPDFChart(stats: data.stats, selectedInterval: selectedRange)
+                InsulinTDDPDFChart(stats: data.stats, selectedInterval: chartInterval)
             })
 
         case .insulinBolusDistribution:
             let data = state.prepareBolusExportData(for: selectedRange)
             return AnyView(page {
-                InsulinBolusPDFChart(stats: data.stats, selectedInterval: selectedRange)
+                InsulinBolusPDFChart(stats: data.stats, selectedInterval: chartInterval)
             })
 
         case .loopingPerformance:
-            let data = await state.prepareLoopingExportData(for: widenedInterval)
+            let data = await state.prepareLoopingExportData(for: selectedRange)
             return AnyView(page {
                 LoopingPerformancePDFContent(
                     loopStatRecords: data.loopStatRecords,
-                    selectedInterval: widenedInterval,
-                    loopStats: data.loopStats
+                    selectedInterval: selectedRange,
+                    loopStats: data.loopStats,
+                    spansMultipleDays: state.selectedStatsRangeDayCount > 1
                 )
             })
 
@@ -476,7 +502,7 @@ struct StatExportMenuView: View {
             return AnyView(page {
                 MealsPDFChart(
                     stats: data.stats,
-                    selectedInterval: selectedRange,
+                    selectedInterval: chartInterval,
                     useFPUconversion: data.useFPUconversion
                 )
             })
