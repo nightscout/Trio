@@ -71,6 +71,8 @@ final class CriticalAlertAudioPlayer {
     /// Serial, so a `stop()` always runs after the `play()` before it and a
     /// stopped alarm can't start sounding afterwards.
     private let audioQueue: DispatchQueue
+    /// How long vibration runs before audio has started (or if it fails).
+    private let fallbackStopInterval: TimeInterval
     private var stopTimer: Timer?
     private var vibrationTimer: Timer?
     /// Bumped by every `play()` and `stop()`, so a late result from the audio
@@ -94,10 +96,12 @@ final class CriticalAlertAudioPlayer {
 
     init(
         engine: CriticalAlertAudioEngine = SystemCriticalAlertAudioEngine(),
-        audioQueue: DispatchQueue = DispatchQueue(label: "org.nightscout.Trio.CriticalAlertAudio", qos: .userInteractive)
+        audioQueue: DispatchQueue = DispatchQueue(label: "org.nightscout.Trio.CriticalAlertAudio", qos: .userInteractive),
+        fallbackStopInterval: TimeInterval = CriticalAlertAudioPlayer.minBurstDuration
     ) {
         self.engine = engine
         self.audioQueue = audioQueue
+        self.fallbackStopInterval = fallbackStopInterval
     }
 
     /// Shortest an alarm rings. A floor, not a cap: whole passes of the sound
@@ -146,7 +150,7 @@ final class CriticalAlertAudioPlayer {
         startVibration()
         // Bounds vibration if the audio setup below fails; re-armed to the
         // sound's burst length once it is known.
-        scheduleStop(after: Self.minBurstDuration)
+        scheduleStop(after: fallbackStopInterval)
 
         guard let url = Self.soundURL(named: soundName) else {
             error(.alerts, "Critical alert sound \(soundName) and fallback sound missing, audio fallback unavailable")
@@ -209,8 +213,14 @@ final class CriticalAlertAudioPlayer {
 
     private func scheduleStop(after interval: TimeInterval) {
         stopTimer?.invalidate()
-        stopTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
-            Task { @MainActor in self?.stopTimerFired() }
+        stopTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] timer in
+            // Scheduled on the main run loop, so handle the fire right here.
+            // A hop through a Task could run after this timer was replaced
+            // and stop the new burst just after the sound starts.
+            MainActor.assumeIsolated {
+                guard let self, timer === self.stopTimer else { return }
+                self.stopTimerFired()
+            }
         }
     }
 

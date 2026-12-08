@@ -22,9 +22,11 @@ import Testing
         private let lock = NSLock()
         private var recorded: [(call: Call, onMainThread: Bool)] = []
         private let gate: DispatchSemaphore?
+        private let activationError: Error?
 
-        init(gate: DispatchSemaphore? = nil) {
+        init(gate: DispatchSemaphore? = nil, activationError: Error? = nil) {
             self.gate = gate
+            self.activationError = activationError
         }
 
         var calls: [Call] {
@@ -51,6 +53,7 @@ import Testing
             if let gate {
                 _ = gate.wait(timeout: .now() + 5)
             }
+            if let activationError { throw activationError }
         }
 
         func startLoopingPlayback(of _: URL) throws -> TimeInterval {
@@ -66,6 +69,8 @@ import Testing
             record(.deactivateSession)
         }
     }
+
+    private struct ActivationFailed: Error {}
 
     /// Polls without blocking the main actor, so main-actor hops from the
     /// audio queue can run while we wait.
@@ -136,6 +141,59 @@ import Testing
         // The start's late report back to main must not mark the stopped
         // alarm as playing.
         try? await Task.sleep(nanoseconds: 200_000_000)
+        #expect(!player.isPlaying)
+        #expect(!engine.anyCallOnMainThread)
+    }
+
+    @Test("A slow audio start outlasting the fallback timer still plays a full burst") func slowStartKeepsAlarm() async {
+        let gate = DispatchSemaphore(value: 0)
+        let engine = RecordingAudioEngine(gate: gate)
+        let player = CriticalAlertAudioPlayer(engine: engine, fallbackStopInterval: 0.1)
+
+        player.play(soundNamed: "critical.caf")
+        let entered = await waitUntil { engine.calls.contains(.activateSession) }
+        #expect(entered)
+
+        // The fallback timer fires while activation is still blocked. It
+        // ends vibration but must not cancel the pending audio.
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        #expect(!player.isPlaying)
+        #expect(engine.calls == [.activateSession])
+
+        gate.signal()
+        let started = await waitUntil { player.isPlaying }
+        #expect(started)
+
+        // The 1 s test sound gets a 6 s burst once it starts, so it is still
+        // sounding well past the 0.1 s fallback interval.
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        #expect(player.isPlaying)
+        #expect(engine.calls == [.activateSession, .startPlayback])
+
+        player.stop()
+        let stopped = await waitUntil { engine.calls.contains(.deactivateSession) }
+        #expect(stopped)
+        #expect(!engine.anyCallOnMainThread)
+    }
+
+    @Test("A failed session activation never plays and ends on the fallback timer") func activationFailure() async {
+        let engine = RecordingAudioEngine(activationError: ActivationFailed())
+        let player = CriticalAlertAudioPlayer(engine: engine, fallbackStopInterval: 0.5)
+
+        player.play(soundNamed: "critical.caf")
+        let entered = await waitUntil { engine.calls.contains(.activateSession) }
+        #expect(entered)
+
+        // The failure comes back to main, but vibration keeps going until
+        // the fallback timer rather than stopping at once.
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        #expect(!player.isPlaying)
+        #expect(engine.calls == [.activateSession])
+
+        // Then the timer ends the alarm and tidies up on the audio queue.
+        let stopped = await waitUntil { engine.calls.contains(.deactivateSession) }
+        #expect(stopped)
+        #expect(engine.calls == [.activateSession, .stopPlayback, .deactivateSession])
         #expect(!player.isPlaying)
         #expect(!engine.anyCallOnMainThread)
     }
