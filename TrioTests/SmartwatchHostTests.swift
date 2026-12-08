@@ -38,6 +38,20 @@ import Testing
         var values: [Int] = []
     }
 
+    @Test("Falling Fast and Rising Fast reach the watch untyped; Carbs Required doesn't reach it") func fastAlarms() {
+        let uuid = UUID().uuidString
+        for name in ["fallingFast", "risingFast"] {
+            #expect(BaseSmartwatchHost.isWatchGlucoseAlert(identifier("glucose.\(name).\(uuid)")))
+            #expect(BaseSmartwatchHost.glucoseAlertType(of: identifier("glucose.\(name).\(uuid)")) == nil)
+        }
+        for name in ["urgentLow", "low", "high", "forecastedLow"] {
+            #expect(BaseSmartwatchHost.isWatchGlucoseAlert(identifier("glucose.\(name).\(uuid)")))
+        }
+        #expect(!BaseSmartwatchHost.isWatchGlucoseAlert(identifier("glucose.carbsRequired.\(uuid)")))
+        #expect(!BaseSmartwatchHost.isWatchGlucoseAlert(identifier("notLooping")))
+        #expect(!BaseSmartwatchHost.isWatchGlucoseAlert(identifier("glucose.fallingFast.\(uuid)", manager: "SomeCGM")))
+    }
+
     @Test("Other alerts are not glucose alerts") func otherAlerts() {
         let uuid = UUID().uuidString
         #expect(BaseSmartwatchHost.glucoseAlertType(of: identifier("glucose.carbsRequired.\(uuid)")) == nil)

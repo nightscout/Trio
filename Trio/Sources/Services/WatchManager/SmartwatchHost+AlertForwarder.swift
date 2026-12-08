@@ -49,7 +49,7 @@ extension BaseSmartwatchHost {
         guard let manager = smartwatchManager, restoredAlerts.glucoseDidUpdate(at: Date()) else { return }
         let alarmAlerts = GlucoseAlertsStore.shared.alerts
             .map { GlucoseAlertCoordinator.alertID(for: $0) }
-            .filter { Self.glucoseAlertType(of: $0) != nil }
+            .filter { Self.isWatchGlucoseAlert($0) }
         let toRetract = Set(restoredAlerts.toRetract(alarmAlerts: alarmAlerts.map(\.value)))
         for identifier in alarmAlerts where toRetract.contains(identifier.value) {
             manager.hostDidRetractAlert(identifier)
@@ -60,13 +60,29 @@ extension BaseSmartwatchHost {
 // MARK: - TrioAlertForwarder
 
 extension BaseSmartwatchHost: TrioAlertForwarder {
-    /// Which glucose alert this is: Trio's glucose alerts are
-    /// `Trio.glucose.<type>.<UUID>`. Carbs-required and every other alert are nil.
-    static func glucoseAlertType(of identifier: Alert.Identifier) -> SmartwatchGlucoseAlertType? {
+    /// The glucose alarms the watch gets: Trio's glucose alerts are
+    /// `Trio.glucose.<type>.<UUID>`. All but Carbs Required, which asks for an
+    /// action on the phone.
+    private static let watchGlucoseAlarms: Set<String> = ["urgentLow", "low", "high", "forecastedLow", "fallingFast", "risingFast"]
+
+    private static func glucoseAlarmName(of identifier: Alert.Identifier) -> String? {
         guard identifier.managerIdentifier == BaseTrioAlertManager.managerIdentifier else { return nil }
         let parts = identifier.alertIdentifier.split(separator: ".")
         guard parts.count >= 2, parts[0] == "glucose" else { return nil }
-        switch parts[1] {
+        return String(parts[1])
+    }
+
+    /// Whether the watch gets this alert: one of Trio's glucose alarms, Carbs
+    /// Required aside.
+    static func isWatchGlucoseAlert(_ identifier: Alert.Identifier) -> Bool {
+        glucoseAlarmName(of: identifier).map(watchGlucoseAlarms.contains) ?? false
+    }
+
+    /// The watch's type for a glucose alarm. Falling Fast and Rising Fast have
+    /// none in LoopKit, so they reach the watch untyped: it buzzes, without a low
+    /// or high colour. Every alert the watch doesn't get is nil too.
+    static func glucoseAlertType(of identifier: Alert.Identifier) -> SmartwatchGlucoseAlertType? {
+        switch glucoseAlarmName(of: identifier) {
         case "urgentLow": return .urgentLow
         case "low": return .low
         case "high": return .high
@@ -83,7 +99,8 @@ extension BaseSmartwatchHost: TrioAlertForwarder {
         // Trio hands every alert to its forwarders; the watch only gets glucose
         // alerts as they fire. Others (and scheduled ones, such as the not-looping
         // ladder Trio re-arms on every loop) are dropped without a log line.
-        guard let glucoseAlertType = Self.glucoseAlertType(of: alert.identifier) else { return }
+        guard Self.isWatchGlucoseAlert(alert.identifier) else { return }
+        let glucoseAlertType = Self.glucoseAlertType(of: alert.identifier)
         guard case .immediate = alert.trigger else {
             log(manager, .delegate, "\(alert.identifier.alertIdentifier) not sent to the watch: a scheduled glucose alert")
             return
@@ -96,7 +113,7 @@ extension BaseSmartwatchHost: TrioAlertForwarder {
     }
 
     func alertManager(didRetract identifier: Alert.Identifier) {
-        guard let manager = smartwatchManager, Self.glucoseAlertType(of: identifier) != nil else { return }
+        guard let manager = smartwatchManager, Self.isWatchGlucoseAlert(identifier) else { return }
         watchAlertOrder.enqueue {
             self.restoredAlerts.forwarded.remove(identifier.value)
             manager.hostDidRetractAlert(identifier)
