@@ -86,21 +86,17 @@ Instructions in **greater detail**:
 
 ## Please understand that Trio is:
 
-Trio is **not an approved medical device.** It has not been reviewed, cleared, certified, or approved by the FDA, by any EU Notified Body under the MDR, or by any other regulatory authority. It carries no CE mark and no FDA clearance for therapy, and it is not sold, prescribed, or distributed as a medical device.
+Trio is not an approved medical device. It has not been cleared or approved by the FDA, carries no CE mark, and has not been reviewed by any other regulator.
 
-Trio is published as source code for you to read, build, and run yourself:
+Trio is shared as source code that you build and run yourself. The choice to use it, and the risk and liability that come with it, are yours.
 
-- **You build it, you run it, you own the outcome.** Nobody installs Trio for you. By building and using Trio, you are deciding for yourself to use unregulated, experimental software to automate insulin delivery, and you do so entirely at your own risk and on your own responsibility and liability.
-- **Insulin is dangerous.** Wrong settings, hardware faults, lost connections, software defects, or misuse can lead to too much or too little insulin, and therefore to severe hypoglycemia, diabetic ketoacidosis, or death. Keep the means to measure your glucose and to dose insulin manually available at all times, and know how to return to manual therapy.
-- **Not medical advice.** Nothing in this repository, in the app, or in the documentation is medical advice, and none of it replaces care from a qualified healthcare professional. Talk with your diabetes care team before you change therapy settings, and keep them informed about the system you use.
-- **No warranty, no liability.** Trio is provided "as is", without warranty of any kind, to the fullest extent permitted by applicable law. See the warranty and liability sections of the AGPL-3.0 license. Neither the contributors nor anyone else who has worked on Trio is liable for any harm, loss, or damage arising from its use.
-- **No support guarantee.** Trio is built by volunteers in their own time. Community help is exactly that: community help. There is no service level, no on-call team, and no guaranteed response.
+- **Insulin needs care.** Wrong settings, hardware problems, lost connections, or software bugs can lead to too much or too little insulin. That can cause severe lows or diabetic ketoacidosis (DKA), and can be life-threatening. Always keep a way to check your glucose and give insulin manually, and know how to go back to manual therapy.
+- **Not medical advice.** Talk with your diabetes care team before changing therapy settings, and keep them in the loop.
+- **No warranty.** Trio is provided "as is", and the people who build it are not liable for harm arising from its use. See the AGPL-3.0 license for details.
 
 ### No affiliation or endorsement
 
-Trio talks to insulin pumps, CGM sensors, and online services through open source drivers written by the diabetes community. Trio is **not affiliated with, authorized by, sponsored by, or endorsed by** any of the manufacturers, vendors, or service operators whose devices or products those drivers work with, including but not limited to Dexcom, Medtronic, Insulet (Omnipod), Abbott (FreeStyle Libre), Roche (Accu-Chek), Senseonics (Eversense), SOOIL (Dana), Medtrum, Tandem, Apple, and Tidepool.
-
-All product and company names and trademarks belong to their respective owners and are used only to identify the hardware or service a driver communicates with. Using Trio with a device will typically void that device's warranty and may breach its terms of use. None of these companies supports Trio, and none of them can help you with it. Please do not contact them about Trio.
+Trio works with pumps, CGMs, and services through open source drivers written by the community. It is not affiliated with or endorsed by the companies behind those devices and services, including Dexcom, Medtronic, Insulet (Omnipod), Abbott (FreeStyle Libre), Roche (Accu-Chek), Senseonics (Eversense), SOOIL (Dana), Medtrum, Tandem, Apple, and Tidepool. Their names and trademarks belong to them and are used here only to say which hardware a driver supports. Using Trio may void a device's warranty, and these companies cannot help with Trio questions.
 
 ## Documentation
 

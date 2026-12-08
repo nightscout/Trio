@@ -18,8 +18,8 @@ telemetry endpoint, and the support server for problem reports.
 
 ### What Trio Does Not Collect On Its Own
 
-Trio never sends any of the following in the background, and none of it is
-part of crash reporting or usage telemetry:
+Trio never sends any of the following as part of usage telemetry or
+automatic crash reporting:
 
 - Blood glucose (BG) readings
 - Treatment data
@@ -30,8 +30,16 @@ part of crash reporting or usage telemetry:
 There is one exception, and it is always your decision: a problem report that
 you write and send yourself from Settings → Report a Problem can include your
 logs, your screenshots and, if you choose, your contact details. Nothing leaves
-your phone through that screen unless you tap send. See [Problem
-Reports](#problem-reports-sent-only-when-you-send-one) below.
+your phone through that screen unless you tap send.
+
+Before a report is sent, Trio removes sensitive details such as passwords,
+access tokens, your Nightscout address and device serial numbers from your
+logs. Health data such as glucose readings and treatment data stays in the
+logs, because it is needed to investigate the problem. The Trio developers do
+not set out to collect this health data, and use it only to investigate the
+problem you chose to report. You can turn off "Attach My Logs" to leave your
+logs out. See [Problem Reports](#problem-reports-sent-only-when-you-send-one)
+below.
 
 ### Crash Reporting (Enabled by default, with ability to Opt-Out)
 
@@ -177,10 +185,13 @@ being quoted while the bug is worked on.
 
 #### Keeping and deleting a report
 
-The support server deletes every report and its files **90 days** after it was
-sent. You can delete a report yourself at any time, before that: Settings →
+Reports are kept for **90 days at most**, and deletion is automatic: the
+support server removes every report and its files once it is 90 days old. You
+do not need to do anything for this to happen.
+
+You can also delete a report yourself at any time before that: Settings →
 Report a Problem → Sent Reports, then delete the entry. This removes the report
-and its attachments from the server.
+and its attachments from the server right away.
 
 So that this stays possible, Trio keeps a list of your own report IDs and send
 dates on your phone for those 90 days. That list never leaves the device, and
