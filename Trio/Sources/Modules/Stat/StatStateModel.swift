@@ -10,6 +10,9 @@ extension Stat {
         @ObservationIgnored @Injected() var apsManager: APSManager!
         @ObservationIgnored @Injected() var fetchGlucoseManager: FetchGlucoseManager!
         @ObservationIgnored @Injected() var storage: FileStorage!
+        /// The running fetch for each chart. A new pick cancels the old one, so its late result can't win.
+        @ObservationIgnored var glucoseSetupTask: Task<Void, Never>?
+        @ObservationIgnored var loopSetupTask: Task<Void, Never>?
         var highLimit: Decimal = 180
         var lowLimit: Decimal = 70
         var eA1cDisplayUnit: EstimatedA1cDisplayUnit = .percent
@@ -180,9 +183,11 @@ extension Stat {
         }
 
         func setupGlucoseArray(for interval: StatsTimeIntervalWithCustom) {
-            Task {
+            glucoseSetupTask?.cancel()
+            glucoseSetupTask = Task {
                 // Load data for current interval (existing code)
                 let ids = await fetchGlucose(for: interval)
+                guard !Task.isCancelled else { return }
                 await updateGlucoseArray(with: ids)
 
                 // Also ensure we have the full dataset loaded
@@ -409,9 +414,9 @@ extension Stat.StateModel {
         var displayName: String {
             switch self {
             case .custom:
-                return String(localized: "Range", comment: "Stats interval: a user-picked span of days")
+                return String(localized: "Today")
             case .day:
-                return String(localized: "24 h", comment: "Stats interval: the rolling last 24 hours")
+                return String(localized: "D", comment: "Abbreviation for day")
             case .week:
                 return String(localized: "W", comment: "Abbreviation for week")
             case .month:

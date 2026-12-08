@@ -52,23 +52,25 @@ extension Stat.StateModel {
     /// 2. Calculating grouped statistics for the Loop stats chart
     /// 3. Updating loop stat records on the main thread (!) for the Loop duration chart
     func setupLoopStatRecords() {
-        Task {
+        let interval = selectedIntervalForLoopStats
+        loopSetupTask?.cancel()
+        loopSetupTask = Task {
             do {
-                let (recordIDs, failedRecordIDs) = try await self.fetchLoopStatRecords(for: selectedIntervalForLoopStats)
+                let (recordIDs, failedRecordIDs) = try await self.fetchLoopStatRecords(for: interval)
 
-                // Update loop records for duration chart
-                await self.updateLoopStatRecords(allLoopIds: recordIDs)
-
-                // Calculate statistics and update on main thread
                 let stats = try await self.getLoopStats(
                     allLoopIds: recordIDs,
                     failedLoopIds: failedRecordIDs,
-                    interval: selectedIntervalForLoopStats
+                    interval: interval
                 )
 
+                // records and stats land together, and only for the latest pick
                 await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.updateLoopStatRecords(allLoopIds: recordIDs)
                     self.loopStats = stats
                 }
+            } catch is CancellationError {
             } catch {
                 warning(.ui, "Fetching loop statistics failed", error: error)
             }
@@ -154,6 +156,11 @@ extension Stat.StateModel {
         // Get glucose statistics (uses its own local context)
         let totalGlucose = try await calculateGlucoseStats(from: startDate, to: endDate)
 
+        // Fractional, since a range ending now holds only part of today: whole days undercount
+        // it and push loops past 100 %. At least an hour, so a fresh day's first loops don't spike.
+        let numberOfDays = max(endDate.timeIntervalSince(startDate), 3600) / 86400
+        let shownDays = interval == .custom ? selectedStatsRangeDayCount : max(1, Int(numberOfDays.rounded()))
+
         // Get NSManagedObject
         let allLoops = try await CoreDataStack.shared
             .getNSManagedObject(with: allLoopIds, context: loopTaskContext) as? [LoopStatRecord] ?? []
@@ -166,9 +173,8 @@ extension Stat.StateModel {
             let successfulLoops = totalLoopsCount - failedLoopsCount
             let maxLoopsPerDay = 288.0 // Maximum possible loops per day (every 5 minutes)
 
-            let numberOfDays = max(1, Calendar.current.dateComponents([.day], from: startDate, to: endDate).day ?? 1)
-            let averageLoopsPerDay = Double(successfulLoops) / Double(numberOfDays)
-            let averageGlucosePerDay = Double(totalGlucose) / Double(numberOfDays)
+            let averageLoopsPerDay = Double(successfulLoops) / numberOfDays
+            let averageGlucosePerDay = Double(totalGlucose) / numberOfDays
 
             // Calculate median duration (time from start to end of each loop)
             let sortedDurations: [TimeInterval] = allLoops.compactMap { loop in
@@ -194,7 +200,7 @@ extension Stat.StateModel {
                     percentage: loopPercentage,
                     medianDuration: medianDuration,
                     medianInterval: medianInterval,
-                    totalDays: numberOfDays
+                    totalDays: shownDays
                 ),
                 LoopStatsProcessedData(
                     category: LoopStatsDataType.glucoseCount,
@@ -202,7 +208,7 @@ extension Stat.StateModel {
                     percentage: glucosePercentage,
                     medianDuration: medianDuration,
                     medianInterval: medianInterval,
-                    totalDays: numberOfDays
+                    totalDays: shownDays
                 )
             ]
         }
@@ -211,17 +217,17 @@ extension Stat.StateModel {
     /// Fetches and calculates glucose statistics for the given time period
     /// - Parameters:
     ///   - startDate: The start date of the period to analyze
-    ///   - now: The current date (end of period)
+    ///   - endDate: The end of the period, exclusive
     /// - Returns: Number of glucose readings in the period
     private func calculateGlucoseStats(
         from startDate: Date,
-        to _: Date
+        to endDate: Date
     ) async throws -> Int {
         let loopTaskContext = CoreDataStack.shared.newTaskContext()
         loopTaskContext.name = "StatStateModel.calculateGlucoseStats"
 
         // Create predicate for glucose readings
-        let glucosePredicate = NSPredicate(format: "date >= %@", startDate as NSDate)
+        let glucosePredicate = NSPredicate(format: "date >= %@ AND date < %@", startDate as NSDate, endDate as NSDate)
 
         // Fetch glucose readings asynchronously
         let glucoseResult = try await CoreDataStack.shared.fetchEntitiesAsync(

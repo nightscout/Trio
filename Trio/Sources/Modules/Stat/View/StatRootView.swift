@@ -179,14 +179,11 @@ extension Stat {
                     .frame(height: 28)
                     .contentShape(Rectangle())
                     .onLongPressGesture { jumpToToday() }
-                    .onTapGesture {
-                        isRangeSelection = state.selectedStatsRangeDayCount > 1
-                        showDayPickerSheet = true
-                    }
+                    .onTapGesture(perform: openDayPicker)
                     .accessibilityElement()
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(Text("Select days, \(selectedDayLabel)"))
-                    .accessibilityAction { showDayPickerSheet = true }
+                    .accessibilityAction { openDayPicker() }
                     .accessibilityAction(named: Text("Today")) { jumpToToday() }
 
                 Spacer()
@@ -202,6 +199,11 @@ extension Stat {
                 .disabled(!canShiftSelectedDay(by: 1))
                 .accessibilityLabel(Text("Next period"))
             }
+        }
+
+        private func openDayPicker() {
+            isRangeSelection = state.selectedStatsRangeDayCount > 1
+            showDayPickerSheet = true
         }
 
         /// Only the glucose and looping tabs offer the range picker, for `.custom`.
@@ -354,14 +356,12 @@ extension Stat {
             .presentationDetents([.medium])
         }
 
+        /// "1 day", "3 days": the system formatter pluralizes in every language.
         private var rangeSummary: String {
-            String(
-                format: String(
-                    localized: "%d days",
-                    comment: "Stats range picker footer: how many whole days the range covers"
-                ),
-                state.selectedStatsRangeDayCount
-            )
+            DateComponentsFormatter.localizedString(
+                from: DateComponents(day: state.selectedStatsRangeDayCount),
+                unitsStyle: .full
+            ) ?? ""
         }
 
         // MARK: - Stats View

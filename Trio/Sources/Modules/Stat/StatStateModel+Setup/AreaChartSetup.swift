@@ -77,6 +77,7 @@ extension Stat.StateModel {
 
         // Update stats on main thread
         await MainActor.run {
+            guard !Task.isCancelled else { return }
             self.hourlyStats = stats
         }
     }
