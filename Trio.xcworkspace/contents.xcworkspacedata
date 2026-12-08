@@ -52,4 +52,7 @@
    <FileRef
       location = "group:G6SensorKit/G6SensorKit.xcodeproj">
    </FileRef>
+   <FileRef
+      location = "group:TandemKit/TandemKit.xcodeproj">
+   </FileRef>
 </Workspace>

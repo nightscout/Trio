@@ -1154,22 +1154,160 @@
     "%@ cannot be activated. This start will not switch until it is edited." : {
 
     },
+    "%lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld hours" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld readings" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reading"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld readings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CGM Address" : {
+
+    },
+    "Calibration" : {
+
+    },
     "Cannot be activated: %@" : {
 
     },
     "Cannot be switched back to after another profile is activated: %@" : {
 
     },
+    "Data Source" : {
+
+    },
+    "Excess noise" : {
+
+    },
+    "Expired" : {
+
+    },
+    "Expires" : {
+
+    },
+    "Failed" : {
+
+    },
+    "Flatline" : {
+
+    },
+    "Follower" : {
+
+    },
+    "Grace" : {
+
+    },
+    "Heartbeat" : {
+
+    },
+    "Master" : {
+
+    },
+    "Not started" : {
+
+    },
+    "Not used" : {
+
+    },
+    "Persistent noise" : {
+
+    },
     "Profiles Need Attention" : {
 
     },
+    "Quality" : {
+
+    },
+    "Remaining" : {
+
+    },
+    "Required" : {
+
+    },
+    "Sensor" : {
+
+    },
+    "Sensor error" : {
+
+    },
+    "Shared Calendar" : {
+
+    },
     "Some basal rates of this schedule are above the max basal rate or are not rates your pump supports. Each is shown as the nearest rate that can be saved. Check them before you save." : {
+
+    },
+    "Stopped" : {
+
+    },
+    "Temporary sensor issue" : {
 
     },
     "These profiles cannot be activated until they are edited: %@. Open Therapy Profiles to see why." : {
 
     },
     "These profiles have basal rates above %@ U/hr and cannot be activated until they are edited: %@." : {
+
+    },
+    "Warming up" : {
 
     },
     " " : {

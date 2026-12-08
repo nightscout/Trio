@@ -122,5 +122,6 @@ trailingClosures \
 --exclude AccuChekKit \
 --exclude EversenseKit \
 --exclude SyaiKit \
---exclude G6SensorKit
+--exclude G6SensorKit \
+--exclude TandemKit
       

@@ -384,6 +384,58 @@ import Testing
     }
 
     // Test 7 from JS
+    @Test("should not cancel temp when currenttemp and lastTemp differ only in binary error")
+    func noCancelOnBinaryErrorMismatch() throws {
+        let (
+            profile,
+            preferences,
+            _,
+            iobData,
+            mealData,
+            autosensData,
+            glucoseStatus,
+            microBolusAllowed,
+            trioCustomOrefVariables,
+            currentTime
+        ) = createDefaultInputs()
+        // the pump's 0.57 U/hr as `fetchCurrentTempBasal` reads it: 0.56999999999999998976
+        let currentTemp = TempBasal(duration: 30, rate: Decimal(0.57), temp: .absolute, timestamp: currentTime)
+
+        let lastTempTime = currentTime.addingTimeInterval(-15 * 60)
+        let lastTemp = IobResult.LastTemp(
+            // and as pump history reads it back: 0.5700000000000001
+            rate: Decimal(algorithmValue: (Decimal(0.57) as NSDecimalNumber).doubleValue),
+            timestamp: lastTempTime,
+            started_at: lastTempTime,
+            date: UInt64(lastTempTime.timeIntervalSince1970 * 1000),
+            duration: 30
+        )
+
+        var mutableIobData = iobData
+        mutableIobData[0].lastTemp = lastTemp
+
+        let result = try DeterminationGenerator.determineBasal(
+            profile: profile,
+            preferences: preferences,
+            currentTemp: currentTemp,
+            iobData: mutableIobData,
+            mealData: mealData,
+            autosensData: autosensData,
+            glucoseStatus: glucoseStatus,
+            microBolusAllowed: microBolusAllowed,
+            trioCustomOrefVariables: trioCustomOrefVariables,
+            currentTime: currentTime
+        )
+
+        let reason = try #require(result?.reason)
+        #expect(!reason.contains("canceling temp"))
+        #expect(!reason.contains("0.5699"))
+        #expect(!reason.contains("0.5700000"))
+        if let rate = result?.rate {
+            #expect(rate == TempBasalFunctions.roundRate(rate))
+        }
+    }
+
     @Test("should cancel temp if lastTemp from pumphistory ended long ago") func cancelTempOldLastTemp() throws {
         let (
             profile,

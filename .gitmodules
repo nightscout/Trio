@@ -61,3 +61,7 @@
 [submodule "G6SensorKit"]
 	path = G6SensorKit
 	url = https://github.com/trioneer-dev/G6SensorKit.git
+[submodule "TandemKit"]
+	path = TandemKit
+	url = https://github.com/jwoglom/TandemKit.git
+	branch = dev
