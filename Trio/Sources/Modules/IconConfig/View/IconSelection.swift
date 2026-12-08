@@ -45,7 +45,9 @@ struct IconSelection: View {
     }
 }
 
-#Preview {
-    IconSelection()
-        .environmentObject(Icons())
+struct IconSelectionRootView_Previews: PreviewProvider {
+    static var previews: some View {
+        IconSelection()
+            .environmentObject(Icons())
+    }
 }
