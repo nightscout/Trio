@@ -225,6 +225,15 @@ struct WatchConfigAppleWatchView: BaseView {
                         .foregroundStyle(Color.accentColor)
                     }
                 ).listRowBackground(Color.chart)
+
+                Section(
+                    footer: Text(
+                        "When your iPhone stops getting readings, your watch sends its own readings to Nightscout, so your followers still see them.\n\nYour watch needs internet for this, through your iPhone, Wi-Fi or cellular. Without it, the watch sends the readings later, up to one day after they were taken."
+                    ),
+                    content: {
+                        Toggle("Upload Watch Readings to Nightscout", isOn: $state.uploadWatchReadingsToNightscout)
+                    }
+                ).listRowBackground(Color.chart)
             }
 
             Section(
