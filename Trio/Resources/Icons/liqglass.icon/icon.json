@@ -1,7 +1,4 @@
 {
-  "features" : [
-    "specular-location"
-  ],
   "fill-specializations" : [
     {
       "value" : {
@@ -123,7 +120,7 @@
         "kind" : "neutral",
         "opacity" : 0.5
       },
-      "specular" : "outside",
+      "specular" : true,
       "translucency" : {
         "enabled" : true,
         "value" : 0
