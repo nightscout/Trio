@@ -22,7 +22,7 @@ extension BaseSmartwatchHost {
     @MainActor func smartwatchManager(
         _ manager: SmartwatchManager,
         deliverBolus units: Double,
-        request: DoseMetadata.RemoteRequest?
+        request: RemoteRequest?
     ) async throws -> Double {
         log(manager, .receive, String(format: "Bolus request: %.3f U", units) + Self.describe(request))
         guard isCurrentWatch(manager) else {
@@ -281,7 +281,7 @@ extension BaseSmartwatchHost {
 
     /// The watch request's id for the device log, so a bolus or carb entry can
     /// be matched with the plugin's own log.
-    static func describe(_ request: DoseMetadata.RemoteRequest?) -> String {
+    static func describe(_ request: RemoteRequest?) -> String {
         guard let request else { return " (no watch request id)" }
         return " (watch request \(request.requestId ?? "without id"))"
     }
@@ -295,7 +295,7 @@ extension BaseSmartwatchHost {
         addCarbEntry grams: Double,
         absorptionTime: TimeInterval?,
         date: Date,
-        request: DoseMetadata.RemoteRequest?
+        request: RemoteRequest?
     ) async throws -> Double {
         log(
             manager,
