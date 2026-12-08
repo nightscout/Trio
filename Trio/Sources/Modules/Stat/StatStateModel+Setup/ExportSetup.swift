@@ -35,7 +35,7 @@ extension Stat.StateModel {
     }
 
     /// Glucose distribution data for the export. Leaves the on-screen chart state untouched.
-    func prepareGlucoseDistributionExportData(for interval: StatsTimeIntervalWithToday) async -> GlucoseDistributionExportData {
+    func prepareGlucoseDistributionExportData(for interval: StatsTimeIntervalWithCustom) async -> GlucoseDistributionExportData {
         let ids = await fetchGlucose(for: interval)
         let glucose = await resolveGlucose(ids: ids)
         let rangeStats = await Self.computeGlucoseRangeStats(from: ids, timeInRangeType: timeInRangeType)
@@ -50,7 +50,7 @@ extension Stat.StateModel {
     }
 
     /// Hourly percentile data for the export, independent of the on-screen interval.
-    func preparePercentileExportData(for interval: StatsTimeIntervalWithToday) async -> GlucosePercentileExportData {
+    func preparePercentileExportData(for interval: StatsTimeIntervalWithCustom) async -> GlucosePercentileExportData {
         let ids = await fetchGlucose(for: interval)
         let glucose = await resolveGlucose(ids: ids)
         let hourlyStats = await Self.computeHourlyStats(from: ids)
@@ -64,11 +64,11 @@ extension Stat.StateModel {
     }
 
     /// Per-day percentile data for the export range.
-    func prepareGlucosePercentileByDayExportData(for interval: StatsTimeInterval) async -> GlucosePercentileByDayExportData {
-        let widened = StatsTimeIntervalWithToday(rawValue: interval.rawValue) ?? .month
-        let ids = await fetchGlucose(for: widened)
-        let dates = Self.dayArray(from: interval.periodStart, to: Date())
-        let dailyStats = await calculateDailyPercentileStats(for: dates, glucoseIDs: ids)
+    func prepareGlucosePercentileByDayExportData(for interval: StatsTimeIntervalWithCustom) async
+        -> GlucosePercentileByDayExportData
+    {
+        let ids = await fetchGlucose(for: interval)
+        let dailyStats = await calculateDailyPercentileStats(for: exportDays(for: interval), glucoseIDs: ids)
 
         return GlucosePercentileByDayExportData(dailyStats: dailyStats)
     }
@@ -79,12 +79,12 @@ extension Stat.StateModel {
     }
 
     /// Per-day distribution data for the export range.
-    func prepareGlucoseDistributionByDayExportData(for interval: StatsTimeInterval) async -> GlucoseDistributionByDayExportData {
-        let widened = StatsTimeIntervalWithToday(rawValue: interval.rawValue) ?? .month
-        let ids = await fetchGlucose(for: widened)
-        let dates = Self.dayArray(from: interval.periodStart, to: Date())
+    func prepareGlucoseDistributionByDayExportData(for interval: StatsTimeIntervalWithCustom) async
+        -> GlucoseDistributionByDayExportData
+    {
+        let ids = await fetchGlucose(for: interval)
         let dailyStats = await calculateDailyDistributionStats(
-            for: dates,
+            for: exportDays(for: interval),
             glucoseIDs: ids,
             highLimit: highLimit,
             timeInRangeType: timeInRangeType
@@ -99,7 +99,7 @@ extension Stat.StateModel {
     }
 
     /// GRI for the export range, using the same calculator as the on-screen chart.
-    func prepareGRIExportData(for interval: StatsTimeIntervalWithToday) async -> GRIExportData {
+    func prepareGRIExportData(for interval: StatsTimeIntervalWithCustom) async -> GRIExportData {
         let ids = await fetchGlucose(for: interval)
         let glucose = await resolveGlucose(ids: ids)
         let result = GRICalculator.calculate(glucoseValues: glucose.map { Int($0.glucose) })
@@ -113,13 +113,12 @@ extension Stat.StateModel {
     }
 
     /// Filters the loaded TDD stats to the export interval. Hourly stats cover 20 days and
-    /// daily stats 3 months, which covers every export range.
-    @MainActor func prepareTDDExportData(for interval: StatsTimeInterval) -> TDDExportData {
-        let stats = interval == .day
-            ? hourlyTDDStats.filter { $0.date >= interval.periodStart }
-            : dailyTDDStats.filter { $0.date >= interval.periodStart }
+    /// daily stats 3 months, so a single picked day older than 20 days exports empty.
+    @MainActor func prepareTDDExportData(for interval: StatsTimeIntervalWithCustom) -> TDDExportData {
+        let window = exportWindow(for: interval)
+        let stats = exportChartInterval(for: interval) == .day ? hourlyTDDStats : dailyTDDStats
 
-        return TDDExportData(stats: stats)
+        return TDDExportData(stats: stats.filter { $0.date >= window.start && $0.date < window.end })
     }
 
     /// Bolus Distribution PDF data.
@@ -128,12 +127,11 @@ extension Stat.StateModel {
     }
 
     /// Filters the loaded bolus stats to the export interval.
-    @MainActor func prepareBolusExportData(for interval: StatsTimeInterval) -> BolusExportData {
-        let stats = interval == .day
-            ? hourlyBolusStats.filter { $0.date >= interval.periodStart }
-            : dailyBolusStats.filter { $0.date >= interval.periodStart }
+    @MainActor func prepareBolusExportData(for interval: StatsTimeIntervalWithCustom) -> BolusExportData {
+        let window = exportWindow(for: interval)
+        let stats = exportChartInterval(for: interval) == .day ? hourlyBolusStats : dailyBolusStats
 
-        return BolusExportData(stats: stats)
+        return BolusExportData(stats: stats.filter { $0.date >= window.start && $0.date < window.end })
     }
 
     /// Total Meals PDF data.
@@ -143,12 +141,14 @@ extension Stat.StateModel {
     }
 
     /// Filters the loaded meal stats to the export interval.
-    @MainActor func prepareMealsExportData(for interval: StatsTimeInterval) -> MealsExportData {
-        let stats = interval == .day
-            ? hourlyMealStats.filter { $0.date >= interval.periodStart }
-            : dailyMealStats.filter { $0.date >= interval.periodStart }
+    @MainActor func prepareMealsExportData(for interval: StatsTimeIntervalWithCustom) -> MealsExportData {
+        let window = exportWindow(for: interval)
+        let stats = exportChartInterval(for: interval) == .day ? hourlyMealStats : dailyMealStats
 
-        return MealsExportData(stats: stats, useFPUconversion: useFPUconversion)
+        return MealsExportData(
+            stats: stats.filter { $0.date >= window.start && $0.date < window.end },
+            useFPUconversion: useFPUconversion
+        )
     }
 
     /// Looping Performance PDF data.
@@ -158,7 +158,7 @@ extension Stat.StateModel {
     }
 
     /// Loop performance data for the export. Leaves the on-screen chart state untouched.
-    func prepareLoopingExportData(for interval: StatsTimeIntervalWithToday) async -> LoopingExportData {
+    func prepareLoopingExportData(for interval: StatsTimeIntervalWithCustom) async -> LoopingExportData {
         do {
             let (allLoopIds, failedLoopIds) = try await fetchLoopStatRecords(for: interval)
             let loopStatRecords = await resolveLoopStatRecords(ids: allLoopIds)
@@ -169,6 +169,23 @@ extension Stat.StateModel {
             debugPrint("\(DebuggingIdentifiers.failed) \(#function) error while preparing looping export data: \(error)")
             return LoopingExportData(loopStatRecords: [], loopStats: [])
         }
+    }
+
+    /// The export's time span, end exclusive: a fixed range ends now, a picked range at the
+    /// midnight after its last day (or now, if that's sooner).
+    func exportWindow(for interval: StatsTimeIntervalWithCustom) -> (start: Date, end: Date) {
+        guard let fixed = StatsTimeInterval(rawValue: interval.rawValue) else { return dateRange(for: interval) }
+        return (fixed.periodStart, Date())
+    }
+
+    /// The granularity the export charts draw at. A picked range uses the one nearest its length.
+    func exportChartInterval(for interval: StatsTimeIntervalWithCustom) -> StatsTimeInterval {
+        StatsTimeInterval(rawValue: interval.rawValue) ?? selectedStatsRangeInterval
+    }
+
+    private func exportDays(for interval: StatsTimeIntervalWithCustom) -> [Date] {
+        let window = exportWindow(for: interval)
+        return Self.dayArray(from: window.start, to: window.end.addingTimeInterval(-1))
     }
 
     /// One `Date` per calendar day from `start` through `end`, inclusive.

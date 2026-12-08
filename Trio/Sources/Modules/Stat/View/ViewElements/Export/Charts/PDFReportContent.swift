@@ -49,6 +49,7 @@ struct GlucosePercentilePDFContent: View {
     let timeInRangeType: TimeInRangeType
     let units: GlucoseUnits
     let hourlyStats: [HourlyStats]
+    let isToday: Bool
 
     var body: some View {
         GlucosePercentileChart(
@@ -57,7 +58,7 @@ struct GlucosePercentilePDFContent: View {
             timeInRangeType: timeInRangeType,
             units: units,
             hourlyStats: hourlyStats,
-            isToday: false
+            isToday: isToday
         )
     }
 }
@@ -65,14 +66,16 @@ struct GlucosePercentilePDFContent: View {
 /// PDF page for the Looping Performance export.
 struct LoopingPerformancePDFContent: View {
     let loopStatRecords: [LoopStatRecord]
-    let selectedInterval: Stat.StateModel.StatsTimeIntervalWithToday
+    let selectedInterval: Stat.StateModel.StatsTimeIntervalWithCustom
     let loopStats: [LoopStatsProcessedData]
+    let spansMultipleDays: Bool
 
     var body: some View {
         LoopBarChartView(
             loopStatRecords: loopStatRecords,
             selectedInterval: selectedInterval,
-            statsData: loopStats
+            statsData: loopStats,
+            spansMultipleDays: spansMultipleDays
         )
 
         Divider()
