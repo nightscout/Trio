@@ -2,25 +2,7 @@ import CoreFoundation
 import Foundation
 import LoopKit
 
-// Read-only snapshot of the information shared by xDrip4iOS for Settings and Home.
-// This is not a CGM manager: it does not connect to a transmitter, manage a sensor or
-// change the glucose data used by Trio. xDrip4iOS remains responsible for the source data.
-//
-// AppGroupSource passes the shared readings to the decoder below, which combines them
-// with the separate `xDrip4iOSCGMMetadata` JSON envelope. CGMSettingsStateModel subscribes
-// to the resulting snapshot and passes it to XDrip4iOSSettingsView. Each update replaces
-// the whole snapshot, so missing fields cannot retain information from a previous update.
-//
-// Optional metadata is decoded independently. The presentation below interprets the
-// stable source/status codes once, so Settings and Home agree about the same snapshot.
-// Trio owns the localization, glucose-unit conversion and date/countdown formatting;
-// countdowns can therefore refresh without xDrip4iOS having to publish new metadata.
-//
-// The metadata key is additive. Older xDrip4iOS versions can still supply their existing
-// reading arrays or experimental dictionaries through AppGroupSource. Missing, invalid
-// or unsupported metadata produces no snapshot, without blocking normal glucose ingestion.
-// The decoder also rejects obsolete metadata left behind after a downgrade and excludes
-// readings before the reported sensor start from this snapshot's current-session history.
+// App-group CGM metadata shared by Settings and Home.
 struct XDrip4iOSCGMState {
     struct RecentReading: Identifiable {
         let date: Date
@@ -34,8 +16,6 @@ struct XDrip4iOSCGMState {
         let version: String?
     }
 
-    // Keep the producer's stable codes here. Master/Follower labels belong to the
-    // settings view, and absent source information remains valid for older producers.
     struct Source {
         let mode: String?
         let kind: String?
@@ -74,11 +54,8 @@ struct XDrip4iOSCGMState {
     let generatedAt: Date
     let glucoseAt: Date?
 
-    // Grace, when supplied, is the real end of the complete sensor lifecycle.
-    var lifecycleEnd: Date? { sensor?.graceEndsAt ?? sensor?.expiresAt }
+    var lifecycleEnd: Date? { sensor?.lifecycleEnd }
 
-    // The snapshot stays immutable; only this presentation is recalculated as time passes.
-    // Healthy operation belongs in Settings, but should not add a permanent Home warning.
     struct Presentation {
         let title: String
         let message: String
@@ -158,8 +135,6 @@ struct XDrip4iOSCGMState {
             default: break
             }
         }
-        // Do not keep advertising a normal sensor when the producer or source has gone quiet.
-        // This does not discard its identity or dates, or alter Trio's stored glucose values.
         if isStale(at: now) {
             return .init(
                 title: stateTitle,
@@ -252,9 +227,18 @@ struct XDrip4iOSCGMState {
 }
 
 extension XDrip4iOSCGMState.Sensor {
+    var showsLifecycleCountdown: Bool {
+        state == nil || ["active", "grace", "warmup"].contains(state ?? "")
+    }
+
+    // A normal expiry date cannot tell us when an explicit grace period ends.
+    var lifecycleEnd: Date? {
+        state == "grace" ? graceEndsAt : graceEndsAt ?? expiresAt
+    }
+
     func hasExpired(at now: Date) -> Bool {
         guard state == nil || ["active", "grace"].contains(state ?? ""),
-              let end = graceEndsAt ?? expiresAt
+              let end = lifecycleEnd
         else { return false }
         return now >= end
     }
@@ -268,7 +252,7 @@ extension XDrip4iOSCGMState.Sensor {
 
     func lifecycleInterval(at now: Date) -> (start: Date, end: Date)? {
         // Warmup is a separate phase; the complete sensor lifetime includes supplied grace.
-        guard let startedAt, let end = state == "warmup" ? warmupEndsAt : graceEndsAt ?? expiresAt,
+        guard let startedAt, let end = state == "warmup" ? warmupEndsAt : lifecycleEnd,
               end > startedAt, startedAt <= now
         else { return nil }
         return (startedAt, end)
@@ -308,14 +292,14 @@ enum XDrip4iOSCGMMetadataDecoder {
               generatedAt <= Date().addingTimeInterval(futureTolerance)
         else { return nil }
 
-        // An older producer may leave this additive key behind, so a newer legacy reading makes the envelope obsolete.
+        // Ignore leftover metadata once an older producer writes newer readings.
         if let newestReadingAt = recentReadings.first?.date,
            newestReadingAt > generatedAt.addingTimeInterval(writeOrderTolerance)
         {
             return nil
         }
 
-        // Optional sections and fields are independent, so a malformed field never hides the rest of the snapshot.
+        // Decode optional sections independently.
         let source = dictionary(root["source"]).map {
             XDrip4iOSCGMState.Source(
                 mode: string($0["mode"]), kind: string($0["kind"]),

@@ -4,12 +4,12 @@ import SwiftUI
 
 struct XDrip4iOSSettingsView: View {
     @Environment(\.guidanceColors) private var guidanceColors
+    @AppStorage(UserDefaults.BTKey.cgmTransmitterDeviceAddress.rawValue) private var heartbeatAddress: String?
     @ObservedObject var state: CGMSettings.StateModel
 
     let cgmCurrent: CGMModel
     let openApp: (URL) -> Void
 
-    // The heartbeat address is useful for troubleshooting but too long to keep in the main configuration list.
     @State private var shouldDisplayCGMAddress = false
 
     var body: some View {
@@ -17,7 +17,6 @@ struct XDrip4iOSSettingsView: View {
             headerSection
             configurationSection
 
-            // Older xDrip4iOS versions simply omit these optional rich-information views.
             if let information = state.xDrip4iOSCGMState {
                 sensorSection(information)
                 readingsSection(information)
@@ -30,14 +29,12 @@ struct XDrip4iOSSettingsView: View {
         .alert("CGM Address", isPresented: $shouldDisplayCGMAddress) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(state.cgmTransmitterDeviceAddress ?? "")
+            Text(heartbeatAddress ?? "")
         }
     }
 
     private var headerSection: some View {
-        // Header layout copied from AccuChekKit/AccuChekUI/Views/Settings/SettingsView.swift and adapted for xDrip4iOS metadata.
-        // Only presentation is recalculated here. The shared envelope stays immutable,
-        // and no CGM-manager lifecycle or communication state is borrowed from another source.
+        // Adapted from AccuChekKit's settings header.
         TimelineView(.periodic(from: .now, by: 30)) { context in
             Section {
                 VStack(spacing: 0) {
@@ -49,7 +46,6 @@ struct XDrip4iOSSettingsView: View {
                     }
                 }
 
-                // Omit the entire row when status is unknown, including its separator and minimum row height.
                 if let information = state.xDrip4iOSCGMState,
                    let status = information.presentation(at: context.date)
                 {
@@ -68,13 +64,10 @@ struct XDrip4iOSSettingsView: View {
                 }
             }
         }
-        // Apply the row background outside TimelineView so Form does not use its default section color.
         .listRowBackground(Color.chart)
     }
 
     @ViewBuilder private var bridgeHeader: some View {
-        // The artwork opens xDrip4iOS; app identity and the documentation link stay in About.
-        // Keep the plain style so the button does not tint the logos or status card.
         if let appURL = cgmCurrent.type.appURL {
             Button { openApp(appURL) } label: {
                 bridgeHeaderContent
@@ -118,7 +111,6 @@ struct XDrip4iOSSettingsView: View {
 
             Spacer()
 
-            // Keep the version as trailing detail; only show disclosure when documentation is available.
             if let version = producer.version, !version.isEmpty {
                 Text(verbatim: version.hasPrefix("v") ? version : "v\(version)")
                     .foregroundStyle(.secondary)
@@ -132,8 +124,6 @@ struct XDrip4iOSSettingsView: View {
     }
 
     @ViewBuilder private func lifecycleBar(_ sensor: XDrip4iOSCGMState.Sensor, at now: Date) -> some View {
-        // Never invent a lifetime when dates are absent. Explicit expiry can still be
-        // shown without dates, while stopped and failed sensors do not get a normal bar.
         if sensor.state == "expired" || sensor.hasExpired(at: now) {
             VStack(alignment: .leading) {
                 Text("CGM Sensor Expired")
@@ -144,7 +134,7 @@ struct XDrip4iOSSettingsView: View {
                     .tint(guidanceColors.critical)
             }
             .padding(.bottom, 8)
-        } else if sensor.state == nil || ["active", "grace", "warmup"].contains(sensor.state ?? ""),
+        } else if sensor.showsLifecycleCountdown,
                   let interval = sensor.lifecycleInterval(at: now)
         {
             let title: LocalizedStringKey = sensor.state == "warmup" ? "Warming up" :
@@ -179,8 +169,7 @@ struct XDrip4iOSSettingsView: View {
                 informationRow("Data Source", value: description)
             }
 
-            if state.cgmTransmitterDeviceAddress != nil {
-                // Keep the row neutral in appearance and reveal the full address only when requested.
+            if heartbeatAddress != nil {
                 Button {
                     shouldDisplayCGMAddress = true
                 } label: {
@@ -205,7 +194,6 @@ struct XDrip4iOSSettingsView: View {
                 }
             }
 
-            // The producer banner becomes the About link when app identity is available.
             if !hasProducerIdentity, let link = cgmCurrent.type.externalLink {
                 Button {
                     UIApplication.shared.open(link, options: [:], completionHandler: nil)
@@ -241,7 +229,6 @@ struct XDrip4iOSSettingsView: View {
                 optionalValueRow("Sensor Serial", value: sensor?.serialNumber)
                 optionalDateRow("Start Date", date: sensor?.startedAt)
 
-                // Warmup end is useful during warmup but becomes unnecessary once normal readings begin.
                 if sensor?.state == "warmup" {
                     optionalDateRow("Warming up", date: sensor?.warmupEndsAt)
                 }
@@ -249,8 +236,10 @@ struct XDrip4iOSSettingsView: View {
                 optionalDateRow("Expires", date: sensor?.expiresAt)
                 optionalDateRow("Grace", date: sensor?.graceEndsAt)
 
-                if let end = information.lifecycleEnd {
-                    liveDurationRow("Remaining", target: end)
+                if let sensor, sensor.showsLifecycleCountdown, sensor.state != "warmup",
+                   let end = information.lifecycleEnd
+                {
+                    liveDurationRow("Remaining", sensor: sensor, target: end)
                 }
 
                 optionalValueRow("Transmitter ID", value: information.transmitter?.identifier)
@@ -258,7 +247,6 @@ struct XDrip4iOSSettingsView: View {
                     informationRow("Battery", value: batteryDescription(value: battery.value, unit: battery.unit))
                 }
 
-                // Normal calibration and quality states add noise, so only surface states requiring attention.
                 if calibration == "required" || calibration == "error", let calibration {
                     informationRow("Calibration", value: XDrip4iOSCGMState.displayCode(calibration))
                 }
@@ -277,7 +265,6 @@ struct XDrip4iOSSettingsView: View {
                 informationRow("Glucose Reading", value: latestReading.glucoseMgDl.formatted(withUnits: state.units))
                 relativeDateRow("Time", date: latestReading.date)
 
-                // Keep the main screen compact while still making every shared recent reading available.
                 NavigationLink {
                     XDrip4iOSHistoricalReadingsView(
                         readings: information.recentReadings,
@@ -298,8 +285,6 @@ struct XDrip4iOSSettingsView: View {
     }
 
     private func sourceDescription(_ source: XDrip4iOSCGMState.Source) -> String? {
-        // Show the source name without a mode suffix. Master/Follower is only a fallback
-        // when the producer supplies a mode but no recognized source kind.
         let mode: String?
         switch source.mode {
         case "direct": mode = String(localized: "Master")
@@ -350,7 +335,6 @@ struct XDrip4iOSSettingsView: View {
         HStack {
             Text(title)
             Spacer()
-            // Refresh relative text locally; xDrip4iOS does not need to republish metadata for display updates.
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 Text(relativeDescription(for: date, relativeTo: context.date))
                     .foregroundStyle(.secondary)
@@ -358,15 +342,16 @@ struct XDrip4iOSSettingsView: View {
         }
     }
 
-    private func liveDurationRow(_ title: LocalizedStringKey, target: Date) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            // Lifecycle countdowns continue to move even when no new glucose arrives.
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                Text(duration(from: context.date, to: target))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+    private func liveDurationRow(_ title: LocalizedStringKey, sensor: XDrip4iOSCGMState.Sensor, target: Date) -> some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            if !sensor.hasExpired(at: context.date) {
+                HStack {
+                    Text(title)
+                    Spacer()
+                    Text(duration(from: context.date, to: target))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
         }
     }
@@ -387,13 +372,14 @@ struct XDrip4iOSSettingsView: View {
         let days = floor(minutes / 1440)
         let hours = floor(minutes / 60).truncatingRemainder(dividingBy: 24)
 
-        // Match the CGM settings countdown, using elapsed seconds so time-zone changes cannot shift it.
         return HStack(alignment: .lastTextBaseline, spacing: 6) {
-            if days > 0 {
-                countdownPart(days, unit: days == 1 ? "Day" : "days")
+            if days > 0, let dayCount = Int(exactly: days) {
+                Text("\(dayCount) days")
+                    .monospacedDigit()
             }
-            if hours > 0 {
-                countdownPart(hours, unit: hours == 1 ? "Hour" : "hours")
+            if hours > 0, let hourCount = Int(exactly: hours) {
+                Text("\(hourCount) hours")
+                    .monospacedDigit()
             }
             if days == 0 {
                 let remainder = floor(minutes.truncatingRemainder(dividingBy: 60))
@@ -413,9 +399,6 @@ struct XDrip4iOSSettingsView: View {
         }
     }
 
-    // Reuse Trio's existing field labels and state translations for the two-line header.
-    // Messages are localized before display, including the specific reading-quality code.
-    // Keep theme colors in the view; Home consumes the same semantic severity.
     private func statusColor(_ status: XDrip4iOSCGMState.Presentation) -> Color {
         switch status.severity {
         case .critical: return guidanceColors.critical
@@ -425,11 +408,9 @@ struct XDrip4iOSSettingsView: View {
     }
 
     private func batteryDescription(value: Double, unit: String?) -> String {
-        // Preserve unknown units as a plain numeric value instead of guessing.
         switch unit {
         case "millivolts",
              "percent":
-            // Malformed optional metadata must not trap when converted to a display integer.
             guard let roundedValue = Int(exactly: value.rounded()) else { return String(localized: "Unavailable") }
             return unit == "percent" ? "\(roundedValue)%" : "\(roundedValue) mV"
         default: return value.formatted()
@@ -457,8 +438,6 @@ private struct XDrip4iOSBridgeHeaderView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
-    // One clock drives the send, transfer and receive phases. Starting at rest avoids
-    // opening the sheet halfway through a pulse, without timers or delayed callbacks.
     @State private var animationStart = Date()
     private let cycleDuration = 3.0
     private let logoSize: CGFloat = 64
@@ -467,22 +446,15 @@ private struct XDrip4iOSBridgeHeaderView: View {
     private let glowColor = Color(red: 57 / 255, green: 195 / 255, blue: 227 / 255)
 
     var body: some View {
-        // This is decorative, not a live indication of glucose delivery. Reduce Motion
-        // and inactive scenes show the connected logos at rest instead of scheduling frames.
+        // Pause the decorative animation for Reduce Motion and inactive scenes.
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || scenePhase != .active)) { context in
             let phase = reduceMotion || scenePhase != .active ? 0 :
                 max(0, context.date.timeIntervalSince(animationStart))
                 .truncatingRemainder(dividingBy: cycleDuration) / cycleDuration
-            // A quick sending pulse starts the transfer without a long lead-in.
             let sending = pulse(at: phase, start: 0.02, peak: 0.07, shoulder: 0.10, end: 0.20)
-            // Begin receiving as the leading light reaches Trio, not after its tail
-            // disappears. Let the receiving glow fade through most of the remaining cycle,
-            // leaving only a short pause before xDrip4iOS sends again.
             let receiving = pulse(at: phase, start: 0.21, peak: 0.29, shoulder: 0.47, end: 0.95)
 
             ZStack {
-                // The track overlaps each logo slightly and sits behind them, so scaling
-                // the logos never opens a gap between their edges and the connection.
                 connection(at: phase)
                     .frame(width: bridgeWidth - 2 * logoSize + 5, height: 2)
 
@@ -503,9 +475,6 @@ private struct XDrip4iOSBridgeHeaderView: View {
             .frame(width: logoSize, height: logoSize)
             .clipShape(shape)
             .background {
-                // Follow the icon's outline, rather than illuminating the transparent
-                // centre of Trio. Both halos use the exact same cyan as the travelling light.
-                // Spread the soft halo outward without increasing its brightness or the icon's pulse.
                 shape.stroke(glowColor, lineWidth: 2)
                     .scaleEffect(1.08)
                     .blur(radius: 5)
@@ -518,8 +487,6 @@ private struct XDrip4iOSBridgeHeaderView: View {
 
     private func connection(at phase: Double) -> some View {
         GeometryReader { geometry in
-            // Start the transfer at the sending pulse's peak, keeping a smooth arrival. Clipping the moving
-            // highlight lets it emerge from xDrip4iOS and disappear underneath Trio.
             let progress = UnitCurve.bezier(
                 startControlPoint: UnitPoint(x: 0.4, y: 0),
                 endControlPoint: UnitPoint(x: 0.2, y: 1)
@@ -537,8 +504,6 @@ private struct XDrip4iOSBridgeHeaderView: View {
     }
 
     private func pulse(at phase: Double, start: Double, peak: Double, shoulder: Double, end: Double) -> Double {
-        // Ease each leg independently so the sender can rise quickly and the receiver can fade slowly.
-        // Returning exactly zero outside the phase leaves a quiet pause before repeating.
         guard phase > start, phase < end else { return 0 }
         if phase < peak {
             return UnitCurve.easeInOut.value(at: (phase - start) / (peak - start))

@@ -32,7 +32,6 @@ struct AppGroupSource: GlucoseSource {
 
     let cgmDisplayState = CurrentValueSubject<CgmDisplayState?, Never>(nil)
     let cgmProgressHighlight = CurrentValueSubject<LoopKit.DeviceLifecycleProgress?, Never>(nil)
-    // Keep the decoded bridge information together so Settings always renders one matching snapshot.
     let xDrip4iOSCGMState = CurrentValueSubject<XDrip4iOSCGMState?, Never>(nil)
 
     func fetch(_ heartbeat: DispatchTimer?) -> AnyPublisher<[BloodGlucose], Never> {
@@ -52,15 +51,17 @@ struct AppGroupSource: GlucoseSource {
     }
 
     private func fetchLastBGs(_ count: Int, _ sharedDefaults: UserDefaults, _ heartbeat: DispatchTimer?) -> [BloodGlucose] {
-        HeartBeatManager.shared.checkCGMBluetoothTransmitter(sharedUserDefaults: sharedDefaults, heartbeat: heartbeat)
+        let sharedData = sharedDefaults.data(forKey: "latestReadings")
+        // Only check heartbeat when the readings key exists.
+        if sharedData != nil {
+            HeartBeatManager.shared.checkCGMBluetoothTransmitter(sharedUserDefaults: sharedDefaults, heartbeat: heartbeat)
+        }
         debug(.cgm, "Reading glucose shared through the app group")
 
-        // Metadata can still be useful during warmup or failure when xDrip4iOS intentionally publishes no readings.
-        let decoded = sharedDefaults.data(forKey: "latestReadings")
+        let decoded = sharedData
             .flatMap { try? JSONSerialization.jsonObject(with: $0, options: []) }
 
-        // Keep accepting the released reading array and the experimental dictionary
-        // which placed readings under `recentReadings` — see `applyRichState`.
+        // Older producers may wrap readings in a dictionary.
         let sgvs: [AnyObject]
         if let dict = decoded as? [String: Any] {
             sgvs = (dict["recentReadings"] as? [AnyObject]) ?? []
@@ -70,7 +71,6 @@ struct AppGroupSource: GlucoseSource {
             sgvs = []
         }
 
-        // The separate envelope is additive, so the legacy reading array remains unchanged for older Trio versions.
         xDrip4iOSCGMState.value = XDrip4iOSCGMMetadataDecoder.decode(
             sharedDefaults: sharedDefaults,
             readings: sgvs,
@@ -80,7 +80,6 @@ struct AppGroupSource: GlucoseSource {
         if xDrip4iOSCGMState.value != nil {
             refreshCGMStatus()
         } else {
-            // Unsupported or absent envelopes retain the experimental dictionary's Home behavior.
             applyRichState(decoded as? [String: Any])
         }
 
@@ -90,7 +89,8 @@ struct AppGroupSource: GlucoseSource {
             guard
                 let glucose = sgv["Value"] as? Int,
                 let timestamp = sgv["DT"] as? String,
-                let date = parseDate(timestamp)
+                let date = parseDate(timestamp),
+                let milliseconds = Int(exactly: (date.timeIntervalSince1970 * 1000).rounded(.towardZero))
             else { continue }
 
             var direction: String?
@@ -116,7 +116,7 @@ struct AppGroupSource: GlucoseSource {
                 BloodGlucose(
                     sgv: glucose,
                     direction: BloodGlucose.Direction(rawValue: direction),
-                    date: Decimal(Int(date.timeIntervalSince1970 * 1000)),
+                    date: Decimal(milliseconds),
                     dateString: date,
                     unfiltered: Decimal(glucose),
                     filtered: nil,
@@ -129,8 +129,7 @@ struct AppGroupSource: GlucoseSource {
         return results
     }
 
-    // Refresh presentation from the same immutable snapshot used by Settings. Home's
-    // existing timer calls this without fetching glucose or writing shared defaults.
+    // Refresh Home status between glucose fetches.
     func refreshCGMStatus(at now: Date = Date()) {
         guard let information = xDrip4iOSCGMState.value else { return }
         cgmDisplayState.value = information.presentation(at: now)?.homeHighlight
@@ -215,14 +214,14 @@ struct AppGroupSource: GlucoseSource {
     private func parseDate(_ timestamp: String) -> Date? {
         // timestamp looks like "/Date(1462404576000)/"
         guard let re = try? NSRegularExpression(pattern: "\\((.*)\\)"),
-              let match = re.firstMatch(in: timestamp, range: NSMakeRange(0, timestamp.count))
+              let match = re.firstMatch(in: timestamp, range: NSRange(timestamp.startIndex..., in: timestamp)),
+              let range = Range(match.range(at: 1), in: timestamp),
+              let milliseconds = Double(timestamp[range]), milliseconds.isFinite
         else {
             return nil
         }
 
-        let matchRange = match.range(at: 1)
-        let epoch = Double((timestamp as NSString).substring(with: matchRange))! / 1000
-        return Date(timeIntervalSince1970: epoch)
+        return Date(timeIntervalSince1970: milliseconds / 1000)
     }
 
     func sourceInfo() -> [String: Any]? {

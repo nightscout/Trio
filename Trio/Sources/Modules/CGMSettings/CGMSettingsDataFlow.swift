@@ -15,8 +15,7 @@ struct CgmDisplayState: Equatable {
     let localizedMessage: String
     let imageName: String
     let status: CgmDisplayStatus
-    // Structured sources need not encode lifecycle meaning in translated display text.
-    // Nil retains the legacy text-based warmup detection for existing managers.
+    // Nil falls back to the manager's status text.
     var isWarmingUp: Bool? = nil
     var alwaysShow = false
 }
