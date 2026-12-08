@@ -198,7 +198,8 @@ extension WatchCGMHost: CGMManagerDelegate {
                 WatchReadingsToPhone.shared.offer(
                     own: WatchState.shared.ownReadings,
                     phoneNewest: WatchState.shared.phoneNewestReading,
-                    phoneOwn: WatchState.shared.phoneOwnReadingAt
+                    phoneOwn: WatchState.shared.phoneOwnReadingAt,
+                    sensor: cgmManager?.exportConfiguration().state["sensorID"] as? String
                 )
                 scheduleAcquisitionBackstop()
             case .unreliableData:

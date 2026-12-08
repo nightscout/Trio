@@ -831,7 +831,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             }
 
             if let readings = message[WatchMessageKeys.watchReadings] as? [[Any]] {
-                self.receiveWatchReadings(readings)
+                self.receiveWatchReadings(readings, sensor: message[WatchMessageKeys.watchReadingsSensor] as? String)
                 return
             }
 
@@ -970,8 +970,9 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         }
 
         if let readings = userInfo[WatchMessageKeys.watchReadings] as? [[Any]] {
+            let sensor = userInfo[WatchMessageKeys.watchReadingsSensor] as? String
             Task { @MainActor [weak self] in
-                self?.receiveWatchReadings(readings)
+                self?.receiveWatchReadings(readings, sensor: sensor)
             }
         }
 
@@ -984,15 +985,34 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         }
     }
 
-    /// Readings the watch read itself (Read on Apple Watch) that this phone's CGM missed; see `WatchReadingsToPhone`.
-    /// Only while the CGM shares its configuration with the watch, so a CGM switched since gets none of the old one's.
-    @MainActor private func receiveWatchReadings(_ raw: [[Any]]) {
-        guard (fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing)?.isConfigurationSharingEnabled == true else {
+    /// Readings the watch read itself that this phone's CGM missed; taken only from the phone's current sensor.
+    @MainActor private func receiveWatchReadings(_ raw: [[Any]], sensor: String?) {
+        guard let cgm = fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing, cgm.isConfigurationSharingEnabled else {
             info(.watch, "\(raw.count) reading(s) from the watch left out: the CGM no longer shares with the watch")
             return
         }
+        let phoneSensor = cgm.exportConfiguration().state["sensorID"] as? String
+        guard Self.isPhoneSensor(sensor, phoneSensor: phoneSensor) else {
+            info(.watch, "\(raw.count) reading(s) from the watch left out: not from the phone's current sensor")
+            return
+        }
         let now = Date()
-        let readings: [BloodGlucose] = raw.compactMap { entry in
+        let readings = Self.watchReadings(from: raw, now: now)
+        guard let newest = readings.last else { return }
+        let age = Int(now.timeIntervalSince(newest.dateString) / 60)
+        info(.watch, "\(readings.count) reading(s) from the watch's own sensor link, newest \(age) min old")
+        fetchGlucoseManager.newGlucoseFromWatch(readings)
+    }
+
+    /// After a sensor change the watch may still read the old sensor until it has the new export.
+    static func isPhoneSensor(_ sensor: String?, phoneSensor: String?) -> Bool {
+        guard let sensor, let phoneSensor else { return false }
+        return sensor == phoneSensor
+    }
+
+    /// The watch's [seconds, mg/dL, direction] entries as readings, oldest first; implausible values and times dropped.
+    static func watchReadings(from raw: [[Any]], now: Date) -> [BloodGlucose] {
+        raw.compactMap { entry in
             guard entry.count >= 2,
                   let seconds = (entry[0] as? NSNumber)?.doubleValue,
                   let value = (entry[1] as? NSNumber)?.intValue,
@@ -1011,10 +1031,6 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 type: "sgv"
             )
         }.sorted { $0.dateString < $1.dateString }
-        guard let newest = readings.last else { return }
-        let age = Int(now.timeIntervalSince(newest.dateString) / 60)
-        info(.watch, "\(readings.count) reading(s) from the watch's own sensor link, newest \(age) min old")
-        fetchGlucoseManager.newGlucoseFromWatch(readings)
     }
 
     func session(_: WCSession, didReceive file: WCSessionFile) {

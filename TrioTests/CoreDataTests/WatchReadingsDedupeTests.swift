@@ -5,15 +5,14 @@ import Testing
 
 @testable import Trio
 
-/// Readings the watch read itself reach the phone besides the phone's own CGM (`FetchGlucoseManager.newGlucoseFromWatch`):
-/// the same sensor reading can come twice, a few seconds apart, in either order, and WatchConnectivity can deliver one
-/// batch twice. None of that may store a reading twice. A current reading goes the CGM's way (`filterTooFrequentGlucose`
-/// against the sync date, then `storeGlucose`), a late one is backfilled (`backfillGlucose`).
+/// The same sensor reading can reach the phone from its own CGM and from the watch, a few seconds apart, in either
+/// order, and WatchConnectivity can deliver a batch twice: none of that may store a reading twice. Both arrive through
+/// the real entry points, `newGlucoseFromCgmManager` and `newGlucoseFromWatch`.
 @Suite("Watch readings dedupe", .serialized) struct WatchReadingsDedupeTests: Injectable {
-    @Injected() var storage: GlucoseStorage!
     let resolver: Resolver
     var coreDataStack: CoreDataStack!
     var testContext: NSManagedObjectContext!
+    var fetchGlucoseManager: BaseFetchGlucoseManager!
 
     init() async throws {
         coreDataStack = try await CoreDataStack.createForTests()
@@ -29,6 +28,7 @@ import Testing
         ])
         resolver = assembler.resolver
         injectServices(resolver)
+        fetchGlucoseManager = resolver.resolve(FetchGlucoseManager.self)! as? BaseFetchGlucoseManager
     }
 
     private func reading(_ glucose: Int, at date: Date) -> BloodGlucose {
@@ -42,22 +42,14 @@ import Testing
         )
     }
 
-    /// As `newGlucoseFromWatch` stores them, without the loop.
-    private func storeFromWatch(_ readings: [BloodGlucose], now: Date = Date()) async throws {
-        let syncDate = storage.syncDate()
-        let (fresh, late) = BaseFetchGlucoseManager.splitWatchReadings(readings, syncDate: syncDate, now: now)
-        if late.isNotEmpty { try await storage.backfillGlucose(late) }
-        let current = storage.filterTooFrequentGlucose(fresh, at: syncDate)
-        if current.isNotEmpty { try await storage.storeGlucose(current) }
+    private func fromWatch(_ readings: [BloodGlucose]) async {
+        fetchGlucoseManager.newGlucoseFromWatch(readings)
+        await fetchGlucoseManager.glucoseStoreSettled()
     }
 
-    /// As the phone's own CGM stores them (`glucoseStoreAndHeartDecision`).
-    private func storeFromPhoneCGM(_ readings: [BloodGlucose]) async throws {
-        let syncDate = storage.syncDate()
-        let older = readings.filter { $0.dateString <= syncDate }
-        if older.isNotEmpty { try await storage.backfillGlucose(older) }
-        let newer = storage.filterTooFrequentGlucose(readings.filter { $0.dateString > syncDate }, at: syncDate)
-        if newer.isNotEmpty { try await storage.storeGlucose(newer) }
+    private func fromPhoneCGM(_ readings: [BloodGlucose]) async {
+        fetchGlucoseManager.newGlucoseFromCgmManager(newGlucose: readings)
+        await fetchGlucoseManager.glucoseStoreSettled()
     }
 
     /// CGM readings stored from `date` on with one of `values` (each test uses its own values).
@@ -97,21 +89,21 @@ import Testing
 
     @Test("The watch's copy of a reading the phone already stored is left out") func watchCopyAfterPhone() async throws {
         let taken = Date().addingTimeInterval(-60)
-        try await storeFromPhoneCGM([reading(130, at: taken)])
+        await fromPhoneCGM([reading(130, at: taken)])
 
         // the watch's timestamp of the same reading, a few seconds later or earlier
-        try await storeFromWatch([reading(130, at: taken.addingTimeInterval(7))])
-        try await storeFromWatch([reading(130, at: taken.addingTimeInterval(-7))])
+        await fromWatch([reading(130, at: taken.addingTimeInterval(7))])
+        await fromWatch([reading(130, at: taken.addingTimeInterval(-7))])
 
         #expect(try await storedCount(since: taken, values: 130 ... 130) == 1)
     }
 
     @Test("The phone's copy arriving after the watch's is left out") func phoneCopyAfterWatch() async throws {
         let taken = Date().addingTimeInterval(-60)
-        try await storeFromWatch([reading(140, at: taken)])
+        await fromWatch([reading(140, at: taken)])
 
-        try await storeFromPhoneCGM([reading(140, at: taken.addingTimeInterval(5))])
-        try await storeFromPhoneCGM([reading(140, at: taken.addingTimeInterval(-5))])
+        await fromPhoneCGM([reading(140, at: taken.addingTimeInterval(5))])
+        await fromPhoneCGM([reading(140, at: taken.addingTimeInterval(-5))])
 
         #expect(try await storedCount(since: taken, values: 140 ... 140) == 1)
     }
@@ -119,14 +111,13 @@ import Testing
     @Test("A gap is filled once, also when the batch arrives twice") func gapFilledOnce() async throws {
         let now = Date()
         let before = now.addingTimeInterval(-35 * 60)
-        try await storeFromPhoneCGM([reading(100, at: before)])
-        try await storeFromPhoneCGM([reading(110, at: now.addingTimeInterval(-60))])
+        await fromPhoneCGM([reading(100, at: before)])
+        await fromPhoneCGM([reading(110, at: now.addingTimeInterval(-60))])
 
-        // the watch's readings of the 30 minutes the phone missed, delivered late
+        // the watch's readings of the 30 minutes the phone missed, delivered late, and the same batch again
         let gap = (1 ... 5).map { reading(100 + $0, at: before.addingTimeInterval(Double($0) * 5 * 60)) }
-        try await storeFromWatch(gap, now: now)
-        // sendMessage reported a failure although it got through, and the queued copy arrives as well
-        try await storeFromWatch(gap, now: now)
+        await fromWatch(gap)
+        await fromWatch(gap)
 
         #expect(try await storedCount(since: before, values: 100 ... 110) == 7)
     }
@@ -134,13 +125,39 @@ import Testing
     @Test("The Dexcom app's later backfill of the same gap adds nothing") func dexcomBackfillAfterWatch() async throws {
         let now = Date()
         let before = now.addingTimeInterval(-25 * 60)
-        try await storeFromPhoneCGM([reading(200, at: before)])
+        await fromPhoneCGM([reading(200, at: before)])
         let gap = (1 ... 3).map { reading(200 + $0, at: before.addingTimeInterval(Double($0) * 5 * 60)) }
-        try await storeFromWatch(gap, now: now)
+        await fromWatch(gap)
 
         // the sensor's backfill through the Dexcom app: the same readings, seconds apart from the watch's
-        try await storeFromPhoneCGM(gap.map { reading($0.glucose ?? 0, at: $0.dateString.addingTimeInterval(4)) })
+        await fromPhoneCGM(gap.map { reading($0.glucose ?? 0, at: $0.dateString.addingTimeInterval(4)) })
 
         #expect(try await storedCount(since: before, values: 200 ... 203) == 4)
+    }
+
+    @Test("Readings are taken only from the phone's current sensor") func sensorMustMatch() {
+        #expect(BaseWatchManager.isPhoneSensor("A1", phoneSensor: "A1"))
+        // after a sensor change the watch still reads the old one
+        #expect(!BaseWatchManager.isPhoneSensor("A1", phoneSensor: "B2"))
+        // a watch or phone that can't name its sensor
+        #expect(!BaseWatchManager.isPhoneSensor(nil, phoneSensor: "B2"))
+        #expect(!BaseWatchManager.isPhoneSensor("A1", phoneSensor: nil))
+    }
+
+    @Test("Implausible values and times from the watch are dropped") func parseWatchReadings() {
+        let now = Date()
+        let seconds = now.timeIntervalSince1970
+        let readings = BaseWatchManager.watchReadings(
+            from: [
+                [seconds - 300, 120, "Flat"],
+                [seconds - 600, 30, "Flat"], // below 39
+                [seconds + 600, 120, ""], // in the future
+                [seconds - 25 * 3600, 120, ""], // older than a day
+                [seconds - 900, 115]
+            ],
+            now: now
+        )
+        #expect(readings.map(\.glucose) == [115, 120])
+        #expect(readings.last?.direction == .flat)
     }
 }

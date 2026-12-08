@@ -84,11 +84,11 @@ enum WatchMessageKeys {
     static let watchBattery = "watchBattery"
     /// Phone to watch: Settings › Apple Watch › Watch Battery to Nightscout.
     static let watchBatteryToNightscout = "watchBatteryToNightscout"
-    /// Watch to phone: readings of the watch's own sensor link that the phone's CGM missed, oldest first, each
-    /// [seconds since 1970, mg/dL, direction raw value or ""].
+    /// Watch to phone: readings the phone's CGM missed, oldest first, each [seconds since 1970, mg/dL, direction].
     static let watchReadings = "watchReadings"
-    /// Phone to watch: when the phone's own CGM last delivered a reading (seconds since 1970), whether it was stored or
-    /// the watch's copy came first; tells the watch whether the phone reads the sensor itself.
+    /// Watch to phone, with `watchReadings`: the sensor the watch read them from (its export's sensorID).
+    static let watchReadingsSensor = "watchReadingsSensor"
+    /// Phone to watch: when the phone's own CGM last delivered a current reading (seconds since 1970).
     static let phoneOwnReadingAt = "phoneOwnReadingAt"
     /// mg/dL bounds, target and color scheme the watch colors its own readings by.
     static let glucoseRangeLow = "glucoseRangeLow"
