@@ -93,12 +93,20 @@ extension View {
         let host = resolver.resolve(SmartwatchHost.self)!
         return self
             .sheet(item: sheet) { item in
-                SmartwatchPluginSheet(close: { sheet.wrappedValue = nil }) { close in
+                SmartwatchPluginSheet(close: { sheet.wrappedValue = nil }) {
                     switch item {
-                    case let .setup(identifier): host.setupView(for: identifier, onDismiss: close)
-                    case .settings: host.settingsView(onDismiss: close)
+                    case let .setup(identifier): host.setupView(for: identifier)
+                    case .settings: host.settingsView()
                     }
                 }
+                // What LoopKitUI's screens get, as `SmartwatchManagerUI` lists it.
+                .environmentObject(host.displayGlucosePreference())
+                .environment(\.colorPalette, .default)
+                .environment(\.guidanceColors, LoopUIColorPalette.default.guidanceColors)
+                .environment(\.glucoseTintColor, LoopUIColorPalette.default.glucoseTintColor)
+                .environment(\.carbTintColor, LoopUIColorPalette.default.carbTintColor)
+                .environment(\.insulinTintColor, LoopUIColorPalette.default.insulinTintColor)
+                .environment(\.allowDebugFeatures, false)
                 .interactiveDismissDisabled()
             }
             .onReceive(host.smartwatchManagerChanged.receive(on: DispatchQueue.main)) { _ in
@@ -112,20 +120,21 @@ extension View {
 /// state survives Trio redrawing the screen behind it.
 private struct SmartwatchPluginSheet: View {
     let close: () -> Void
-    let makeView: @MainActor(@escaping () -> Void) -> AnyView?
+    let makeView: @MainActor() -> AnyView?
     @State private var view: AnyView?
     @State private var isMade = false
 
     var body: some View {
         NavigationStack {
             if let view {
-                view
+                // The plugin closes itself through `dismissAction`.
+                view.environment(\.dismissAction, close)
             } else {
                 // Until it is made, or for an unknown plugin or no watch: nothing to show.
                 Color.clear.onAppear {
                     guard !isMade else { return }
                     isMade = true
-                    view = makeView(close)
+                    view = makeView()
                     if view == nil { DispatchQueue.main.async(execute: close) }
                 }
             }

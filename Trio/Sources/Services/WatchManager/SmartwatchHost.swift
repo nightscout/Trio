@@ -43,10 +43,12 @@ protocol SmartwatchHost: AnyObject {
     var availableSmartwatchManagers: [SmartwatchManagerDescriptor] { get }
 
     /// The plugin's setup view for a new watch, shown in Trio's navigation;
-    /// `nil` for an unknown plugin. `onDismiss` closes it.
-    @MainActor func setupView(for identifier: String, onDismiss: @escaping () -> Void) -> AnyView?
+    /// `nil` for an unknown plugin. The sheet gives it `dismissAction`.
+    @MainActor func setupView(for identifier: String) -> AnyView?
     /// The watch's settings view, shown in Trio's navigation; `nil` without a watch.
-    @MainActor func settingsView(onDismiss: @escaping () -> Void) -> AnyView?
+    @MainActor func settingsView() -> AnyView?
+    /// Trio's glucose unit, for the plugin views' environment.
+    @MainActor func displayGlucosePreference() -> DisplayGlucosePreference
 
     /// Offers a URL Trio doesn't handle itself, such as a companion app's callback.
     @MainActor func handle(_ url: URL) -> Bool
@@ -172,27 +174,18 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
 
     // MARK: - Setup and settings
 
-    @MainActor func setupView(for identifier: String, onDismiss: @escaping () -> Void) -> AnyView? {
+    @MainActor func setupView(for identifier: String) -> AnyView? {
         guard let managerType = SmartwatchPlugin.managerType(for: identifier) else { return nil }
-        return managerType.setupView(context: uiContext(), didCreate: { [weak self] manager in
+        return managerType.setupView(didCreate: { [weak self] manager in
             self?.smartwatchManagerCreated(manager)
-        }, onDismiss: onDismiss)
+        })
     }
 
-    @MainActor func settingsView(onDismiss: @escaping () -> Void) -> AnyView? {
-        smartwatchManager?.settingsView(context: uiContext(), onDismiss: onDismiss)
+    @MainActor func settingsView() -> AnyView? {
+        smartwatchManager?.settingsView()
     }
 
-    private func uiContext() -> SmartwatchManagerUIContext {
-        SmartwatchManagerUIContext(
-            bluetoothProvider: deviceDataManager.bluetoothManager,
-            displayGlucosePreference: displayGlucosePreference(),
-            colorPalette: .default,
-            allowDebugFeatures: false
-        )
-    }
-
-    private func displayGlucosePreference() -> DisplayGlucosePreference {
+    func displayGlucosePreference() -> DisplayGlucosePreference {
         DisplayGlucosePreference(displayGlucoseUnit: displayUnit)
     }
 
