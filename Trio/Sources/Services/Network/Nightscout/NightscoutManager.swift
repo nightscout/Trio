@@ -719,7 +719,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             openaps: openapsStatus,
             pump: pump,
             uploader: uploader,
-            watchBattery: WatchBattery.latest
+            watchBattery: settingsManager.settings.watchBatteryToNightscout ? WatchBatteryStore.latest : nil
         )
 
         do {

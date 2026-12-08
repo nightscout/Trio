@@ -199,6 +199,26 @@ struct WatchConfigAppleWatchView: BaseView {
                 )
             )
 
+            SettingInputSection(
+                decimalValue: $decimalPlaceholder,
+                booleanValue: $state.watchBatteryToNightscout,
+                shouldDisplayHint: $shouldDisplayHint,
+                selectedVerboseHint: Binding(
+                    get: { selectedVerboseHint },
+                    set: {
+                        selectedVerboseHint = $0.map { AnyView($0) }
+                        hintLabel = String(localized: "Watch Battery to Nightscout")
+                    }
+                ),
+                units: state.units,
+                type: .boolean,
+                label: String(localized: "Watch Battery to Nightscout"),
+                miniHint: String(localized: "Adds the watch’s battery to the device status Trio uploads"),
+                verboseHint: Text(
+                    "When this is on, the watch reports its battery level and charging to the iPhone, and Trio adds it to the device status it uploads to Nightscout, where followers such as LoopFollow can show it. Off by default: anyone who can see your Nightscout sees it too."
+                )
+            )
+
             if state.cgmSharesWithWatch {
                 Section(
                     header: Text("Glucose on the Watch"),
