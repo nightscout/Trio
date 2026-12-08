@@ -22,7 +22,7 @@ RileyLinkKit         @nightscout/trio-pump-codeowners @nightscout/trio-codeowner
 
 # CGM driver submodules
 # https://github.com/orgs/nightscout/teams/trio-cgm-codeowners
-CGMBLEKit            @nightscout/trio-cgm-codeowners @nightscout/trio-codeowners-superusers
+G6SensorKit         @nightscout/trio-cgm-codeowners @nightscout/trio-codeowners-superusers
 EversenseKit         @nightscout/trio-cgm-codeowners @nightscout/trio-codeowners-superusers
 LibreLoop            @nightscout/trio-cgm-codeowners @nightscout/trio-codeowners-superusers
 LibreTransmitter     @nightscout/trio-cgm-codeowners @nightscout/trio-codeowners-superusers

@@ -1,5 +1,5 @@
-import CGMBLEKit
 import Foundation
+import G6SensorCore
 import G7SensorKit
 
 /// What a single reading says about the sensor.

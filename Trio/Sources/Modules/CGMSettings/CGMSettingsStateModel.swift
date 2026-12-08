@@ -1,4 +1,3 @@
-import CGMBLEKit
 import Combine
 import G7SensorKit
 import LoopKitUI

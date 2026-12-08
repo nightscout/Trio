@@ -2,10 +2,6 @@
 	path = LoopKit
 	url = https://github.com/loopandlearn/LoopKit.git
 	branch = trio-next-dev
-[submodule "CGMBLEKit"]
-	path = CGMBLEKit
-	url = https://github.com/loopandlearn/CGMBLEKit.git
-	branch = trio-next-dev
 [submodule "dexcom-share-client-swift"]
 	path = dexcom-share-client-swift
 	url = https://github.com/loopandlearn/dexcom-share-client-swift.git
@@ -62,3 +58,6 @@
 	path = SyaiKit
 	url = https://github.com/nightscout/SyaiKit
 	branch = trio-next-dev
+[submodule "G6SensorKit"]
+	path = G6SensorKit
+	url = https://github.com/trioneer-dev/G6SensorKit.git
