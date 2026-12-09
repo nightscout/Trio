@@ -1,4 +1,3 @@
-import CryptoKit
 import HealthKit
 import LoopKit
 import Testing
@@ -415,45 +414,103 @@ private let mmolPerL = LoopUnit.millimolesPerLiter
         #expect(maxDIA == 36000, "10 hours = 36000 seconds")
     }
 
-    // MARK: - Content-Based Sync Identifier
+    // MARK: - Settings Fingerprint
 
-    @Test("Same settings produce the same sync identifier") func syncIdentifierDeterminism() {
-        let id1 = computeTestSyncId(maxBasal: "5.0", maxBolus: "10.0", dosingEnabled: true)
-        let id2 = computeTestSyncId(maxBasal: "5.0", maxBolus: "10.0", dosingEnabled: true)
-        #expect(id1 == id2, "Same settings should produce the same sync identifier")
+    @Test("Same settings produce the same fingerprint") func fingerprintDeterminism() {
+        #expect(fingerprint() == fingerprint())
     }
 
-    @Test("Different settings produce different sync identifiers") func syncIdentifierChanges() {
-        let baseline = computeTestSyncId(maxBasal: "5.0", maxBolus: "10.0", dosingEnabled: true)
-        let changedBasal = computeTestSyncId(maxBasal: "6.0", maxBolus: "10.0", dosingEnabled: true)
-        let changedDosing = computeTestSyncId(maxBasal: "5.0", maxBolus: "10.0", dosingEnabled: false)
+    @Test("Every uploaded setting changes the fingerprint") func fingerprintChanges() {
+        var smbOn = Preferences()
+        smbOn.enableSMBAlways = true
+        var otherFactor = Preferences()
+        otherFactor.adjustmentFactor = 1.1
+        let ultraRapid = StoredInsulinModel(modelType: .fiasp, delay: 600, actionDuration: .hours(6), peakActivity: .minutes(55))
 
-        #expect(baseline != changedBasal, "Different maxBasal should produce different ID")
-        #expect(baseline != changedDosing, "Different dosingEnabled should produce different ID")
-        #expect(changedBasal != changedDosing, "All three should be unique")
+        let fingerprints = [
+            fingerprint(),
+            fingerprint(maxBasal: 6),
+            fingerprint(dosingMode: .open),
+            fingerprint(preferences: smbOn),
+            fingerprint(preferences: otherFactor),
+            fingerprint(insulinModel: ultraRapid),
+            fingerprint(overridePresetPercentages: [80]),
+            fingerprint(overridePresetPercentages: [90])
+        ]
+        #expect(Set(fingerprints).count == fingerprints.count, "Each change should give a distinct fingerprint")
+    }
+
+    // MARK: - Algorithm Settings Payload
+
+    @Test("Algorithm settings carry the oref preferences under their oref names") func algorithmSettingsPayload() throws {
+        var preferences = Preferences()
+        preferences.useNewFormula = true
+        preferences.adjustmentFactor = 0.8
+        preferences.enableSMBAlways = true
+        let settings = algorithmSettings(preferences: preferences, overridePresetPercentages: [80])
+        let dictionary = try #require(settings.dictionary)
+
+        #expect(dictionary["schemaVersion"] as? Int == TidepoolAlgorithmSettings.currentSchemaVersion)
+        #expect(dictionary["algorithm"] as? String == "oref")
+        let prefs = try #require(dictionary["preferences"] as? [String: Any])
+        #expect(prefs["useNewFormula"] as? Bool == true)
+        #expect(prefs["enableSMB_always"] as? Bool == true)
+        #expect((prefs["adjustmentFactor"] as? NSNumber)?.doubleValue == 0.8)
+        let trio = try #require(dictionary["trioSettings"] as? [String: Any])
+        #expect(trio["dosingMode"] as? String == DosingMode.closed.rawValue)
+        let presets = try #require(dictionary["overridePresets"] as? [[String: Any]])
+        #expect(presets.count == 1)
+        #expect((presets[0]["percentage"] as? NSNumber)?.doubleValue == 80)
+        #expect(presets[0]["smbIsOff"] as? Bool == false)
     }
 
     // MARK: - Helpers
 
-    /// Replicates the SHA-256 hash algorithm from BaseTidepoolManager.contentBasedSyncIdentifier
-    private func computeTestSyncId(maxBasal: String, maxBolus: String, dosingEnabled: Bool) -> UUID {
-        var hasher = SHA256()
-        hasher.update(data: Data("0:1.0".utf8)) // basal entry
-        hasher.update(data: Data("0:15".utf8)) // carb ratio
-        hasher.update(data: Data("0:50".utf8)) // ISF
-        hasher.update(data: Data("0:100:110".utf8)) // BG target
-        hasher.update(data: Data("maxBasal:\(maxBasal)".utf8))
-        hasher.update(data: Data("maxBolus:\(maxBolus)".utf8))
-        hasher.update(data: Data("threshold:100".utf8))
-        hasher.update(data: Data("dosingEnabled:\(dosingEnabled)".utf8))
-        let digest = hasher.finalize()
-        let bytes = Array(digest.prefix(16))
-        return UUID(uuid: (
-            bytes[0], bytes[1], bytes[2], bytes[3],
-            bytes[4], bytes[5], bytes[6], bytes[7],
-            bytes[8], bytes[9], bytes[10], bytes[11],
-            bytes[12], bytes[13], bytes[14], bytes[15]
-        ))
+    private func algorithmSettings(
+        preferences: Preferences = Preferences(),
+        overridePresetPercentages: [Double] = []
+    ) -> TidepoolAlgorithmSettings {
+        var trioSettings = TrioSettings()
+        trioSettings.dosingMode = .closed
+        let presets = overridePresetPercentages.map {
+            TidepoolAlgorithmSettings.OverridePreset(name: "Preset", percentage: $0)
+        }
+        return TidepoolAlgorithmSettings(
+            preferences: preferences,
+            trioSettings: TidepoolAlgorithmSettings.DosingSettings(trioSettings),
+            overridePresets: presets,
+            tempTargetPresets: []
+        )
+    }
+
+    private func fingerprint(
+        maxBasal: Decimal = 5,
+        dosingMode: DosingMode = .closed,
+        preferences: Preferences = Preferences(),
+        insulinModel: StoredInsulinModel? = nil,
+        overridePresetPercentages: [Double] = []
+    ) -> String {
+        BaseTidepoolManager.settingsFingerprint(
+            basalProfile: [BasalProfileEntry(start: "00:00", minutes: 0, rate: 1.0)],
+            carbRatios: CarbRatios(units: .grams, schedule: [CarbRatioEntry(start: "00:00", offset: 0, ratio: 15)]),
+            insulinSensitivities: InsulinSensitivities(
+                units: .mgdL,
+                userPreferredUnits: .mgdL,
+                sensitivities: [InsulinSensitivityEntry(sensitivity: 50, offset: 0, start: "00:00")]
+            ),
+            bgTargets: BGTargets(
+                units: .mgdL,
+                userPreferredUnits: .mgdL,
+                targets: [BGTargetEntry(low: 100, high: 110, start: "00:00", offset: 0)]
+            ),
+            pumpSettings: PumpSettings(insulinActionCurve: 10, maxBolus: 10, maxBasal: maxBasal),
+            preferences: preferences,
+            dosingMode: dosingMode,
+            units: .mgdL,
+            insulinType: .humalog,
+            insulinModel: insulinModel,
+            algorithmSettings: algorithmSettings(preferences: preferences, overridePresetPercentages: overridePresetPercentages)
+        )
     }
 }
 
