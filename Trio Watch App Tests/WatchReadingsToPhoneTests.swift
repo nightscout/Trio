@@ -59,4 +59,10 @@ import Testing
         let own = [reading(minutesAgo: 5), reading(minutesAgo: 0)]
         #expect(send(own: own, phoneNewest: minutesAgo(0.5), phoneOwn: minutesAgo(10)).isEmpty)
     }
+
+    @Test("Nothing is sent while the phone reads the G7 through the Dexcom app") func dexcomAppMode() {
+        #expect(WatchReadingsToPhone.phoneUsesDexcomApp(["sessionMode": "eavesdropping"]))
+        #expect(!WatchReadingsToPhone.phoneUsesDexcomApp(["sessionMode": "direct"]))
+        #expect(!WatchReadingsToPhone.phoneUsesDexcomApp(nil))
+    }
 }

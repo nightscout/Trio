@@ -991,7 +991,13 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             info(.watch, "\(raw.count) reading(s) from the watch left out: the CGM no longer shares with the watch")
             return
         }
-        let phoneSensor = cgm.exportConfiguration().state["sensorID"] as? String
+        let export = cgm.exportConfiguration().state
+        // through the Dexcom app, its Direct to Watch may hold the G7's one watch slot (see `readsThroughDexcomApp`)
+        guard !Self.readsThroughDexcomApp(export) else {
+            info(.watch, "\(raw.count) reading(s) from the watch left out: the phone reads the G7 through the Dexcom app")
+            return
+        }
+        let phoneSensor = export["sensorID"] as? String
         guard Self.isPhoneSensor(sensor, phoneSensor: phoneSensor) else {
             info(.watch, "\(raw.count) reading(s) from the watch left out: not from the phone's current sensor")
             return
@@ -1002,6 +1008,13 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         let age = Int(now.timeIntervalSince(newest.dateString) / 60)
         info(.watch, "\(readings.count) reading(s) from the watch's own sensor link, newest \(age) min old")
         fetchGlucoseManager.newGlucoseFromWatch(readings)
+    }
+
+    /// The phone's G7 reads through the Dexcom app (eavesdropping). Dexcom's Direct to Watch is set up from that app, and
+    /// a G7 pairs with only one watch, the slot Trio's watch reader uses too; Trio can't tell whether it is on, so the
+    /// watch's readings aren't taken then (dnzxy's review). Paired by Trio itself, the Dexcom app isn't connected.
+    static func readsThroughDexcomApp(_ exportState: [String: Any]) -> Bool {
+        exportState["sessionMode"] as? String == "eavesdropping"
     }
 
     /// After a sensor change the watch may still read the old sensor until it has the new export.

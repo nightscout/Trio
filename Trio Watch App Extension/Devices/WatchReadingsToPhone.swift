@@ -1,4 +1,5 @@
 import Foundation
+import LoopKit
 import WatchConnectivity
 
 /// Gives the phone the readings the watch read itself (Read on Apple Watch) that the phone's own CGM missed, so Trio's
@@ -19,6 +20,22 @@ import WatchConnectivity
     }
 
     private init() {}
+
+    /// The phone reads the G7 through the Dexcom app (eavesdropping), as its export says. Dexcom's own Direct to Watch
+    /// is set up from that app, and a G7 pairs with only one watch: the slot this watch's reader uses too. Trio can't
+    /// tell whether Direct to Watch is on, so with the Dexcom app the watch's readings stay on the watch (dnzxy's
+    /// review). When Trio pairs the G7 itself, the Dexcom app isn't connected and Direct to Watch can't be in use.
+    static func phoneUsesDexcomApp(_ exportState: [String: Any]?) -> Bool {
+        exportState?["sessionMode"] as? String == "eavesdropping"
+    }
+
+    /// The `state` of the phone's export as the watch last received it.
+    static func phoneExportState(_ configuration: Data?) -> [String: Any]? {
+        guard let configuration,
+              let raw = try? PropertyListSerialization.propertyList(from: configuration, format: nil) as? [String: Any]
+        else { return nil }
+        return SharedDeviceConfiguration(rawValue: raw)?.state
+    }
 
     /// The readings to send: newer than the phone's newest and than those sent, and the one just taken only while the
     /// phone doesn't read the sensor itself. `own` oldest first; `phoneOwn`: when the phone's own CGM last delivered.
@@ -43,7 +60,8 @@ import WatchConnectivity
     }
 
     /// After each reading of the watch's own; `sensor`: the sensor the watch reads, which the phone checks.
-    func offer(own: [BloodGlucose], phoneNewest: Date?, phoneOwn: Date? = nil, sensor: String?) {
+    func offer(own: [BloodGlucose], phoneNewest: Date?, phoneOwn: Date? = nil, sensor: String?, phoneExport: [String: Any]? = nil) {
+        guard !Self.phoneUsesDexcomApp(phoneExport) else { return }
         let missing = Self.readingsToSend(own: own, phoneNewest: phoneNewest, phoneOwn: phoneOwn, sentUpTo: lastSent)
         guard let sentNewest = missing.last?.dateString, let sensor, let phoneNewest else { return }
 

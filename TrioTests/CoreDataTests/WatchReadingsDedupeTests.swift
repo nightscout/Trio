@@ -122,14 +122,14 @@ import Testing
         #expect(try await storedCount(since: before, values: 100 ... 110) == 7)
     }
 
-    @Test("The Dexcom app's later backfill of the same gap adds nothing") func dexcomBackfillAfterWatch() async throws {
+    @Test("The phone CGM's later backfill of the same gap adds nothing") func phoneBackfillAfterWatch() async throws {
         let now = Date()
         let before = now.addingTimeInterval(-25 * 60)
         await fromPhoneCGM([reading(200, at: before)])
         let gap = (1 ... 3).map { reading(200 + $0, at: before.addingTimeInterval(Double($0) * 5 * 60)) }
         await fromWatch(gap)
 
-        // the sensor's backfill through the Dexcom app: the same readings, seconds apart from the watch's
+        // the sensor's backfill to the phone once it reconnects: the same readings, seconds apart from the watch's
         await fromPhoneCGM(gap.map { reading($0.glucose ?? 0, at: $0.dateString.addingTimeInterval(4)) })
 
         #expect(try await storedCount(since: before, values: 200 ... 203) == 4)
@@ -142,6 +142,13 @@ import Testing
         // a watch or phone that can't name its sensor
         #expect(!BaseWatchManager.isPhoneSensor(nil, phoneSensor: "B2"))
         #expect(!BaseWatchManager.isPhoneSensor("A1", phoneSensor: nil))
+    }
+
+    @Test("Not taken while the phone reads the G7 through the Dexcom app") func dexcomAppMode() {
+        #expect(BaseWatchManager.readsThroughDexcomApp(["sessionMode": "eavesdropping", "sensorID": "A1"]))
+        #expect(!BaseWatchManager.readsThroughDexcomApp(["sessionMode": "direct", "sensorID": "A1"]))
+        // a CGM whose export has no session mode (not a G7)
+        #expect(!BaseWatchManager.readsThroughDexcomApp(["sensorID": "A1"]))
     }
 
     @Test("Implausible values and times from the watch are dropped") func parseWatchReadings() {
