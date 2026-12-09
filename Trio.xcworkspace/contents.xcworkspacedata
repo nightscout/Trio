@@ -23,9 +23,6 @@
       location = "group:RileyLinkKit/RileyLinkKit.xcodeproj">
    </FileRef>
    <FileRef
-      location = "group:CGMBLEKit/CGMBLEKit.xcodeproj">
-   </FileRef>
-   <FileRef
       location = "group:LibreLoop/LibreLoop.xcodeproj">
    </FileRef>
    <FileRef
@@ -51,6 +48,9 @@
    </FileRef>
    <FileRef
       location = "group:SyaiKit/SyaiKit.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:G6SensorKit/G6SensorKit.xcodeproj">
    </FileRef>
    <FileRef
       location = "group:TandemKit/TandemKit.xcodeproj">

@@ -1,11 +1,11 @@
 // The *UI modules are imported for the CGMManagerUI/PumpManagerUI conformances they declare; without them the
 // manager types in this file are not usable as picker entries.
 import AccuChekKit
-import CGMBLEKit
-import CGMBLEKitUI
 import DanaKit
 import EversenseKit
 import Foundation
+import G6SensorKit
+import G6SensorKitUI
 import G7SensorKit
 import G7SensorKitUI
 import LibreLoop
@@ -370,13 +370,11 @@ extension DeviceCatalog {
 
         // Dexcom rebrands rather than versioning, so the "/" names carry the variants and a sub-line would
         // just repeat them.
-        // No G5 icon: CGMBLEKitUI ships only "g6", and reusing it would picture the wrong hardware.
-        CGMCatalogEntry(.managed(G5CGMManager.self, id: "DexG5Transmitter"), manufacturer: .dexcom, name: "Dexcom G5"),
         CGMCatalogEntry(
-            .managed(G6CGMManager.self, id: "DexG6Transmitter"),
+            .managed(G6SensorKit.G6CGMManager.self, id: "G6SensorKit"),
             manufacturer: .dexcom,
             name: "Dexcom G6 / ONE",
-            icon: .uiBundle(identifier: "com.loopkit.CGMBLEKitUI", asset: "g6")
+            icon: .uiBundle(identifier: "org.nightscout.G6SensorKitUI", asset: "G6Transmitter")
         ),
         CGMCatalogEntry(
             .managed(G7CGMManager.self, id: "G7CGMManager"),
@@ -524,6 +522,17 @@ extension DeviceCatalog {
 
     static func cgmEntry(id: String) -> CGMCatalogEntry? {
         cgms.first { $0.id == id }
+    }
+
+    /// CGM identifiers of retired managers, and the manager that took their place.
+    ///
+    /// G6SensorKit replaces CGMBLEKit's G6 manager. It reads CGMBLEKit's saved state and, like CGMBLEKit,
+    /// starts in passive mode. CGMBLEKit's G5 manager has no successor: the G5 is discontinued.
+    static let replacedCGMIdentifiers = ["DexG6Transmitter": "G6SensorKit"]
+
+    /// Resolves a CGM identifier read back from persisted settings, including ones of retired managers.
+    static func cgmIdentifier(forPersistedIdentifier identifier: String) -> String {
+        replacedCGMIdentifiers[identifier] ?? identifier
     }
 
     static func pumpEntry(id: String) -> PumpCatalogEntry? {
