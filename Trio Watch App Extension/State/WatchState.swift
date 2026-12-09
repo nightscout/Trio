@@ -157,6 +157,11 @@ import WidgetKit
     var deviceType = WatchSize.current
 
     /// Cached from the phone so the setting still applies while the phone is away.
+    /// Settings › Apple Watch › Watch Battery to Nightscout, as the phone last sent it.
+    var watchBatteryToNightscout: Bool = UserDefaults.standard.bool(forKey: WatchMessageKeys.watchBatteryToNightscout) {
+        didSet { UserDefaults.standard.set(watchBatteryToNightscout, forKey: WatchMessageKeys.watchBatteryToNightscout) }
+    }
+
     var useCriticalAlerts: Bool = UserDefaults.standard.bool(forKey: WatchMessageKeys.useCriticalAlertsWatch) {
         didSet {
             UserDefaults.standard.set(useCriticalAlerts, forKey: WatchMessageKeys.useCriticalAlertsWatch)
@@ -877,6 +882,10 @@ import WidgetKit
             forecastLines = forecastPayload[WatchMessageKeys.forecastLines] as? [String: [Double]] ?? [:]
         }
 
+        if let battery = message[WatchMessageKeys.watchBatteryToNightscout] as? Bool, battery != watchBatteryToNightscout {
+            watchBatteryToNightscout = battery
+            if battery { WatchBatteryReport.sendIfChanged() }
+        }
         if let critical = message[WatchMessageKeys.useCriticalAlertsWatch] as? Bool, critical != useCriticalAlerts {
             useCriticalAlerts = critical
         }
@@ -928,11 +937,13 @@ import WidgetKit
         ownReadings.sort { $0.dateString < $1.dateString }
         applyOwnOverlay()
         uploadOwnReadings(readings)
+        WatchBatteryReport.sendIfChanged()
     }
 
     /// Picks the reading shown again, as time passes: called when the watch app comes to the front.
     func refreshShownReading() {
         applyOwnOverlay()
+        WatchBatteryReport.sendIfChanged()
     }
 
     private func uploadOwnReadings(_ readings: [BloodGlucose], now: Date = Date()) {
