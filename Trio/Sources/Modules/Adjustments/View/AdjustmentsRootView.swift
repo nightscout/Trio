@@ -45,8 +45,8 @@ extension Adjustments {
             ZStack(alignment: .center, content: {
                 VStack {
                     Picker("Adjustment Tabs", selection: $state.selectedTab) {
-                        ForEach(Adjustments.Tab.allCases.indexed(), id: \.1) { index, item in
-                            Text(item.name).tag(index)
+                        ForEach(Adjustments.Tab.allCases, id: \.self) { tab in
+                            Text(tab.name).tag(tab)
                         }
                     }
                     .pickerStyle(SegmentedPickerStyle())
@@ -305,21 +305,6 @@ extension Adjustments {
                     .disabled(!state.isTempTargetEnabled)
                     .listRowBackground(!state.isTempTargetEnabled ? Color(.systemGray4) : Color(.systemRed))
                     .tint(.white)
-            }
-        }
-
-        func formattedTimeRemaining(_ timeInterval: TimeInterval) -> String {
-            let totalSeconds = Int(timeInterval)
-            let hours = totalSeconds / 3600
-            let minutes = (totalSeconds % 3600) / 60
-            let seconds = totalSeconds % 60
-
-            if hours > 0 {
-                return "\(hours)h \(minutes)m \(seconds)s"
-            } else if minutes > 0 {
-                return "\(minutes)m \(seconds)s"
-            } else {
-                return "<1m"
             }
         }
     }

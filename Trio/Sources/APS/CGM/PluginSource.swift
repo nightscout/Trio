@@ -1,8 +1,9 @@
 import AccuChekKit
-import CGMBLEKit
 import Combine
 import EversenseKit
 import Foundation
+import G6SensorCore
+import G6SensorKit
 import G7SensorKit
 import LibreLoop
 import LibreTransmitter
@@ -147,6 +148,10 @@ extension PluginSource: CGMManagerDelegate {
         processQueue.async { self.glucoseManager?.trioAlertManager?.retractAlert(identifier: alert.identifier) }
     }
 
+    /// Trio's watch reads a CGM itself from its shared configuration (`WatchCGMHost`), so the CGM may offer
+    /// Read on Apple Watch.
+    func supportsWatchDirectRead(for _: CGMManager) -> Bool { true }
+
     func cgmManagerWantsDeletion(_ manager: CGMManager) async {
         info(.cgm, "CGM \(manager.pluginIdentifier) requested removal")
         await glucoseManager?.deleteGlucoseSource()
@@ -243,8 +248,10 @@ extension PluginSource: CGMManagerDelegate {
     private func currentSensorObservation() -> CGMSensorObservation {
         if let cgmTransmitterManager = cgmManager as? G7CGMManager {
             return cgmTransmitterManager.latestReading?.algorithmState.observation ?? .unavailable
-        } else if let cgmTransmitterManager = cgmManager as? G6CGMManager {
-            return cgmTransmitterManager.latestReading?.state.observation ?? .unavailable
+        } else if let cgmTransmitterManager = cgmManager as? G6SensorKit.G6CGMManager {
+            return cgmTransmitterManager.state.algorithmStateRawValue.map {
+                CalibrationState(rawValue: $0).observation
+            } ?? .unavailable
         }
         return .unavailable
     }
@@ -267,16 +274,10 @@ extension PluginSource: CGMManagerDelegate {
                 sensorActivatedAt = sensorInfo.activatedAt
                 sensorStartDate = sensorInfo.activatedAt
                 sensorTransmitterID = sensorInfo.sensorSerial
-            } else if let cgmTransmitterManager = cgmManager as? G5CGMManager {
-                let latestReading = cgmTransmitterManager.latestReading
-                sensorActivatedAt = latestReading?.activationDate
-                sensorStartDate = latestReading?.sessionStartDate
-                sensorTransmitterID = latestReading?.transmitterID
-            } else if let cgmTransmitterManager = cgmManager as? G6CGMManager {
-                let latestReading = cgmTransmitterManager.latestReading
-                sensorActivatedAt = latestReading?.activationDate
-                sensorStartDate = latestReading?.sessionStartDate
-                sensorTransmitterID = latestReading?.transmitterID
+            } else if let cgmTransmitterManager = cgmManager as? G6SensorKit.G6CGMManager {
+                sensorActivatedAt = cgmTransmitterManager.state.transmitterStartDate
+                sensorStartDate = cgmTransmitterManager.state.sensorStartDate
+                sensorTransmitterID = cgmTransmitterManager.state.transmitterID
             } else if let cgmTransmitterManager = cgmManager as? G7CGMManager {
                 sensorActivatedAt = cgmTransmitterManager.sensorActivatedAt
                 sensorStartDate = cgmTransmitterManager.sensorActivatedAt

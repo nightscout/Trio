@@ -35,34 +35,31 @@ extension Notification.Name {
     let initState = InitState()
 
     @State private var appState = AppState()
-    @StateObject private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
+    @State private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
     @State private var showLoadingView = true
     @State private var showLoadingError = false
     @State private var showOnboardingCompletedSplash = false
     @State private var showMigrationError: Bool = false
 
-    // Dependencies Assembler
-    // contain all dependencies Assemblies
-    // TODO: Remove static key after update "Use Dependencies" logic
-    private static var assembler = Assembler([
-        StorageAssembly(),
-        ServiceAssembly(),
-        APSAssembly(),
-        NetworkAssembly(),
-        UIAssembly(),
-        SecurityAssembly()
-    ], parent: nil, defaultObjectScope: .container)
-
-    // Simple thread-safe wrapper
-    private static let resolverLock = NSRecursiveLock()
-
     var resolver: Resolver {
         TrioApp.resolver
     }
 
-    static var resolver: Resolver {
-        // Return a simple wrapper that adds locking
-        LockedResolver(resolver: assembler.resolver, lock: resolverLock)
+    static let resolver = makeResolver()
+
+    /// Swinject passes the synchronized resolver to every factory as `r`, so stored resolvers are locked too.
+    /// `extra` goes last so its registrations replace the app's; tests use it to swap in their CoreData stack.
+    static func makeResolver(adding extra: [Assembly] = []) -> Resolver {
+        let container = Container(defaultObjectScope: .container)
+        _ = Assembler([
+            StorageAssembly(),
+            ServiceAssembly(),
+            APSAssembly(),
+            NetworkAssembly(),
+            UIAssembly(),
+            SecurityAssembly()
+        ] + extra, container: container)
+        return container.synchronize()
     }
 
     private func loadServices() {
@@ -84,6 +81,7 @@ extension Notification.Name {
             _ = resolver.resolve(LiveActivityManager.self)!
         }
         _ = resolver.resolve(IOBService.self)!
+        _ = resolver.resolve(MealTimeReminderService.self)!
         _ = resolver.resolve(GlucoseAlertCoordinator.self)!
         _ = resolver.resolve(NotLoopingMonitor.self)!
         _ = DeviceAlertsStore.shared
@@ -197,6 +195,7 @@ extension Notification.Name {
                 await Task { @MainActor in
                     // Only load services after successful Core Data initialization
                     loadServices()
+                    await resolver.resolve(TherapyProfileManager.self)?.completeInterruptedSwitch()
 
                     // Clear the persistentHistory and the NSManagedObjects that are older than 90 days every time the app starts
                     cleanupOldData()
@@ -215,6 +214,8 @@ extension Notification.Name {
                     } catch {
                         warning(.nightscout, "Uploading profile after build change failed", error: error)
                     }
+                    requestNightscoutUpload([.profiles], source: "TrioApp")
+                    await resolver.resolve(TherapyProfileManager.self)?.runDueScheduledSwitch()
                 }.value
             } catch let initError {
                 error(.storage, "Core Data stack could not be initialized", error: initError)
@@ -524,6 +525,8 @@ extension Notification.Name {
             .batchDeleteOlderThan(OverrideStored.self, dateKey: "date", days: 3, isPresetKey: "isPreset")
         async let overrideRunDeletion: () = coreDataStack
             .batchDeleteOlderThan(OverrideRunStored.self, dateKey: "startDate", days: 3)
+        async let profileSwitchDeletion: () = coreDataStack
+            .batchDeleteOlderThan(TherapyProfileSwitchStored.self, dateKey: "date", days: 90)
 
         // Await each task to ensure they are all completed
         try await glucoseDeletion
@@ -539,6 +542,7 @@ extension Notification.Name {
         try await forecastValueDeletion
         try await overrideDeletion
         try await overrideRunDeletion
+        try await profileSwitchDeletion
     }
 
     private func handleURL(_ url: URL) {

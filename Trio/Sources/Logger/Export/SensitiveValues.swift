@@ -1,4 +1,3 @@
-import CGMBLEKit
 import CryptoKit
 import Foundation
 import G7SensorKit
@@ -52,8 +51,7 @@ struct SensitiveValues {
             (["pumpState", "derivedSecret"], .secret),
             (["pumpState", "serverNonce"], .secret)
         ],
-        "DexG5Transmitter": [(["transmitterID"], .cgmSerial)],
-        "DexG6Transmitter": [(["transmitterID"], .cgmSerial)],
+        "G6SensorKit": [(["transmitterID"], .cgmSerial), (["peripheralIdentifier"], .device)],
         "G7CGMManager": [
             (["sensorID"], .cgmSerial),
             (["previousSensor", "sensorID"], .cgmSerial),
@@ -124,6 +122,15 @@ struct SensitiveValues {
         add(PropertyPersistentFlags.shared.telemetryInstallId, .installID)
     }
 
+    // G7 logs the Share account at sign-in; after a sign-out that line is the only record of it
+    mutating func add(deviceLogMessage message: String) {
+        let prefix = "Signed in to Dexcom Share as "
+        guard message.hasPrefix(prefix) else { return }
+        let rest = message.dropFirst(prefix.count)
+        guard let server = rest.range(of: " (", options: .backwards) else { return }
+        add(String(rest[..<server.lowerBound]), .account)
+    }
+
     mutating func add(tidepool service: TidepoolService?) {
         guard let session = service?.session else { return }
         add(session.accessToken, .secret)
@@ -175,10 +182,6 @@ struct SensitiveValues {
 
     private mutating func addProperties(of manager: DeviceManager) {
         switch manager {
-        case let manager as TransmitterManager:
-            let credentials = manager.shareManager.shareService.credentialValues
-            add(credentials.first ?? nil, .account)
-            add(credentials.dropFirst().first ?? nil, .secret)
         case let manager as G7CGMManager:
             add(manager.state.transmitterVersion?.serialNumberString, .cgmSerial)
         case is SyaiCGMManager:
