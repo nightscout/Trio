@@ -174,6 +174,26 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
         return controller
     }()
 
+    /// The presets as uploaded when the preset controllers last fired. The controllers also fire when a preset is
+    /// activated, cancelled or uploaded to Nightscout, which changes nothing uploaded, so only a change here
+    /// schedules a settings upload.
+    /// - Important: Only access on the viewContext's queue (main), where the preset controllers deliver changes.
+    private var lastSeenPresets: TidepoolAlgorithmSettings.Presets?
+
+    private func currentPresets() -> TidepoolAlgorithmSettings.Presets {
+        TidepoolAlgorithmSettings.Presets(
+            overrides: overridePresetsController.fetchedObjects ?? [],
+            tempTargets: tempTargetPresetsController.fetchedObjects ?? []
+        )
+    }
+
+    private func presetsDidChange() {
+        let presets = currentPresets()
+        guard presets != lastSeenPresets else { return }
+        lastSeenPresets = presets
+        scheduleSettingsUpload()
+    }
+
     @PersistedProperty(key: "TidepoolState") var rawTidepoolManager: Service.RawValue?
     @PersistedProperty(key: "TidepoolLoginRequired") var persistedLoginRequired: Bool?
 
@@ -206,10 +226,10 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
             Task { await self?.uploadInsulin() }
         }
         overridePresetsControllerDelegate.onContentChange = { [weak self] in
-            self?.scheduleSettingsUpload()
+            self?.presetsDidChange()
         }
         tempTargetPresetsControllerDelegate.onContentChange = { [weak self] in
-            self?.scheduleSettingsUpload()
+            self?.presetsDidChange()
         }
 
         // performFetch must run on the viewContext's queue (main).
@@ -220,6 +240,7 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
                 try self.insulinUploadController.performFetch()
                 try self.overridePresetsController.performFetch()
                 try self.tempTargetPresetsController.performFetch()
+                self.lastSeenPresets = self.currentPresets()
             } catch {
                 warning(.tidepool, "Failed to set up Tidepool upload controllers", error: error)
             }
@@ -915,12 +936,13 @@ extension BaseTidepoolManager {
         let fetchGlucoseManager = resolver?.resolve(FetchGlucoseManager.self)
         let cgmDevice = fetchGlucoseManager?.cgmManager?.cgmManagerStatus.device
 
-        let presets = await fetchPresetsForTidepool()
-        guard let built = createStoredSettings(
-            cgmDevice: cgmDevice,
-            overridePresets: presets.overrides,
-            tempTargetPresets: presets.tempTargets
-        ) else {
+        guard let presets = await fetchPresetsForTidepool(),
+              let built = createStoredSettings(
+                  cgmDevice: cgmDevice,
+                  overridePresets: presets.overrides,
+                  tempTargetPresets: presets.tempTargets
+              )
+        else {
             return
         }
         let (settings, algorithmSettings) = built
@@ -981,10 +1003,8 @@ extension BaseTidepoolManager: StatefulPluggableDelegate {
 
 extension BaseTidepoolManager {
     /// Reads the override and temp target presets on a background context.
-    private func fetchPresetsForTidepool() async -> (
-        overrides: [TidepoolAlgorithmSettings.OverridePreset],
-        tempTargets: [TidepoolAlgorithmSettings.TempTargetPreset]
-    ) {
+    /// Returns nil when they can't be read, so the upload is skipped rather than recording settings without presets.
+    private func fetchPresetsForTidepool() async -> TidepoolAlgorithmSettings.Presets? {
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "fetchPresetsForTidepool"
         return await context.perform {
@@ -995,12 +1015,13 @@ extension BaseTidepoolManager {
             tempTargetRequest.predicate = NSPredicate.allTempTargetPresets
             tempTargetRequest.sortDescriptors = [NSSortDescriptor(keyPath: \TempTargetStored.orderPosition, ascending: true)]
             do {
-                let overrides = try context.fetch(overrideRequest).map(TidepoolAlgorithmSettings.OverridePreset.init)
-                let tempTargets = try context.fetch(tempTargetRequest).map(TidepoolAlgorithmSettings.TempTargetPreset.init)
-                return (overrides, tempTargets)
+                return TidepoolAlgorithmSettings.Presets(
+                    overrides: try context.fetch(overrideRequest),
+                    tempTargets: try context.fetch(tempTargetRequest)
+                )
             } catch {
-                warning(.tidepool, "Tidepool settings upload: presets could not be loaded", error: error)
-                return ([], [])
+                warning(.tidepool, "Tidepool settings upload skipped: presets could not be loaded", error: error)
+                return nil
             }
         }
     }

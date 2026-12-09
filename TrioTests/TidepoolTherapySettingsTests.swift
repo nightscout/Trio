@@ -1,3 +1,4 @@
+import CoreData
 import HealthKit
 import LoopKit
 import Testing
@@ -672,5 +673,123 @@ private extension StoredSettings {
         #expect(overlaid.count == 1)
         #expect(overlaid[0].automatic == true)
         #expect(overlaid[0].deliveredUnits == 0.5)
+    }
+}
+
+// MARK: - Preset change detection
+
+/// The preset controllers fire for every write to a preset row, including the `enabled`, `date` and `isUploadedToNS`
+/// writes that activating, cancelling and uploading a preset make. Only a change to what is uploaded may schedule a
+/// settings upload.
+@Suite("Tidepool preset change detection Tests", .serialized) struct TidepoolPresetChangeTests {
+    var coreDataStack: CoreDataStack!
+    var context: NSManagedObjectContext!
+
+    init() async throws {
+        coreDataStack = try await CoreDataStack.createForTests()
+        context = coreDataStack.newTaskContext()
+    }
+
+    @Test(
+        "Activating, cancelling or uploading a preset leaves the uploaded presets unchanged"
+    ) func activationLeavesPresetsUnchanged() async throws {
+        try await context.perform {
+            let (override, tempTarget) = insertPresets(in: context)
+            let before = TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget])
+
+            // Activation, as AdjustmentsStateModel enacts a preset
+            override.enabled = true
+            override.date = Date()
+            override.isUploadedToNS = false
+            tempTarget.enabled = true
+            tempTarget.date = Date()
+            tempTarget.isUploadedToNS = false
+            try context.save()
+            #expect(TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget]) == before)
+
+            // Nightscout upload, then cancellation
+            override.isUploadedToNS = true
+            tempTarget.isUploadedToNS = true
+            override.enabled = false
+            tempTarget.enabled = false
+            try context.save()
+            #expect(TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget]) == before)
+        }
+    }
+
+    @Test("Editing an override preset changes the uploaded presets", arguments: [
+        "name", "percentage", "target", "duration", "indefinite", "isf", "smbIsOff", "smbSchedule", "smbMinutes"
+    ]) func overrideEditChangesPresets(field: String) async throws {
+        try await context.perform {
+            let (override, tempTarget) = insertPresets(in: context)
+            let before = TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget])
+            switch field {
+            case "name": override.name = "Exercise 2"
+            case "percentage": override.percentage = 70
+            case "target": override.target = NSDecimalNumber(value: 140)
+            case "duration": override.duration = NSDecimalNumber(value: 90)
+            case "indefinite": override.indefinite = true
+            case "isf": override.isf = false
+            case "smbIsOff": override.smbIsOff = true
+            case "smbSchedule": override.smbIsScheduledOff = true
+            case "smbMinutes": override.smbMinutes = NSDecimalNumber(value: 60)
+            default: Issue.record("unknown field \(field)")
+            }
+            #expect(TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget]) != before)
+        }
+    }
+
+    @Test("Editing a temp target preset changes the uploaded presets", arguments: [
+        "name", "target", "duration", "halfBasalTarget"
+    ]) func tempTargetEditChangesPresets(field: String) async throws {
+        try await context.perform {
+            let (override, tempTarget) = insertPresets(in: context)
+            let before = TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget])
+            switch field {
+            case "name": tempTarget.name = "Activity 2"
+            case "target": tempTarget.target = NSDecimalNumber(value: 130)
+            case "duration": tempTarget.duration = NSDecimalNumber(value: 45)
+            case "halfBasalTarget": tempTarget.halfBasalTarget = NSDecimalNumber(value: 140)
+            default: Issue.record("unknown field \(field)")
+            }
+            #expect(TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget]) != before)
+        }
+    }
+
+    @Test("Adding or removing a preset changes the uploaded presets") func presetCountChangesPresets() async throws {
+        try await context.perform {
+            let (override, tempTarget) = insertPresets(in: context)
+            let one = TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: [tempTarget])
+            let (secondOverride, _) = insertPresets(in: context)
+            secondOverride.name = "Sick"
+            #expect(TidepoolAlgorithmSettings.Presets(overrides: [override, secondOverride], tempTargets: [tempTarget]) != one)
+            #expect(TidepoolAlgorithmSettings.Presets(overrides: [override], tempTargets: []) != one)
+        }
+    }
+
+    private func insertPresets(in context: NSManagedObjectContext) -> (OverrideStored, TempTargetStored) {
+        let override = OverrideStored(context: context)
+        override.id = UUID().uuidString
+        override.name = "Exercise"
+        override.isPreset = true
+        override.percentage = 80
+        override.target = NSDecimalNumber(value: 120)
+        override.duration = NSDecimalNumber(value: 60)
+        override.isfAndCr = true
+        override.advancedSettings = true
+        override.smbMinutes = NSDecimalNumber(value: 30)
+        override.enabled = false
+        override.isUploadedToNS = true
+
+        let tempTarget = TempTargetStored(context: context)
+        tempTarget.id = UUID()
+        tempTarget.name = "Activity"
+        tempTarget.isPreset = true
+        tempTarget.target = NSDecimalNumber(value: 150)
+        tempTarget.duration = NSDecimalNumber(value: 60)
+        tempTarget.halfBasalTarget = NSDecimalNumber(value: 160)
+        tempTarget.enabled = false
+        tempTarget.isUploadedToNS = true
+        return (override, tempTarget)
     }
 }

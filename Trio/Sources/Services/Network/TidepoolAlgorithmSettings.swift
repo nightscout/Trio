@@ -94,6 +94,25 @@ struct TidepoolAlgorithmSettings: Encodable {
     }
 }
 
+extension TidepoolAlgorithmSettings {
+    /// The override and temp target presets as uploaded. Activating or cancelling a preset, and uploading it to
+    /// Nightscout, write `enabled`, `date` and `isUploadedToNS` to the preset's own row. None of those is uploaded,
+    /// so they leave this value unchanged.
+    struct Presets: Equatable {
+        var overrides: [OverridePreset]
+        var tempTargets: [TempTargetPreset]
+
+        init(overrides: [OverridePreset], tempTargets: [TempTargetPreset]) {
+            self.overrides = overrides
+            self.tempTargets = tempTargets
+        }
+
+        init(overrides: [OverrideStored], tempTargets: [TempTargetStored]) {
+            self.init(overrides: overrides.map(OverridePreset.init), tempTargets: tempTargets.map(TempTargetPreset.init))
+        }
+    }
+}
+
 extension TidepoolAlgorithmSettings.OverridePreset {
     init(_ stored: OverrideStored) {
         self.init(
