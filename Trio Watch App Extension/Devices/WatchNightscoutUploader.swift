@@ -178,6 +178,10 @@ actor WatchNightscoutUploader {
         item[kSecValueData as String] = data
         // read during background sensor wakes, also while locked
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess {
+            // kept in memory for now; without the saved copy the watch waits for the phone after its next restart
+            WatchLogger.shared.warning(.data, "Nightscout: the watch couldn't save its credentials (keychain status \(status))")
+        }
     }
 }
