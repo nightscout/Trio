@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 
 enum Icon_: String, CaseIterable, Identifiable {
-    case primary = "liqglass"
+    case primary = "trioBlack"
+    case liqglass
     case trioWhiteShadow
     case trioColorBG
     case trioWhite
-    case trioBlack
     case trioCircledNoBackground
     case trio3D
     case wilford = "diabeetus"

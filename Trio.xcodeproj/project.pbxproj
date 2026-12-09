@@ -323,7 +323,6 @@
 		3E1D6D4630B38579009336E6 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Resources/Icons/liqglass.icon,
 				Sources/APS/Extensions/DecimalExtensions.swift,
 				"Sources/APS/OpenAPSSwift/Extensions/Decimal+rounding.swift",
 				Sources/APS/OpenAPSSwift/Extensions/TimeExtensions.swift,
@@ -1468,7 +1467,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Trio Watch App Extension/TrioWatchApp.entitlements";
 				INFOPLIST_FILE = "Trio Watch App Extension/Info.plist";
 				PRODUCT_MODULE_NAME = Trio;
-				ASSETCATALOG_COMPILER_APPICON_NAME = liqglass;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -1509,7 +1508,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Trio Watch App Extension/TrioWatchApp.entitlements";
 				INFOPLIST_FILE = "Trio Watch App Extension/Info.plist";
 				PRODUCT_MODULE_NAME = Trio;
-				ASSETCATALOG_COMPILER_APPICON_NAME = liqglass;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
