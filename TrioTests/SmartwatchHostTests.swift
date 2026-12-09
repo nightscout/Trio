@@ -107,9 +107,8 @@ import Testing
     @Test("Restored watch alerts are cleared once, after Trio has had time to issue them again") func restoredAlertsTiming() {
         let launch = Date()
         var restored = BaseSmartwatchHost.RestoredWatchAlerts(launchedAt: launch)
-        // Inside Trio's launch quiet window nothing is issued again yet. The first
-        // update after it is when Trio issues again what still applies; clearing
-        // waits a minute past that update, and happens once per launch.
+        // Nothing is issued again inside the launch quiet window; clearing waits a
+        // minute past the first update after it, once per launch.
         let clearedAt = [10, 40, 70, 100, 400].map { seconds in
             restored.glucoseDidUpdate(at: launch.addingTimeInterval(TimeInterval(seconds)))
         }
@@ -135,8 +134,8 @@ import Testing
     }
 
     @Test("A watch bolus right after an SMB passes Trio's checks as the watch asks them") func watchBolusAfterSMB() {
-        // The watch host asks with a window starting now: a 0.4 U SMB 89 s earlier
-        // no longer refuses a 1.45 U bolus, which Trio's 6-minute window would.
+        // A watch bolus skips the recent-bolus check: a 0.4 U SMB 89 s earlier doesn't
+        // refuse a 1.45 U bolus.
         let afterSMB = BolusSafetyInputs(maxBolus: 5, maxIOB: 10, currentIOB: 2, totalRecentBolus: 0.4)
         #expect(
             BolusSafetyEvaluator
@@ -186,10 +185,8 @@ import Testing
     }
 
     @Test("A watch bolus the pump accepted is answered as delivered, whatever happens after") func pumpOutcomeThenCancel() async {
-        // LoopKit: deliverBolus returns once the pump accepted the bolus; it may still
-        // be cancelled on the phone. Trio's enactBolus reports acceptance, then runs a
-        // determination; a cancel then (cancelBolus, its own callback) or any later
-        // report doesn't change or delay the watch's answer.
+        // The watch is answered when the pump accepts the bolus; a later cancel or
+        // report doesn't change or delay that answer.
         let start = ContinuousClock.now
         let outcome = await BaseSmartwatchHost.pumpOutcome { callback in
             callback(true, "Bolus enacted successfully.")
@@ -210,9 +207,8 @@ import Testing
     }
 
     @Test("Watch carbs stored while a determination ran count as in it, not twice") func carbsDuringADetermination() {
-        // A loop starts calculating at 0 s (deliverAt) and fetches carbs at 2 s;
-        // 40 g from the watch were stored at 1 s, so they are in its COB. The host
-        // first sees the determination at 3 s.
+        // Loop calculates at 0 s and fetches carbs at 2 s; watch carbs stored at 1 s are
+        // in its COB. The host first sees the determination at 3 s.
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let entry = BaseSmartwatchHost.WatchCarbEntry(date: start.addingTimeInterval(1), grams: 40)
         var sighting = BaseSmartwatchHost.DeterminationSighting()

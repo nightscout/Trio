@@ -17,9 +17,8 @@ extension LoopKit.Alert {
     var piercesSnooze: Bool { Self.piercesSnooze(level: interruptionLevel, identifier: identifier) }
 }
 
-/// Receives Trio's alerts as they are delivered, for example a watch plugin
-/// that shows and buzzes them. An alert reaches the forwarders only if Trio
-/// delivers it: muted alerts don't, except critical ones, which pierce the mute.
+/// Receives the alerts Trio delivers, for example for a watch plugin. During a snooze
+/// only those that pierce it (critical alerts, the meal-time reminder) get here.
 protocol TrioAlertForwarder: AnyObject {
     func alertManager(didIssue alert: Alert, muted: Bool)
     /// The alert was retracted or acknowledged on the phone.

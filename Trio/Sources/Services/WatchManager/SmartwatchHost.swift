@@ -32,10 +32,8 @@ struct SmartwatchPlugin {
     }
 }
 
-/// Hosts one `SmartwatchManager` plugin (such as the Pebble plugin) next to the
-/// Apple Watch and Garmin integrations: keeps it, tells it when Trio's state
-/// changes, answers its reads, forwards Trio's glucose alerts to it, and routes
-/// its log lines and alerts to the device log and Trio's alert manager.
+/// Hosts one watch plugin (such as Pebble) next to the Apple Watch and Garmin
+/// integrations.
 protocol SmartwatchHost: AnyObject {
     var smartwatchManager: SmartwatchManagerUI? { get }
     /// Fires when a watch manager is added or removed.
@@ -54,19 +52,8 @@ protocol SmartwatchHost: AnyObject {
     @MainActor func handle(_ url: URL) -> Bool
 }
 
-/// The watch plugin's `SmartwatchManagerDelegate`.
-///
-/// The plugin reads Trio's state from here after `hostDataDidChange`, which says
-/// what changed: a new glucose reading as soon as it is stored, the loop's output
-/// when a new determination is saved, and presets, settings or the snooze when
-/// they change.
-///
-/// The plugin's log lines go to the device log, and its alerts to Trio's alert
-/// manager, at most time-sensitive. Its remote actions get the checks Trio applies
-/// to any request of that kind (`SmartwatchHost+RemoteActions.swift`); whether the
-/// watch may ask at all, and how fresh or frequent its requests must be, is the
-/// plugin's own setting and policy. Trio's glucose alerts reach the plugin
-/// through `SmartwatchHost+AlertForwarder.swift`.
+/// The watch plugin's `SmartwatchManagerDelegate`: answers its reads, takes its
+/// log lines and alerts, and signals what changed.
 final class BaseSmartwatchHost: SmartwatchHost, Injectable {
     @Injected() var settingsManager: SettingsManager!
     @Injected() var apsManager: APSManager!
@@ -89,15 +76,13 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
     private var subscriptions = Set<AnyCancellable>()
     private let coreDataQueue = DispatchQueue(label: "BaseSmartwatchHost.coreData", qos: .utility)
 
-    /// What changed since the watch manager was last told, sent on the next main
-    /// run loop turn so changes that arrive together go out as one call.
+    /// Changes not yet sent; sent together on the next main run loop turn.
     private lazy var changeBatch = SmartwatchChangeBatch { [weak self] in self?.smartwatchManager }
     /// Whether a watch bolus is being delivered, so a second one gets `inProgress`.
     @MainActor var isDeliveringWatchBolus = false
     /// Carb entries from the watch that the latest determination may not count yet.
     @MainActor var watchCarbEntries: [WatchCarbEntry] = []
-    /// When this host first saw the latest determination: watch carbs stored
-    /// before then count as in its COB.
+    /// When this host first saw the latest determination.
     @MainActor var determinationSighting = DeterminationSighting()
     /// Glucose alerts the plugin restored from before a relaunch that Trio doesn't issue again.
     @MainActor var restoredAlerts = RestoredWatchAlerts(launchedAt: Date())
@@ -152,8 +137,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
         smartwatchManager = manager
     }
 
-    /// A new or restored watch manager: Trio is its delegate, and its alerts can be
-    /// acknowledged and given sounds like a pump's or CGM's.
+    /// A new or restored watch manager: Trio becomes its delegate and alert responder.
     private func setUp(_ manager: SmartwatchManagerUI) {
         manager.smartwatchManagerDelegate = self
         trioAlertManager.register(responder: manager, for: manager.pluginIdentifier)
@@ -166,8 +150,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
         trioAlertManager.unregister(managerIdentifier: manager.pluginIdentifier)
     }
 
-    /// Whether `manager` is the watch manager on the Watch screen. Only its
-    /// requests are acted on; a removed one may still hold this host.
+    /// Whether `manager` is the current watch manager; only its requests are acted on.
     func isCurrentWatch(_ manager: SmartwatchManager) -> Bool {
         smartwatchManager.map { ($0 as AnyObject) === (manager as AnyObject) } ?? false
     }
@@ -210,8 +193,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
             }
             .store(in: &subscriptions)
 
-        // Also covers readings deleted or entered by hand. Here and below: changes of
-        // upload flags alone change nothing a watch shows, so they don't signal.
+        // Upload flag changes alone don't signal.
         CoreDataStack.shared.contentChangePublisher
             .receive(on: coreDataQueue)
             .filteredByEntityName("GlucoseStored")
@@ -261,21 +243,18 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
         }
     }
 
-    /// Tells the watch manager that everything changed: for a new watch manager,
-    /// right after its delegate is set, or one that finished onboarding.
+    /// Tells the watch manager that everything changed.
     @MainActor func refresh() {
         changeBatch.discardPending()
         smartwatchManager?.hostDataDidChange(.all)
     }
 
-    /// Tells the watch manager what changed, on the next main run loop turn
-    /// together with whatever else changes until then.
+    /// Tells the watch manager what changed, batched until the next run loop turn.
     @MainActor func signal(_ changes: SmartwatchHostDataChange) {
         changeBatch.signal(changes)
     }
 
-    /// A new determination: notes when this host first saw it, so the watch carbs
-    /// stored before then count as in its COB, then tells the watch.
+    /// A new determination: notes when it was first seen, then tells the watch.
     @MainActor private func determinationDidChange() {
         guard smartwatchManager != nil else { return }
         Task { @MainActor in
@@ -288,11 +267,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
     // MARK: - Trio's stores
 
     struct DeterminationValues {
-        /// When it was calculated (`deliverAt`): its IOB counts the insulin delivered
-        /// before this (it may count a little more, which only lowers the
-        /// recommendation). Its `timestamp` is moved to when it was enacted, after an
-        /// SMB it decided on. Carbs are fetched later than `deliverAt`, so watch carbs
-        /// are counted by `DeterminationSighting` instead.
+        /// When it was calculated (`deliverAt`); its IOB counts insulin delivered before.
         var calculatedAt: Date?
         var cob: Double?
         var eventualGlucose: Double?
@@ -340,8 +315,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
         }
     }
 
-    /// Stored readings since `start`, oldest first, in mg/dL. Hand-entered ones are
-    /// marked `wasUserEntered`.
+    /// Stored readings since `start`, oldest first, in mg/dL.
     func fetchGlucoseSamples(since start: Date) async throws -> [StoredGlucoseSample] {
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "smartwatchReadings"
@@ -358,9 +332,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
         }
     }
 
-    /// One stored reading as LoopKit's sample: mg/dL as Trio stores it, its
-    /// arrow, and whether it was entered by hand; `nil` without a date. Call it
-    /// on the reading's context.
+    /// One stored reading as LoopKit's sample; call it on the reading's context.
     static func glucoseSample(from stored: GlucoseStored) -> StoredGlucoseSample? {
         guard let date = stored.date else { return nil }
         return StoredGlucoseSample(
@@ -432,10 +404,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
 
     // MARK: Presets in LoopKit's types
 
-    /// An override as a `TemporaryPreset`: its target (none when 0) and its
-    /// percentage as the insulin needs. Trio may apply the percentage to basal
-    /// only, or also to ISF and CR, as the override says; the watch shows the
-    /// name only.
+    /// An override as a `TemporaryPreset`: its target (none when 0) and percentage.
     static func preset(for row: OverrideStored) -> TemporaryPreset? {
         guard let id = row.id, let name = row.name else { return nil }
         return TemporaryPreset(
@@ -493,10 +462,8 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
         deviceLogStore.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: device, type: type, message: message)
     }
 
-    /// A watch plugin's alert as Trio issues it: from the plugin, whatever manager
-    /// it names, so it can't retract or impersonate another device's alert, and at
-    /// most time-sensitive. A watch plugin's alerts are about the watch (a missing
-    /// companion app); they never break through Focus or the silent switch.
+    /// A watch plugin's alert as Trio issues it: under the plugin's identifier, so it
+    /// can't stand in for another device's alert, and at most time-sensitive.
     static func watchPluginAlert(_ alert: Alert, from pluginIdentifier: String) -> Alert {
         Alert(
             identifier: watchPluginAlertIdentifier(alert.identifier, from: pluginIdentifier),
@@ -518,8 +485,7 @@ final class BaseSmartwatchHost: SmartwatchHost, Injectable {
 // MARK: - Observers
 
 extension BaseSmartwatchHost: SettingsObserver {
-    /// Units, Max Carbs, the glucose display limits or the dosing mode (closed
-    /// loop) may have changed.
+    /// Units, Max Carbs, the display limits or closed loop may have changed.
     func settingsDidChange(_: TrioSettings) {
         Task { @MainActor in self.signal([.settings, .loop]) }
     }
@@ -563,9 +529,8 @@ extension BaseSmartwatchHost: SmartwatchManagerDelegate {
         try await fetchGlucoseSamples(since: date)
     }
 
-    /// From the newest determination of the last 30 minutes: COB, eventual BG, the
-    /// sensitivity ratio and oref's forecast curves. IOB is Trio's current IOB, as
-    /// on the Home screen.
+    /// COB, eventual BG, sensitivity ratio and forecasts from the newest determination;
+    /// IOB as on the Home screen.
     func smartwatchManagerLoopState(_ manager: SmartwatchManager) async -> SmartwatchLoopState {
         let determination: DeterminationValues?
         do {
@@ -595,11 +560,8 @@ extension BaseSmartwatchHost: SmartwatchManagerDelegate {
         )
     }
 
-    /// oref's forecast curves, one per type, in a fixed order (IOB, ZT, COB, UAM, as
-    /// Trio's Apple Watch cone takes them; any other type after, by name), each
-    /// point 5 min after the one before from `start`, in mg/dL, up to
-    /// `SmartwatchLoopState.forecastHorizon` after `start`. Types oref didn't
-    /// compute this time (COB without carbs, UAM when off) are left out.
+    /// oref's forecast curves (IOB, ZT, COB, UAM first), 5 min apart, in mg/dL, cut at
+    /// `SmartwatchLoopState.forecastHorizon`.
     static func forecastCurves(_ forecasts: [String: [Int]], start: Date?) -> [[PredictedGlucoseValue]] {
         guard let start else { return [] }
         let known = ["iob", "zt", "cob", "uam"]
@@ -616,8 +578,7 @@ extension BaseSmartwatchHost: SmartwatchManagerDelegate {
         }
     }
 
-    /// As Trio's own loop ring (LoopView) shows it: closed only while no manual
-    /// temp basal runs, because Trio enacts nothing during one.
+    /// Closed only while no manual temp basal runs, as Trio's loop ring shows it.
     static func isClosedLoop(dosingMode: DosingMode, isManualTempBasal: Bool) -> Bool {
         dosingMode == .closed && !isManualTempBasal
     }
@@ -633,8 +594,7 @@ extension BaseSmartwatchHost: SmartwatchManagerDelegate {
         return dose
     }
 
-    /// The ISF the latest determination used, including any override (and
-    /// autosens or Dynamic ISF).
+    /// The ISF the latest determination used, overrides and autosens included.
     func smartwatchManagerInsulinSensitivity(_: SmartwatchManager) async -> LoopQuantity? {
         guard let isf = (try? await latestDetermination())?.insulinSensitivity else { return nil }
         return LoopQuantity(unit: .milligramsPerDeciliterPerInternationalUnit, doubleValue: isf)
@@ -647,8 +607,7 @@ extension BaseSmartwatchHost: SmartwatchManagerDelegate {
         return quantity ... quantity
     }
 
-    /// The low and high Trio's statistics and home screen show glucose against
-    /// (not its glucose alarms' thresholds, which are the alarms' own).
+    /// The low and high Trio's statistics and Home screen use, not alarm thresholds.
     func smartwatchManagerGlucoseDisplayLimits(_: SmartwatchManager) async -> ClosedRange<LoopQuantity>? {
         Self.displayLimits(low: settingsManager.settings.low, high: settingsManager.settings.high)
     }
@@ -718,9 +677,7 @@ extension BaseSmartwatchHost: SmartwatchManagerDelegate {
         deviceDataManager.pumpManager?.supportedBolusVolumes ?? []
     }
 
-    // Trio's carb model has no per-entry absorption time, so
-    // `smartwatchManagerDefaultCarbAbsorptionTimes` keeps its default, nil: the
-    // watch doesn't ask for one.
+    // No per-entry carb absorption in Trio, so the default absorption times stay nil.
 }
 
 // MARK: - DeviceManagerDelegate: the plugin's log and alerts
@@ -742,8 +699,7 @@ extension BaseSmartwatchHost {
         )
     }
 
-    /// Issues the plugin's alert about the watch as Trio's own alert from this
-    /// plugin, capped by `watchPluginAlert`.
+    /// Issues the plugin's alert, capped by `watchPluginAlert`.
     nonisolated func issueAlert(_ alert: Alert) {
         guard let manager = smartwatchManager else { return }
         let watchAlert = Self.watchPluginAlert(alert, from: manager.pluginIdentifier)
@@ -764,8 +720,7 @@ extension BaseSmartwatchHost {
         trioAlertManager.retractAlert(identifier: Self.watchPluginAlertIdentifier(identifier, from: manager.pluginIdentifier))
     }
 
-    // As for the pump: Trio's alert manager keeps its own history and
-    // deduplicates, so these answer that nothing is stored.
+    // Trio's alert manager keeps its own history, as for the pump.
 
     func doesIssuedAlertExist(identifier _: Alert.Identifier) async throws -> Bool { false }
 
@@ -787,8 +742,7 @@ extension BaseSmartwatchHost {
     }
 }
 
-/// The host's change signals for its watch manager: collected until the next main
-/// run loop turn, then handed to it as one `hostDataDidChange` with all of them.
+/// Change signals for the watch manager, sent as one `hostDataDidChange` per run loop turn.
 final class SmartwatchChangeBatch {
     private let manager: @MainActor() -> SmartwatchManager?
     @MainActor private var pending: SmartwatchHostDataChange = []

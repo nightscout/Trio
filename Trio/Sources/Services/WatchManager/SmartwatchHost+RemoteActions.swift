@@ -2,23 +2,14 @@ import Foundation
 import LoopKit
 import os
 
-/// Requests from the watch plugin: boluses, carbs, overrides, temp targets and
-/// snoozes. Each gets the checks Trio applies to any request of that kind, such
-/// as Max Bolus, Max IOB and Max Carbs, and only the current watch manager's
-/// requests are acted on. Whether the watch may ask at all, and how fresh or
-/// frequent its requests must be, is the plugin's own setting and policy.
-/// Every request and its outcome goes to the device log.
+/// Requests from the watch plugin. Trio applies its own limits (Max Bolus, Max IOB,
+/// Max Carbs); whether the watch may ask, and how often, is the plugin's policy.
 extension BaseSmartwatchHost {
     // MARK: - Watch bolus
 
-    /// Delivers a bolus the plugin passed on, through the same path as Trio's
-    /// Apple Watch app: only for the current watch manager, one at a time, within
-    /// Trio's bolus safety checks (Max Bolus and Max IOB), rounded to a volume the
-    /// pump supports. Returns once the pump accepted the bolus (it may still be
-    /// cancelled while it runs): anything else, uncertain delivery included, is
-    /// thrown as `.deliveryFailed`. Every other
-    /// error is thrown before the pump is asked, so nothing was sent to it.
-    /// Trio keeps no metadata with a dose, so the watch request is logged.
+    /// Delivers a watch bolus as Trio's Apple Watch app does. Returns once the pump
+    /// accepts it; a pump failure is `.deliveryFailed`, any other error means
+    /// nothing was sent to the pump.
     @MainActor func smartwatchManager(
         _ manager: SmartwatchManager,
         deliverBolus units: Double,
@@ -29,8 +20,7 @@ extension BaseSmartwatchHost {
             log(manager, .error, "Bolus request rejected: notAllowed (the request isn't from the current watch)")
             throw SmartwatchActionError.notAllowed
         }
-        // Checked and set with no suspension in between, so two requests can't
-        // both pass.
+        // Checked and set without a suspension in between.
         guard !isDeliveringWatchBolus else {
             log(manager, .error, "Bolus request answered with inProgress: a watch bolus is still being delivered")
             throw SmartwatchActionError.inProgress
@@ -45,8 +35,7 @@ extension BaseSmartwatchHost {
         }
         let rounded = pumpManager.roundToSupportedBolusVolume(units: units)
         let maximumBolus = Double(truncating: settingsManager.pumpSettings.maxBolus as NSNumber)
-        // Both the amount asked for and the one delivered, whichever way the pump
-        // rounds. Trio's bolus safety checks below check Max Bolus again.
+        // Before and after rounding, whichever way the pump rounds.
         guard units <= maximumBolus, rounded <= maximumBolus else {
             log(manager, .error, String(
                 format: "Bolus request rejected: exceedsMaximum (%.3f U, rounded %.3f U; Max Bolus %.2f U)",
@@ -61,29 +50,11 @@ extension BaseSmartwatchHost {
             throw SmartwatchActionError.invalidAmount
         }
 
-        // Taken before the checks below, so a request that arrives while they run
-        // gets inProgress instead of passing them too.
         isDeliveringWatchBolus = true
         defer { isDeliveringWatchBolus = false }
 
-        // Trio's bolus safety checks for Max Bolus and Max IOB. Their recent-bolus
-        // check (20 % within 6 minutes) is for remote commands and Shortcuts, which
-        // can arrive late or twice from someone who can't see what was just given;
-        // like Trio's Apple Watch app, a watch bolus goes without it. With it, a
-        // small bolus for more carbs was refused after almost every SMB. So the watch
-        // gets `validateLimits`, as Trio's Apple Watch does.
-        //
-        // What stands in for it no longer runs here but in each watch plugin, with
-        // its own checks and limits. Luped: the bolus was confirmed on the watch
-        // moments ago, with recent glucose, at most Trio's recommendation read for it
-        // (`smartwatchManager(_:recommendBolusForCarbs:)`, which counts insulin given
-        // since the determination) unless forced, at most one every 5 minutes and a
-        // daily total. Garmin: a command at most 2 minutes old, a glucose reading from
-        // the last 15 minutes and at most one watch bolus every 6 minutes, with no cap
-        // at the recommendation (its watch apps aren't shown it); a phone bolus just
-        // before is stopped only by Max Bolus and Max IOB. Trio relies on the plugin
-        // for that freshness and pacing; here it keeps Max Bolus, Max IOB, one bolus
-        // at a time and a truthful outcome.
+        // Max Bolus and Max IOB, as for Trio's Apple Watch. The recent-bolus check is
+        // for remote commands; request age and pacing are the plugin's.
         do {
             if case let .rejected(reason) = bolusSafetyValidator.validateLimits(bolusAmount: Decimal(rounded)) {
                 log(manager, .error, "Bolus request rejected by Trio's bolus safety checks: \(reason)")
@@ -96,16 +67,14 @@ extension BaseSmartwatchHost {
             throw SmartwatchActionError.refusedByHost(String(describing: error))
         }
 
-        // Checked again after the await above, right before the pump call, so a
-        // watch removed meanwhile can't bolus.
+        // Again after the await: the watch may have been removed meanwhile.
         guard isCurrentWatch(manager) else {
             log(manager, .error, "Bolus request rejected just before delivery: notAllowed (the watch was removed)")
             throw SmartwatchActionError.notAllowed
         }
         log(manager, .delegate, String(format: "Delivering watch bolus of %.3f U (Max Bolus %.2f U)", rounded, maximumBolus))
 
-        // Answered as soon as the pump reports, not after the determination that
-        // enactBolus runs after a manual bolus, which can outlast the watch's wait.
+        // Answered when the pump reports, not after the determination that follows.
         let apsManager: APSManager = self.apsManager
         let outcome = await Self.pumpOutcome { callback in
             await apsManager.enactBolus(amount: rounded, isSMB: false, callback: callback)
@@ -120,11 +89,8 @@ extension BaseSmartwatchHost {
         return rounded
     }
 
-    /// What Trio would recommend with the carbs the user is about to add from the
-    /// watch (0 for none), without adding them: Trio's bolus calculator, as for
-    /// its Apple Watch app, with those carbs and any watch carbs no determination
-    /// has counted yet, less insulin delivered since that determination. The
-    /// plugin also asks with 0 g right before it checks a bolus against it.
+    /// Trio's bolus calculator with these carbs added (nothing is stored), counting
+    /// watch carbs and insulin the latest determination doesn't include yet.
     @MainActor func smartwatchManager(
         _ manager: SmartwatchManager,
         recommendBolusForCarbs grams: Double,
@@ -166,7 +132,6 @@ extension BaseSmartwatchHost {
         let calculated = Double(truncating: result.insulinCalculated as NSNumber)
         let deliveredSince = await insulinDelivered(since: determination?.calculatedAt)
         let recommended = Self.watchRecommendation(calculated: calculated, deliveredSinceDetermination: deliveredSince)
-        // Rounded as a bolus is rounded.
         let units = deviceDataManager.pumpManager?.roundToSupportedBolusVolume(units: recommended) ?? recommended
         let maximumBolus = Double(truncating: settingsManager.pumpSettings.maxBolus as NSNumber)
         if deliveredSince > 0 {
@@ -190,16 +155,12 @@ extension BaseSmartwatchHost {
         let grams: Double
     }
 
-    /// When the host first saw each determination, by its `deliverAt`. A
-    /// determination is saved after it fetched its carbs, and the host sees it
-    /// after it was saved, so a watch carb entry stored before then is in its COB
-    /// or, at worst, treated as if it were.
+    /// When the host first saw each determination; carbs stored before then are in
+    /// its COB.
     struct DeterminationSighting {
         private var calculatedAt: Date?
         private var seen: Date?
 
-        /// When the determination calculated at `calculatedAt` was first seen;
-        /// `now` for one not seen before, `nil` without a determination.
         mutating func seenAt(calculatedAt: Date?, now: Date) -> Date? {
             guard let calculatedAt else { return nil }
             if calculatedAt != self.calculatedAt {
@@ -210,29 +171,19 @@ extension BaseSmartwatchHost {
         }
     }
 
-    /// The watch carb entries a determination doesn't count yet: those stored after
-    /// `determinationDate`, when this host first saw it (`DeterminationSighting`).
-    /// Entries over 30 minutes old are dropped too, so carbs are never counted
-    /// twice and old ones don't raise the recommendation; both mistakes only lower it.
-    ///
-    /// Not `deliverAt`: Trio takes it before the determination fetches its carbs,
-    /// so carbs stored in between are in its COB and were added again.
+    /// Watch carbs the determination doesn't count yet: stored after it was first
+    /// seen (not `deliverAt`, which precedes its carb fetch), at most 30 minutes old.
     static func uncountedWatchCarbs(_ entries: [WatchCarbEntry], determinationDate: Date?, now: Date) -> [WatchCarbEntry] {
         entries.filter { entry in
             entry.date > now.addingTimeInterval(-30 * 60) && determinationDate.map { entry.date > $0 } ?? true
         }
     }
 
-    /// The calculator's recommendation less insulin delivered since the determination
-    /// it uses was calculated (the SMB it decided on, a bolus since): that
-    /// determination's IOB doesn't count it yet, so it would be recommended twice
-    /// until the next loop.
+    /// Less insulin delivered since the determination, which its IOB doesn't count yet.
     static func watchRecommendation(calculated: Double, deliveredSinceDetermination: Double) -> Double {
         max(0, calculated - deliveredSinceDetermination)
     }
 
-    /// The watch's error for a rejection by Trio's bolus safety checks, so the
-    /// plugin can tell the watch why (over Max Bolus, over Max IOB).
     static func bolusError(for rejection: BolusSafetyRejection) -> SmartwatchActionError {
         switch rejection {
         case .recentBolusWithinWindow: .rateLimited
@@ -253,9 +204,7 @@ extension BaseSmartwatchHost {
         var message: String
     }
 
-    /// The outcome `enact` passes to its callback, as soon as it does, while `enact`
-    /// goes on in its own task. Failure if `enact` returns without calling it; only
-    /// the first call counts.
+    /// The first outcome `enact` reports; failure if it returns without one.
     static func pumpOutcome(
         of enact: @escaping @Sendable(@escaping (Bool, String) -> Void) async -> Void
     ) async -> BolusOutcome {
@@ -279,8 +228,6 @@ extension BaseSmartwatchHost {
         }
     }
 
-    /// The watch request's id for the device log, so a bolus or carb entry can
-    /// be matched with the plugin's own log.
     static func describe(_ request: RemoteRequest?) -> String {
         guard let request else { return " (no watch request id)" }
         return " (watch request \(request.requestId ?? "without id"))"
@@ -288,8 +235,7 @@ extension BaseSmartwatchHost {
 
     // MARK: - Carbs
 
-    /// Adds a carb entry like a remote meal, dated when the user confirmed it on
-    /// the watch, within Max Carbs. The watch request is logged.
+    /// Adds a carb entry dated when it was confirmed on the watch, within Max Carbs.
     @MainActor func smartwatchManager(
         _ manager: SmartwatchManager,
         addCarbEntry grams: Double,
@@ -325,7 +271,6 @@ extension BaseSmartwatchHost {
             log(manager, .error, "Watch carb entry failed: \(error)")
             throw SmartwatchActionError.failed(String(describing: error))
         }
-        // Counted from when it was stored: a determination from before then can't include it.
         watchCarbEntries.append(WatchCarbEntry(date: Date(), grams: grams))
         log(manager, .delegateResponse, String(format: "Watch carb entry of %.0f g added", grams))
         signal(.loop)
@@ -337,8 +282,7 @@ extension BaseSmartwatchHost {
     /// The longest snooze a watch can ask for.
     static let maximumMuteDuration: TimeInterval = 4 * 60 * 60
 
-    /// Snoozes Trio's alerts like every other snooze surface, for at most 4 hours;
-    /// a duration of 0 ends the snooze. Critical alerts still sound, as for any snooze.
+    /// Snoozes Trio's alerts for at most 4 hours; 0 ends the snooze.
     @MainActor func smartwatchManager(_ manager: SmartwatchManager, muteAlertsFor duration: TimeInterval) async throws -> Date {
         log(manager, .receive, String(format: "Mute request: %.0f min", duration / 60))
         guard isCurrentWatch(manager) else {
@@ -383,8 +327,6 @@ extension BaseSmartwatchHost {
         )
     }
 
-    /// Starts or ends a preset through the same path as Trio's Apple Watch app,
-    /// only for the current watch.
     @MainActor private func handlePresetRequest(
         kind: String,
         presetID: String?,
@@ -407,7 +349,6 @@ extension BaseSmartwatchHost {
                 log(manager, .delegateResponse, "\(kind) ended from the watch")
             }
         } catch AdjustmentError.nothingActive {
-            // Nothing to end is what the user asked for.
             log(manager, .delegateResponse, "\(kind) end requested from the watch: nothing was running")
         } catch AdjustmentError.presetNotFound {
             log(manager, .error, "\(kind) request rejected: unknownPreset")

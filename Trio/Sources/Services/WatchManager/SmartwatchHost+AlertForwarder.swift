@@ -4,13 +4,8 @@ import LoopKit
 // MARK: - Restored watch alerts
 
 extension BaseSmartwatchHost {
-    /// When to clear glucose alerts the plugin restored from before a relaunch.
-    /// Trio keeps which alarms are firing in memory only: after a relaunch it
-    /// issues an alarm that still applies again once its launch quiet window is
-    /// over, but never retracts one that ended while it wasn't running. So the
-    /// host waits for a glucose update after the quiet window, and one at least a
-    /// minute after that, then retracts every glucose alarm it hasn't forwarded
-    /// since launch. The plugin ignores alerts it doesn't have.
+    /// Clears glucose alerts the plugin restored from before a relaunch: Trio never
+    /// retracts an alarm that ended while it wasn't running.
     struct RestoredWatchAlerts {
         /// `GlucoseAlertCoordinator`'s launch quiet window.
         static let launchQuietWindow: TimeInterval = 30
@@ -60,9 +55,8 @@ extension BaseSmartwatchHost {
 // MARK: - TrioAlertForwarder
 
 extension BaseSmartwatchHost: TrioAlertForwarder {
-    /// The glucose alarms the watch gets: Trio's glucose alerts are
-    /// `Trio.glucose.<type>.<UUID>`. All but Carbs Required, which asks for an
-    /// action on the phone.
+    /// Trio's glucose alarms (`Trio.glucose.<type>.<UUID>`) the watch gets; Carbs
+    /// Required asks for an action on the phone and isn't sent.
     private static let watchGlucoseAlarms: Set<String> = ["urgentLow", "low", "high", "forecastedLow", "fallingFast", "risingFast"]
 
     private static func glucoseAlarmName(of identifier: Alert.Identifier) -> String? {
@@ -72,15 +66,11 @@ extension BaseSmartwatchHost: TrioAlertForwarder {
         return String(parts[1])
     }
 
-    /// Whether the watch gets this alert: one of Trio's glucose alarms, Carbs
-    /// Required aside.
     static func isWatchGlucoseAlert(_ identifier: Alert.Identifier) -> Bool {
         glucoseAlarmName(of: identifier).map(watchGlucoseAlarms.contains) ?? false
     }
 
-    /// The watch's type for a glucose alarm. Falling Fast and Rising Fast have
-    /// none in LoopKit, so they reach the watch untyped: it buzzes, without a low
-    /// or high colour. Every alert the watch doesn't get is nil too.
+    /// LoopKit has no type for Falling Fast and Rising Fast: they go untyped.
     static func glucoseAlertType(of identifier: Alert.Identifier) -> SmartwatchGlucoseAlertType? {
         switch glucoseAlarmName(of: identifier) {
         case "urgentLow": return .urgentLow
@@ -91,14 +81,10 @@ extension BaseSmartwatchHost: TrioAlertForwarder {
         }
     }
 
-    /// Forwards Trio's immediate glucose alerts. Trio's mute drops non-critical
-    /// alerts before they get here, so critical ones reach the watch while muted,
-    /// as they reach the phone.
+    /// Forwards Trio's immediate glucose alerts; critical ones also while snoozed.
     func alertManager(didIssue alert: Alert, muted _: Bool) {
         guard let manager = smartwatchManager else { return }
-        // Trio hands every alert to its forwarders; the watch only gets glucose
-        // alerts as they fire. Others (and scheduled ones, such as the not-looping
-        // ladder Trio re-arms on every loop) are dropped without a log line.
+        // Only glucose alerts as they fire; scheduled ones are dropped.
         guard Self.isWatchGlucoseAlert(alert.identifier) else { return }
         let glucoseAlertType = Self.glucoseAlertType(of: alert.identifier)
         guard case .immediate = alert.trigger else {
@@ -121,9 +107,8 @@ extension BaseSmartwatchHost: TrioAlertForwarder {
     }
 }
 
-/// Runs main-actor work in the order it was handed in, from any thread. Trio
-/// issues and retracts alerts on any thread; each forward waits for the one
-/// before it, so a retraction never reaches the watch before its alert.
+/// Runs main-actor work in the order it was handed in, so a retraction never
+/// reaches the watch before its alert.
 final class WatchAlertForwardOrder: @unchecked Sendable {
     private let lock = NSLock()
     private var last: Task<Void, Never>?

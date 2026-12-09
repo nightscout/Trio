@@ -17,13 +17,8 @@ enum SmartwatchSheet: Identifiable {
     }
 }
 
-/// The Watch screen's sections for watches other than Apple Watch (watch
-/// plugins such as Pebble): one row per available plugin until a watch is
-/// added, then the added watch, which opens the plugin's own settings (where
-/// the plugin also has what the watch may ask Trio to do). The screen presents
-/// `sheet` (`smartwatchSheets`):
-/// these are several list rows, and a sheet attached to them would be
-/// attached to each, so a tap would present it more than once and close it.
+/// The Watch screen's rows for watch plugins such as Pebble. The sheet is attached
+/// once, in `smartwatchSheets`, not to each row.
 struct WatchConfigSmartwatchSections: View {
     let resolver: Resolver
     @Binding var sheet: SmartwatchSheet?
@@ -87,8 +82,8 @@ struct WatchConfigSmartwatchSections: View {
 }
 
 extension View {
-    /// Presents the watch plugin's setup or settings for `sheet`, once for the
-    /// whole screen, and counts `revision` up when a watch is added or removed.
+    /// Presents a watch plugin's setup or settings; counts `revision` up when a watch
+    /// is added or removed.
     func smartwatchSheets(resolver: Resolver, sheet: Binding<SmartwatchSheet?>, revision: Binding<Int>) -> some View {
         let host = resolver.resolve(SmartwatchHost.self)!
         return self
@@ -99,7 +94,7 @@ extension View {
                     case .settings: host.settingsView()
                     }
                 }
-                // What LoopKitUI's screens get, as `SmartwatchManagerUI` lists it.
+                // The environment `SmartwatchManagerUI` lists.
                 .environmentObject(host.displayGlucosePreference())
                 .environment(\.colorPalette, .default)
                 .environment(\.guidanceColors, LoopUIColorPalette.default.guidanceColors)
@@ -115,9 +110,7 @@ extension View {
     }
 }
 
-/// The plugin's setup or settings view in Trio's navigation, in which the plugin
-/// pushes its own screens. Made once, when the sheet appears, so the plugin's
-/// state survives Trio redrawing the screen behind it.
+/// The plugin's view, made once so its state survives redraws.
 private struct SmartwatchPluginSheet: View {
     let close: () -> Void
     let makeView: @MainActor() -> AnyView?
@@ -127,10 +120,9 @@ private struct SmartwatchPluginSheet: View {
     var body: some View {
         NavigationStack {
             if let view {
-                // The plugin closes itself through `dismissAction`.
                 view.environment(\.dismissAction, close)
             } else {
-                // Until it is made, or for an unknown plugin or no watch: nothing to show.
+                // Unknown plugin or no watch: nothing to show.
                 Color.clear.onAppear {
                     guard !isMade else { return }
                     isMade = true
