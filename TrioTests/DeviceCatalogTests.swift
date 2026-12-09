@@ -243,7 +243,7 @@ import UIKit
         // steps. xDrip4iOS never had artwork.
         #expect(gapNames == [
             "FreeStyle Libre 1 / 2 / 2+",
-            "FreeStyle Libre 3 / 3+ (Beta)",
+            "FreeStyle Libre 3 / 3+",
             "xDrip4iOS"
         ])
     }

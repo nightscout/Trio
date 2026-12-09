@@ -360,12 +360,10 @@ extension DeviceCatalog {
             manufacturer: .abbott,
             name: "FreeStyle Libre 1 / 2 / 2+"
         ),
-        // "(Beta)" stays in the bold first line: it is a maturity warning about a driver feeding dosing
-        // decisions, so it must not be demoted to the secondary line.
         CGMCatalogEntry(
             .managed(LibreLoopCGMManager.self, id: "LibreLoopCGMManager"),
             manufacturer: .abbott,
-            name: "FreeStyle Libre 3 / 3+ (Beta)"
+            name: "FreeStyle Libre 3 / 3+"
         ),
 
         // Dexcom rebrands rather than versioning, so the "/" names carry the variants and a sub-line would
@@ -457,7 +455,7 @@ extension DeviceCatalog {
             basalCapability: BasalRateCapability(supportedRates: DanaKitPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true
         ),
-        // "(Beta)" stays in the bold first line, as for Libre 3: it is a maturity warning about a driver that
+        // "(Beta)" stays in the bold first line: it is a maturity warning about a driver that
         // delivers insulin. Mobi is the only model, so it goes in the name rather than a sub-line, which would
         // otherwise render as "Tandem (Beta) (Mobi)" in the pump help sheet.
         PumpCatalogEntry(
