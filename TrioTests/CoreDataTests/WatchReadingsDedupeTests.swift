@@ -24,7 +24,8 @@ import Testing
             NetworkAssembly(),
             UIAssembly(),
             SecurityAssembly(),
-            TestAssembly(testContext: testContext)
+            TestAssembly(testContext: testContext),
+            NoCalibrationAssembly()
         ])
         resolver = assembler.resolver
         injectServices(resolver)
@@ -95,7 +96,8 @@ import Testing
         await fromWatch([reading(130, at: taken.addingTimeInterval(7))])
         await fromWatch([reading(130, at: taken.addingTimeInterval(-7))])
 
-        #expect(try await storedCount(since: taken, values: 130 ... 130) == 1)
+        let stored = try await storedCount(since: taken, values: 130 ... 130)
+        #expect(stored == 1)
     }
 
     @Test("The phone's copy arriving after the watch's is left out") func phoneCopyAfterWatch() async throws {
@@ -105,7 +107,8 @@ import Testing
         await fromPhoneCGM([reading(140, at: taken.addingTimeInterval(5))])
         await fromPhoneCGM([reading(140, at: taken.addingTimeInterval(-5))])
 
-        #expect(try await storedCount(since: taken, values: 140 ... 140) == 1)
+        let stored = try await storedCount(since: taken, values: 140 ... 140)
+        #expect(stored == 1)
     }
 
     @Test("A gap is filled once, also when the batch arrives twice") func gapFilledOnce() async throws {
@@ -119,7 +122,8 @@ import Testing
         await fromWatch(gap)
         await fromWatch(gap)
 
-        #expect(try await storedCount(since: before, values: 100 ... 110) == 7)
+        let stored = try await storedCount(since: before, values: 100 ... 110)
+        #expect(stored == 7)
     }
 
     @Test("The phone CGM's later backfill of the same gap adds nothing") func phoneBackfillAfterWatch() async throws {
@@ -132,7 +136,8 @@ import Testing
         // the sensor's backfill to the phone once it reconnects: the same readings, seconds apart from the watch's
         await fromPhoneCGM(gap.map { reading($0.glucose ?? 0, at: $0.dateString.addingTimeInterval(4)) })
 
-        #expect(try await storedCount(since: before, values: 200 ... 203) == 4)
+        let stored = try await storedCount(since: before, values: 200 ... 203)
+        #expect(stored == 4)
     }
 
     @Test("Readings are taken only from the phone's current sensor") func sensorMustMatch() {
@@ -167,4 +172,23 @@ import Testing
         #expect(readings.map(\.glucose) == [115, 120])
         #expect(readings.last?.direction == .flat)
     }
+}
+
+/// Calibrations are kept on disk, shared with the app and other suites (`CalibrationTests` leaves one behind), and
+/// would shift the stored values these tests count by.
+private final class NoCalibrationAssembly: Assembly {
+    func assemble(container: Container) {
+        container.register(CalibrationService.self) { _ in NoCalibration() }.inObjectScope(.container)
+    }
+}
+
+private final class NoCalibration: CalibrationService {
+    let slope: Double = 1
+    let intercept: Double = 0
+    let calibrations: [Calibration] = []
+    func addCalibration(_: Calibration) {}
+    func removeCalibration(_: Calibration) {}
+    func removeAllCalibrations() {}
+    func removeLast() {}
+    func calibrate(value: Int) -> Double { Double(value) }
 }
