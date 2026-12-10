@@ -43,9 +43,10 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
     typealias PumpEvent = PumpEventStored.EventType
     typealias TempType = PumpEventStored.TempType
 
+    /// In `Double`, 3 × 0.1 is 0.30000000000000004: rounding to the microunit drops that and no real dose.
     private func roundDose(_ dose: Double, toIncrement increment: Double) -> Decimal {
         let roundedValue = (dose / increment).rounded() * increment
-        return Decimal(roundedValue)
+        return Decimal(algorithmValue: roundedValue).rounded(scale: 6)
     }
 
     /// Dose-time snapshot of the active insulin model; never revised on finalization.
@@ -168,10 +169,10 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                     let span = Self.storedSpan(of: dose, isScheduledBasal: isScheduledBasal)
                     newTempBasal.pumpEvent = newPumpEvent
                     newTempBasal.duration = span.duration
-                    newTempBasal.rate = Decimal(dose.unitsPerHour) as NSDecimalNumber
+                    newTempBasal.rate = Decimal(algorithmValue: dose.unitsPerHour) as NSDecimalNumber
                     newTempBasal.startDate = span.start
                     newTempBasal.endDate = span.end
-                    newTempBasal.deliveredUnits = dose.deliveredUnits.map { Decimal($0) as NSDecimalNumber }
+                    newTempBasal.deliveredUnits = dose.deliveredUnits.map { Decimal(algorithmValue: $0) as NSDecimalNumber }
                     newTempBasal.tempType = TempType.absolute.rawValue
                     newTempBasal.isScheduledBasal = isScheduledBasal
 
@@ -280,10 +281,10 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             let span = Self.storedSpan(of: dose, isScheduledBasal: isScheduledBasal)
             tempBasal.isScheduledBasal = isScheduledBasal
             tempBasal.duration = span.duration
-            tempBasal.rate = Decimal(dose.unitsPerHour) as NSDecimalNumber
+            tempBasal.rate = Decimal(algorithmValue: dose.unitsPerHour) as NSDecimalNumber
             tempBasal.startDate = span.start
             tempBasal.endDate = span.end
-            tempBasal.deliveredUnits = dose.deliveredUnits.map { Decimal($0) as NSDecimalNumber }
+            tempBasal.deliveredUnits = dose.deliveredUnits.map { Decimal(algorithmValue: $0) as NSDecimalNumber }
             event.isMutable = dose.isMutable
             if event.isUploadedToNS, tempBasal.rate != previousRate || tempBasal.duration != previousDuration {
                 event.isUploadedToNS = false

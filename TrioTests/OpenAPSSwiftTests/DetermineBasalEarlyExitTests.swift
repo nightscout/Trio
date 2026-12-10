@@ -398,12 +398,12 @@ import Testing
             trioCustomOrefVariables,
             currentTime
         ) = createDefaultInputs()
-        // the pump's 0.57 U/hr as `fetchCurrentTempBasal` reads it: 0.56999999999999998976
+        // the pump's 0.57 U/hr as older builds read it from the pump status: 0.56999999999999998976
         let currentTemp = TempBasal(duration: 30, rate: Decimal(0.57), temp: .absolute, timestamp: currentTime)
 
         let lastTempTime = currentTime.addingTimeInterval(-15 * 60)
         let lastTemp = IobResult.LastTemp(
-            // and as pump history reads it back: 0.5700000000000001
+            // and back from pump history: 0.5700000000000001
             rate: Decimal(algorithmValue: (Decimal(0.57) as NSDecimalNumber).doubleValue),
             timestamp: lastTempTime,
             started_at: lastTempTime,

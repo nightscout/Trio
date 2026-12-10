@@ -183,7 +183,7 @@ extension PumpEventStored {
             id: id ?? UUID().uuidString,
             type: .bolus,
             timestamp: timestamp,
-            amount: Decimal(algorithmValue: amount.doubleValue),
+            amount: amount.decimalValue,
             duration: 0,
             isSMB: bolus.isSMB,
             isExternal: bolus.isExternal
@@ -212,7 +212,7 @@ extension PumpEventStored {
             id: "_\(id)",
             type: .tempBasal,
             timestamp: timestamp,
-            rate: Decimal(algorithmValue: rate.doubleValue),
+            rate: rate.decimalValue,
             temp: tempBasal.tempType.flatMap { Trio.TempType(rawValue: $0) }
         )
     }

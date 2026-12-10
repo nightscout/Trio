@@ -46,6 +46,65 @@ import Testing
         #expect(storage.updatePublisher != nil, "Update publisher should be available")
     }
 
+    @Test("Pump-reported doses are stored without binary error") func testDosesStoredExactly() async throws {
+        let date = Date()
+        let events: [LoopKit.NewPumpEvent] = [
+            LoopKit.NewPumpEvent(
+                date: date,
+                dose: LoopKit.DoseEntry(
+                    type: .bolus,
+                    startDate: date,
+                    value: 0.3, // in `Double`, 3 × 0.1 is 0.30000000000000004
+                    unit: .units,
+                    decisionId: nil,
+                    deliveredUnits: nil,
+                    description: nil,
+                    syncIdentifier: "exact-bolus",
+                    scheduledBasalRate: nil,
+                    insulinType: .lyumjev,
+                    automatic: true,
+                    manuallyEntered: false,
+                    isMutable: false
+                ),
+                raw: Data(),
+                title: "Exact Bolus",
+                type: .bolus
+            ),
+            LoopKit.NewPumpEvent(
+                date: date,
+                dose: LoopKit.DoseEntry(
+                    type: .tempBasal,
+                    startDate: date,
+                    endDate: date.addingTimeInterval(30.minutes.timeInterval),
+                    value: 0.57, // `Decimal(0.57)` carries binary error
+                    unit: .unitsPerHour,
+                    decisionId: nil,
+                    deliveredUnits: nil,
+                    description: nil,
+                    syncIdentifier: "exact-temp",
+                    scheduledBasalRate: nil,
+                    insulinType: .lyumjev,
+                    automatic: true,
+                    manuallyEntered: false,
+                    isMutable: true
+                ),
+                raw: Data(),
+                title: "Exact Temp Basal",
+                type: .tempBasal
+            )
+        ]
+
+        try await storage.storePumpEvents(events, replacePendingEvents: false)
+
+        let stored = try await testContext.perform {
+            try testContext.fetch(PumpEventStored.fetchRequest())
+        }
+        let bolus = stored.first { $0.type == PumpEvent.bolus.rawValue }
+        let tempBasal = stored.first { $0.type == PumpEvent.tempBasal.rawValue }
+        #expect(bolus?.bolus?.amount as? Decimal == Decimal(string: "0.3"), "Bolus amount should be exactly 0.3")
+        #expect(tempBasal?.tempBasal?.rate as? Decimal == Decimal(string: "0.57"), "Temp basal rate should be exactly 0.57")
+    }
+
     @Test("Test read and delete using generic CoreDataStack functions") func testFetchAndDeletePumpEvents() async throws {
         // Given
         let date = Date()
@@ -208,7 +267,7 @@ import Testing
                 abs($0.timestamp?.timeIntervalSince(tenMinAgo) ?? 1) < 1
         }
         #expect(bolusEvent != nil, "Should have found bolus event")
-        #expect(bolusEvent?.bolus?.amount as? Decimal == 0.4, "Bolus amount should be 0.4")
+        #expect(bolusEvent?.bolus?.amount as? Decimal == Decimal(string: "0.4"), "Bolus amount should be 0.4")
         #expect(bolusEvent?.isUploadedToNS == false, "Should not be uploaded to NS")
         #expect(bolusEvent?.isUploadedToHealth == false, "Should not be uploaded to Health")
         #expect(bolusEvent?.isUploadedToTidepool == false, "Should not be uploaded to Tidepool")
@@ -221,7 +280,7 @@ import Testing
                 abs($0.timestamp?.timeIntervalSince(date) ?? 1) < 1
         }
         #expect(tempBasalEvent != nil, "Should have found temp basal event")
-        #expect(tempBasalEvent?.tempBasal?.rate as? Decimal == 1.2, "Temp basal rate should be 1.2")
+        #expect(tempBasalEvent?.tempBasal?.rate as? Decimal == Decimal(string: "1.2"), "Temp basal rate should be 1.2")
         #expect(tempBasalEvent?.tempBasal?.duration == 30, "Temp basal duration should be 30 minutes")
         #expect(tempBasalEvent?.isUploadedToNS == false, "Should not be uploaded to NS")
         #expect(tempBasalEvent?.isUploadedToHealth == false, "Should not be uploaded to Health")

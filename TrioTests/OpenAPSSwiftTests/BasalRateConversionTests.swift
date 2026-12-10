@@ -2,26 +2,39 @@ import Foundation
 import Testing
 @testable import Trio
 
-/// The temp in force (`APSManager.fetchCurrentTempBasal`) and the last temp in pump history
-/// (`PumpEventStored.toPumpHistoryEvents`) reach oref by different conversions from the pump's
-/// `Double`, so as `Decimal`s they can differ in binary error alone. JS compared them as numbers
-/// parsed from the same value, so they matched; the algorithm now rounds both, and the rate it
-/// emits, through `TempBasalFunctions.roundRate`, or its currenttemp/lastTemp check cancels the
-/// temp once it is ten minutes old.
+/// Pump rates are stored and read without binary error, and the algorithm rounds any that still carry it.
 @Suite("Basal Rate Conversion Tests") struct BasalRateConversionTests {
-    /// What `PumpHistoryStorage` keeps of a pump manager's rate.
-    private func stored(_ unitsPerHour: Double) -> NSDecimalNumber {
+    // The lossy conversions older builds used; rows they stored still hold their results.
+
+    /// What `PumpHistoryStorage` kept of a pump manager's rate.
+    private func legacyStored(_ unitsPerHour: Double) -> NSDecimalNumber {
         Decimal(unitsPerHour) as NSDecimalNumber
     }
 
-    /// The temp in force, as `fetchCurrentTempBasal` builds it from the pump status.
-    private func current(_ unitsPerHour: Double) -> Decimal {
+    /// The temp in force, as `fetchCurrentTempBasal` built it from the pump status.
+    private func legacyCurrent(_ unitsPerHour: Double) -> Decimal {
         Decimal(unitsPerHour)
     }
 
-    /// The last temp in history, as `toTempBasalPumpHistoryEvent` reads it back.
-    private func fromHistory(_ unitsPerHour: Double) -> Decimal {
-        Decimal(algorithmValue: stored(unitsPerHour).doubleValue)
+    /// The last temp in history, as `toTempBasalPumpHistoryEvent` read it back.
+    private func legacyFromHistory(_ unitsPerHour: Double) -> Decimal {
+        Decimal(algorithmValue: legacyStored(unitsPerHour).doubleValue)
+    }
+
+    @Test("every rate to the milliunit is stored and read back exactly") func everyMilliunitRateRoundTrips() {
+        let disagreeing = (0 ... 35000).filter { milliunits in
+            let stored = Decimal(algorithmValue: Double(milliunits) / 1000) as NSDecimalNumber
+            return stored.decimalValue != Decimal(milliunits) / 1000
+        }
+        #expect(disagreeing.isEmpty, "milliunit rates that do not round-trip: \(disagreeing.prefix(20))")
+    }
+
+    @Test("the lossy conversion really did leave binary error") func legacyStorageWasLossy() {
+        // pins why storage uses `Decimal(algorithmValue:)`, so it isn't reverted to `Decimal(_:)`
+        let disagreeing = (0 ... 35000).filter { milliunits in
+            legacyStored(Double(milliunits) / 1000).decimalValue != Decimal(milliunits) / 1000
+        }
+        #expect(!disagreeing.isEmpty)
     }
 
     @Test("every rate to the milliunit rounds the same from the pump status and from history")
@@ -29,9 +42,9 @@ import Testing
         let disagreeing = (0 ... 35000).filter { milliunits in
             let unitsPerHour = Double(milliunits) / 1000
             let exact = Decimal(milliunits) / 1000
-            return TempBasalFunctions.roundRate(current(unitsPerHour)) != exact
-                || TempBasalFunctions.roundRate(fromHistory(unitsPerHour)) != exact
-                || TempBasalFunctions.roundRate(stored(unitsPerHour).decimalValue) != exact
+            return TempBasalFunctions.roundRate(legacyCurrent(unitsPerHour)) != exact
+                || TempBasalFunctions.roundRate(legacyFromHistory(unitsPerHour)) != exact
+                || TempBasalFunctions.roundRate(legacyStored(unitsPerHour).decimalValue) != exact
         }
         #expect(disagreeing.isEmpty, "milliunit rates that disagree: \(disagreeing.prefix(20))")
     }
@@ -57,7 +70,7 @@ import Testing
         // pins why the algorithm rounds both sides, so the rounding isn't dropped as a no-op
         let disagreeing = (10 ... 1500).filter { hundredths in
             let unitsPerHour = Double(hundredths) / 100
-            return current(unitsPerHour) != fromHistory(unitsPerHour)
+            return legacyCurrent(unitsPerHour) != legacyFromHistory(unitsPerHour)
         }
         #expect(!disagreeing.isEmpty)
     }
@@ -66,9 +79,9 @@ import Testing
     func noCancelOnConversionError() {
         let now = Date()
         let started = now.addingTimeInterval(-15 * 60)
-        let currentTemp = TempBasal(duration: 15, rate: current(0.57), temp: .absolute, timestamp: now)
+        let currentTemp = TempBasal(duration: 15, rate: legacyCurrent(0.57), temp: .absolute, timestamp: now)
         let lastTemp = IobResult.LastTemp(
-            rate: fromHistory(0.57),
+            rate: legacyFromHistory(0.57),
             timestamp: started,
             started_at: started,
             date: UInt64(started.timeIntervalSince1970 * 1000),
@@ -87,9 +100,9 @@ import Testing
     @Test("a real mismatch is still cancelled") func realMismatchStillCancels() {
         let now = Date()
         let started = now.addingTimeInterval(-15 * 60)
-        let currentTemp = TempBasal(duration: 15, rate: current(0.57), temp: .absolute, timestamp: now)
+        let currentTemp = TempBasal(duration: 15, rate: legacyCurrent(0.57), temp: .absolute, timestamp: now)
         let lastTemp = IobResult.LastTemp(
-            rate: fromHistory(0.571),
+            rate: legacyFromHistory(0.571),
             timestamp: started,
             started_at: started,
             date: UInt64(started.timeIntervalSince1970 * 1000),

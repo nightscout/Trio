@@ -272,7 +272,7 @@ import Testing
             let bolus = payload.first { $0.type == .bolus }
             let tempBasal = payload.first { $0.type == .tempBasal }
             #expect(bolus?.insulinType == LoopKit.InsulinType.lyumjev.identifier, "Dose insulin type must reach the uploader")
-            #expect(tempBasal?.deliveredUnits == 0.35, "Pump-reported delivery must reach the uploader")
+            #expect(tempBasal?.deliveredUnits == Decimal(string: "0.35"), "Pump-reported delivery must reach the uploader")
         }
         // programmed vs delivered is a Tidepool-only distinction today;
         // Double->Decimal rounding leaves binary noise, so compare with tolerance
