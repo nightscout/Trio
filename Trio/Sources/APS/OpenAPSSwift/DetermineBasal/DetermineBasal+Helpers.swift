@@ -198,8 +198,7 @@ extension DeterminationGenerator {
         let lastTempAge = Int((currentTime.timeIntervalSince(lastTempDate) / 60).rounded()) // in minutes
 //        let tempModulus = Int(lastTempAge + currentTemp.duration) % 30 // only used in JS as output; will leave it here for now
 
-        // JS compared these as two numbers parsed from the same pump value, so they matched; as
-        // `Decimal`s they can differ in binary error alone (0.56999999999999998976 vs 0.5700000000000001)
+        // rounded: as `Decimal`s, the same pump rate can differ in binary error alone
         let currentTempRate = TempBasalFunctions.roundRate(currentTemp.rate)
         if let lastTempRate = lastTemp.rate.map(TempBasalFunctions.roundRate),
            currentTempRate != lastTempRate,

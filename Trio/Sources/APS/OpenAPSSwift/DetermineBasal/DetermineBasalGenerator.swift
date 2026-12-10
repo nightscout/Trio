@@ -44,10 +44,7 @@ enum DeterminationGenerator {
     /// from `generate` so that we can pass GlucoseStatus values directly into the function
     /// for testing.
     ///
-    /// The temp in force comes in, and the rate to set goes out, through
-    /// `TempBasalFunctions.roundRate`: oref compared and emitted rates as JS numbers, and a
-    /// `Decimal` built from a pump's `Double` carries binary error that a JS number never showed,
-    /// so a rate never reaches the determination, or the comparisons, with it.
+    /// Rounds the temp in force on the way in, and the rate to set on the way out, with `TempBasalFunctions.roundRate`.
     static func determineBasal(
         profile: Profile,
         preferences: Preferences,
@@ -79,8 +76,7 @@ enum DeterminationGenerator {
             trioCustomOrefVariables: trioCustomOrefVariables,
             currentTime: currentTime
         )
-        // read into a local first: assigning `determination?.rate` from an expression that reads
-        // `determination` overlaps the write access the optional chain opens
+        // read into a local first: `determination?.rate = determination?.rate…` is an overlapping access
         if let rate = determination?.rate {
             determination?.rate = TempBasalFunctions.roundRate(rate)
         }

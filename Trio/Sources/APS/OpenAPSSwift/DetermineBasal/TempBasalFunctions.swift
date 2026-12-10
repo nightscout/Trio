@@ -12,10 +12,7 @@ enum TempBasalFunctionError: LocalizedError, Equatable {
 }
 
 enum TempBasalFunctions {
-    /// A basal rate in U/hr to the milliunit, with JS `Math.round`. Every rate a pump can deliver
-    /// is a multiple of 0.001 U/hr, so this only drops binary error: a pump's 0.57 reaches the
-    /// algorithm as `Decimal(0.57)`, 0.56999999999999998976, or back from storage through
-    /// `doubleValue` as 0.5700000000000001, and both come out as 0.57.
+    /// A basal rate to the milliunit, with JS `Math.round`: pumps deliver in 0.001 U/hr steps, so this only drops binary error.
     static func roundRate(_ rate: Decimal) -> Decimal {
         rate.jsRounded(scale: 3)
     }
