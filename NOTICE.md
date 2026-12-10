@@ -65,8 +65,9 @@ Bundled alarm sounds, voice alerts and other media are covered by
 
 ## Trademarks
 
-Dexcom, Medtronic, Omnipod, Insulet, Abbott, FreeStyle Libre, Accu-Chek, Roche,
-Eversense, Senseonics, Dana, SOOIL, Medtrum, Syai, Tandem, Garmin, Apple,
+Dexcom, Medtronic, MiniMed, Omnipod, Insulet, Abbott, FreeStyle Libre,
+Accu-Chek, Roche, Eversense, Senseonics, Dana, SOOIL, Medtrum, Nano, Syai,
+Tandem, Mobi, RileyLink, OrangeLink, MiaoMiao, Bubble, Garmin, Apple,
 Tidepool and all other product and company names used in this project are
 trademarks of their respective owners. They are used only to describe which
 hardware a driver speaks to. Their use does not imply any affiliation with, sponsorship by, or

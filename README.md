@@ -96,7 +96,7 @@ Trio is shared as source code that you build and run yourself. The choice to use
 
 ### No affiliation or endorsement
 
-Trio works with pumps, CGMs, and services through open source drivers written by the community. It is not affiliated with or endorsed by the companies behind those devices and services, including Dexcom, Medtronic, Insulet (Omnipod), Abbott (FreeStyle Libre), Roche (Accu-Chek), Senseonics (Eversense), SOOIL (Dana), Medtrum, Syai, Tandem, Garmin, Apple, and Tidepool. Their names and trademarks belong to them and are used here only to say which hardware a driver supports. Using Trio may void a device's warranty, and these companies cannot help with Trio questions.
+Trio works with pumps, CGMs, and services through open source drivers written by the community. It is not affiliated with or endorsed by the companies behind those devices and services, including Dexcom, Medtronic (MiniMed), Insulet (Omnipod), Abbott (FreeStyle Libre), Roche (Accu-Chek), Senseonics (Eversense), SOOIL (Dana), Medtrum (Nano), Syai, Tandem (Mobi), Garmin, Apple, Tidepool, and the makers of RileyLink, OrangeLink, MiaoMiao, and Bubble devices. Their names and trademarks belong to them and are used here only to say which hardware a driver supports. Using Trio may void a device's warranty, and these companies cannot help with Trio questions.
 
 ## Documentation
 
