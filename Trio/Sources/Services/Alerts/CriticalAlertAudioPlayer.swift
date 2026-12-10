@@ -3,31 +3,21 @@ import AVFoundation
 import MediaPlayer
 import UIKit
 
-/// The blocking half of critical-alert audio: `AVAudioSession` activation and
-/// `AVAudioPlayer` start/stop. These calls can stall for a long time while the
-/// audio server brings up output (seen for 90 s on the iOS simulator, and
-/// Apple documents session activation as blocking), so
-/// `CriticalAlertAudioPlayer` only ever calls them on its own serial audio
-/// queue, never on the main thread. Injectable so tests can check that.
+/// The audio calls that can block (session activation, player start/stop).
+/// `CriticalAlertAudioPlayer` only calls them on its serial audio queue.
 protocol CriticalAlertAudioEngine: AnyObject, Sendable {
-    /// Configure and activate the `.playback` session.
     func activateSession() throws
-    /// Start looping playback of `url` and return the sound's length in seconds.
+    /// Returns the sound's length in seconds.
     func startLoopingPlayback(of url: URL) throws -> TimeInterval
-    /// Stop playback if any. Safe to call when not playing.
     func stopPlayback()
-    /// Deactivate the session, letting other audio resume.
     func deactivateSession()
 }
 
 enum CriticalAlertAudioEngineError: Error {
-    /// `AVAudioPlayer.play()` returned false.
     case playbackDidNotStart
 }
 
-/// `AVAudioSession` + `AVAudioPlayer` implementation. Not thread-safe on its
-/// own: every call comes from `CriticalAlertAudioPlayer`'s serial audio queue,
-/// which is what makes the `@unchecked Sendable` sound.
+/// Only used from `CriticalAlertAudioPlayer`'s serial audio queue, hence `@unchecked Sendable`.
 final class SystemCriticalAlertAudioEngine: CriticalAlertAudioEngine, @unchecked Sendable {
     private var player: AVAudioPlayer?
 
@@ -68,19 +58,14 @@ final class SystemCriticalAlertAudioEngine: CriticalAlertAudioEngine, @unchecked
 @MainActor
 final class CriticalAlertAudioPlayer {
     private let engine: CriticalAlertAudioEngine
-    /// Serial, so a `stop()` always runs after the `play()` before it and a
-    /// stopped alarm can't start sounding afterwards.
+    /// Serial, so a `stop()` always runs after the `play()` before it.
     private let audioQueue: DispatchQueue
-    /// How long vibration runs before audio has started (or if it fails).
     private let fallbackStopInterval: TimeInterval
     private var stopTimer: Timer?
     private var vibrationTimer: Timer?
-    /// Bumped by every `play()` and `stop()`, so a late result from the audio
-    /// queue for an alarm that has since been stopped or replaced is ignored.
+    /// Bumped by `play()` and `stop()` so stale audio-queue results are ignored.
     private var generation = 0
-    /// Audio work has been handed to the audio queue and not stopped since.
     private var audioRequested = false
-    /// The audio queue hasn't reported back yet for the current alarm.
     private var audioStartPending = false
     private var audioStarted = false
 
@@ -139,9 +124,6 @@ final class CriticalAlertAudioPlayer {
     /// `handleAcknowledgement` in `BaseTrioAlertManager` can end it sooner.
     /// `.playback` audio session gives the app a privileged background state
     /// so the alarm plays even if the user has the screen locked.
-    ///
-    /// Returns at once: vibration starts here, and the session activation and
-    /// playback start, which can block, run on the audio queue.
     func play(soundNamed soundName: String = "critical.caf") {
         stop()
         generation &+= 1
@@ -187,9 +169,6 @@ final class CriticalAlertAudioPlayer {
         }
     }
 
-    /// Back on main with the audio queue's result for the alarm started by
-    /// `play()` number `generation`. A stale result is dropped: the
-    /// `stop()` that superseded it has already been queued behind the start.
     private func audioStartFinished(generation: Int, sessionActive: Bool, soundDuration: TimeInterval?) {
         guard generation == self.generation else { return }
         audioStartPending = false
@@ -197,8 +176,7 @@ final class CriticalAlertAudioPlayer {
             volumeBooster.boost(to: minimumSystemVolume)
         }
         guard let soundDuration else {
-            // Audio failed. Vibration runs out on the stop timer, unless that
-            // already fired while the audio was starting.
+            // Audio failed: let vibration run out on the stop timer, if still armed.
             if stopTimer == nil { stop() }
             return
         }
@@ -214,9 +192,7 @@ final class CriticalAlertAudioPlayer {
     private func scheduleStop(after interval: TimeInterval) {
         stopTimer?.invalidate()
         stopTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] timer in
-            // Scheduled on the main run loop, so handle the fire right here.
-            // A hop through a Task could run after this timer was replaced
-            // and stop the new burst just after the sound starts.
+            // Handle synchronously so a replaced timer can't stop the new burst.
             MainActor.assumeIsolated {
                 guard let self, timer === self.stopTimer else { return }
                 self.stopTimerFired()
@@ -230,9 +206,7 @@ final class CriticalAlertAudioPlayer {
             stop()
             return
         }
-        // The audio server is slow to start. End the vibration on time, but
-        // keep the pending audio: `audioStartFinished` arms a full burst once
-        // it sounds, so a slow start doesn't cut the alarm short.
+        // Audio is still starting: end vibration, and let `audioStartFinished` arm the burst.
         vibrationTimer?.invalidate()
         vibrationTimer = nil
     }
@@ -244,9 +218,7 @@ final class CriticalAlertAudioPlayer {
         }
     }
 
-    /// Stop playback if any. Safe to call when not playing. Returns at once;
-    /// the audio is stopped and the session deactivated on the audio queue,
-    /// after any start still queued there.
+    /// Stop playback if any. Safe to call when not playing.
     func stop() {
         guard audioRequested || stopTimer != nil || vibrationTimer != nil else { return }
         generation &+= 1

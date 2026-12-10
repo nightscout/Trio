@@ -2,15 +2,10 @@ import Foundation
 import Testing
 @testable import Trio
 
-/// `AVAudioSession` activation and `AVAudioPlayer.play()` can block for a long
-/// time (90 s on the simulator in the TandemKit stress harness). These tests
-/// pin that `CriticalAlertAudioPlayer` keeps that work off the main thread
-/// while still starting and stopping the alarm in order.
+/// Checks that the blocking audio calls stay off the main thread and run in order.
 @MainActor
 @Suite("Trio Alerts: CriticalAlertAudioPlayer threading", .serialized) struct CriticalAlertAudioPlayerTests {
-    /// Records each call and whether it ran on the main thread. With a gate,
-    /// `activateSession` blocks until the gate is signalled (5 s at most, so a
-    /// regression fails the test instead of hanging it).
+    /// Records each call and its thread. A gate blocks `activateSession` (5 s at most).
     private final class RecordingAudioEngine: CriticalAlertAudioEngine, @unchecked Sendable {
         enum Call: Equatable {
             case activateSession
@@ -72,8 +67,7 @@ import Testing
 
     private struct ActivationFailed: Error {}
 
-    /// Polls without blocking the main actor, so main-actor hops from the
-    /// audio queue can run while we wait.
+    /// Polls without blocking the main actor.
     private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
@@ -107,8 +101,6 @@ import Testing
         let begin = Date()
         player.play(soundNamed: "critical.caf")
         let elapsed = Date().timeIntervalSince(begin)
-        // The gate holds activateSession for up to 5 s; a synchronous call
-        // would show up here as play() taking that long.
         #expect(elapsed < 1)
         #expect(!player.isPlaying)
 
@@ -134,12 +126,8 @@ import Testing
 
         let stopped = await waitUntil { engine.calls.contains(.deactivateSession) }
         #expect(stopped)
-        // Serial audio queue: the stop lands behind the start, never before
-        // it, so a stopped alarm can't be left sounding.
         #expect(engine.calls == [.activateSession, .startPlayback, .stopPlayback, .deactivateSession])
 
-        // The start's late report back to main must not mark the stopped
-        // alarm as playing.
         try? await Task.sleep(nanoseconds: 200_000_000)
         #expect(!player.isPlaying)
         #expect(!engine.anyCallOnMainThread)
@@ -154,8 +142,7 @@ import Testing
         let entered = await waitUntil { engine.calls.contains(.activateSession) }
         #expect(entered)
 
-        // The fallback timer fires while activation is still blocked. It
-        // ends vibration but must not cancel the pending audio.
+        // The fallback timer fires during activation but must not cancel the audio.
         try? await Task.sleep(nanoseconds: 300_000_000)
         #expect(!player.isPlaying)
         #expect(engine.calls == [.activateSession])
@@ -164,8 +151,7 @@ import Testing
         let started = await waitUntil { player.isPlaying }
         #expect(started)
 
-        // The 1 s test sound gets a 6 s burst once it starts, so it is still
-        // sounding well past the 0.1 s fallback interval.
+        // A 1 s sound gets a 6 s burst, so it outlasts the 0.1 s fallback.
         try? await Task.sleep(nanoseconds: 300_000_000)
         #expect(player.isPlaying)
         #expect(engine.calls == [.activateSession, .startPlayback])
@@ -184,13 +170,10 @@ import Testing
         let entered = await waitUntil { engine.calls.contains(.activateSession) }
         #expect(entered)
 
-        // The failure comes back to main, but vibration keeps going until
-        // the fallback timer rather than stopping at once.
         try? await Task.sleep(nanoseconds: 100_000_000)
         #expect(!player.isPlaying)
         #expect(engine.calls == [.activateSession])
 
-        // Then the timer ends the alarm and tidies up on the audio queue.
         let stopped = await waitUntil { engine.calls.contains(.deactivateSession) }
         #expect(stopped)
         #expect(engine.calls == [.activateSession, .stopPlayback, .deactivateSession])
