@@ -40,6 +40,7 @@ extension Treatments {
         }
 
         @Environment(\.colorScheme) var colorScheme
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @Environment(AppState.self) var appState
 
         private var formatter: NumberFormatter {
@@ -439,71 +440,27 @@ extension Treatments {
                 }
             }
 
-            HStack {
-                HStack {
-                    Text("Recommendation")
-                    Button(action: {
-                        state.showInfo.toggle()
-                    }, label: {
-                        Image(systemName: "info.circle")
-                    })
-                        .foregroundStyle(.blue)
-                        .buttonStyle(PlainButtonStyle())
-                        .accessibilityLabel(Text("About the recommendation"))
-                }
-                Spacer()
-                Button {
-                    state.amount = state.insulinCalculated
-                } label: {
-                    // " U" carries its own space; HStack spacing on top of it doubled the gap
-                    HStack(spacing: 0) {
-                        Text(state.insulinCalculated.formatted(.insulin))
+            // Recommendation and Bolus as two tiles side by side: tapping the recommendation copies it into the
+            // bolus field next to it. At accessibility text sizes the tiles stack.
+            HStack(spacing: 10) {
+                Button(action: {
+                    state.showInfo.toggle()
+                }, label: {
+                    Image(systemName: "info.circle")
+                        .font(.title3)
+                })
+                    .foregroundStyle(.blue)
+                    .buttonStyle(PlainButtonStyle())
+                    .accessibilityLabel(Text("About the recommendation"))
 
-                        Text(
-                            String(
-                                localized:
-                                " U",
-                                comment: "Unit in number of units delivered (keep the space character!)"
-                            )
-                        ).foregroundColor(.secondary)
-                    }
+                let tiles = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+                tiles {
+                    recommendationTile
+                    bolusTile
                 }
-                .disabled(state.insulinCalculated == 0 || state.amount == state.insulinCalculated)
-                .buttonStyle(.bordered)
-                // larger target and text for the amount that goes into the bolus field
-                .controlSize(.large)
-                .font(.headline)
-                .padding(.trailing, -10)
-                .accessibilityLabel(Text(
-                    "Use recommended bolus, "
-                        + state.insulinCalculated.formatted(.insulin)
-                        + " " + String(localized: "units", comment: "Insulin units, spoken")
-                ))
-                .accessibilityHint(Text("Copies the recommended amount into the bolus field"))
             }
-
-            HStack {
-                Text("Bolus")
-                Spacer()
-                TextFieldWithToolBar(
-                    text: $state.amount,
-                    placeholder: "0",
-                    textColor: colorScheme == .dark ? .white : .blue,
-                    maxLength: 5,
-                    numberFormatter: formatter,
-                    showArrows: true,
-                    previousTextField: { focusedField = previousField(from: .bolus) },
-                    nextTextField: { focusedField = nextField(from: .bolus) },
-                    unitsText: String(localized: "U", comment: "Units for bolus amount")
-                ).focused($focusedField, equals: .bolus)
-                    .onChange(of: state.amount) {
-                        Task {
-                            await state.updateForecasts()
-                        }
-                    }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { focusedField = .bolus }
             .id(FocusedField.bolus)
 
             if state.mealTimeReminderEnabled {
@@ -512,6 +469,89 @@ extension Treatments {
                 externalInsulinToggle
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+
+        private var canUseRecommendation: Bool {
+            state.insulinCalculated != 0 && state.amount != state.insulinCalculated
+        }
+
+        /// Tinted tile with the recommended amount; tapping it copies the amount into the bolus field.
+        private var recommendationTile: some View {
+            Button {
+                state.amount = state.insulinCalculated
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Recommendation")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(state.insulinCalculated.formatted(.insulin))
+                            .font(.title.weight(.semibold))
+                            .foregroundStyle(canUseRecommendation ? .primary : .secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        Text(String(localized: "U", comment: "Units for bolus amount"))
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.right")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(canUseRecommendation ? Color.blue : Color.secondary)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canUseRecommendation)
+            .accessibilityLabel(Text(
+                "Use recommended bolus, "
+                    + state.insulinCalculated.formatted(.insulin)
+                    + " " + String(localized: "units", comment: "Insulin units, spoken")
+            ))
+            .accessibilityHint(Text("Copies the recommended amount into the bolus field"))
+        }
+
+        /// Neutral tile with the bolus field; tapping anywhere on it focuses the field.
+        private var bolusTile: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Bolus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    TextFieldWithToolBar(
+                        text: $state.amount,
+                        placeholder: "0",
+                        textColor: colorScheme == .dark ? .white : .blue,
+                        textAlignment: .leading,
+                        maxLength: 5,
+                        numberFormatter: formatter,
+                        showArrows: true,
+                        previousTextField: { focusedField = previousField(from: .bolus) },
+                        nextTextField: { focusedField = nextField(from: .bolus) }
+                    )
+                    .font(.title.weight(.semibold))
+                    .focused($focusedField, equals: .bolus)
+                    .onChange(of: state.amount) {
+                        Task {
+                            await state.updateForecasts()
+                        }
+                    }
+                    Text(String(localized: "U", comment: "Units for bolus amount"))
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+            .onTapGesture { focusedField = .bolus }
         }
 
         private var externalInsulinToggle: some View {
