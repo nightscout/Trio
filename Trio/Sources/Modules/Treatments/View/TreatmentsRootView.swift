@@ -336,28 +336,42 @@ extension Treatments {
         /// Same test as the state model and the popup use.
         private var isCustomTime: Bool { abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0 }
 
-        /// The time element: "Now" until tapped, then −15 / time / +15. A time other than now tints the clock
-        /// and puts a reset button at the end; reset goes back to the opening time and folds the element to "Now".
-        /// Tapping the clock while the time is still now folds it back as well.
+        /// The time element: clock and "Now" until tapped, then undo / −15 / time / +15. Undo takes the clock's place
+        /// as soon as the controls open; it goes back to the opening time and folds the element to "Now", and turns
+        /// blue once the time differs from it.
         @ViewBuilder private var timeControls: some View {
             HStack(spacing: 6) {
-                Button {
-                    if !isCustomTime { withAnimation(.snappy) { pushed.toggle() } }
-                } label: {
-                    Image(systemName: "clock")
-                        .foregroundStyle(isCustomTime ? Color.blue : Color.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text("Time"))
-
                 if !pushed, !isCustomTime {
+                    // folded: clock and "Now", one button that opens the controls
                     Button {
                         withAnimation(.snappy) { pushed = true }
-                    } label: { Text("Now") }
-                        .buttonStyle(.borderless)
-                        .foregroundColor(.secondary)
-                        .transition(.opacity)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock")
+                            Text("Now")
+                        }
+                        .foregroundStyle(Color.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("Time"))
+                    .accessibilityValue(Text("Now"))
+                    .transition(.opacity)
                 } else {
+                    // Undo in the clock's place as soon as the controls are open: back to the opening time,
+                    // folded to "Now". Blue once the time differs from it.
+                    Button {
+                        withAnimation(.snappy) {
+                            state.date = state.defaultDate
+                            pushed = false
+                        }
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward.circle.fill")
+                            .foregroundStyle(isCustomTime ? Color.blue : Color.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("Now"))
+                    .transition(.scale.combined(with: .opacity))
+
                     HStack(spacing: 4) {
                         Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
                         label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
@@ -377,23 +391,6 @@ extension Treatments {
                             .accessibilityLabel(Text("15 minutes later"))
                     }
                     .transition(.opacity)
-
-                    if isCustomTime {
-                        // its own control after the steppers, set apart by spacing only
-                        Button {
-                            withAnimation(.snappy) {
-                                state.date = state.defaultDate
-                                pushed = false
-                            }
-                        } label: {
-                            Image(systemName: "arrow.uturn.backward.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("Now"))
-                        .padding(.leading, 4)
-                        .transition(.scale.combined(with: .opacity))
-                    }
                 }
             }
             .animation(.snappy, value: isCustomTime)
