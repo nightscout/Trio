@@ -13,7 +13,9 @@ extension BasalProfileEditor {
         }
 
         var supportedBasalRates: [Decimal]? {
-            deviceManager.pumpManager.map { Self.editorRates($0.supportedBasalRates) }
+            guard let pump = deviceManager.pumpManager else { return nil }
+            let scheduled = (pump as? TrioPumpCapabilities)?.supportedScheduledBasalRates
+            return Self.editorRates(scheduled ?? pump.supportedBasalRates)
         }
 
         static func editorRates(_ supportedBasalRates: [Double]) -> [Decimal] {

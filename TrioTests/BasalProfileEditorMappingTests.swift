@@ -115,6 +115,36 @@ import Testing
         #expect(backOnHalf.items.count == stored.count)
     }
 
+    @Test("An edit made on the hourly pump survives the move back") func roundTripKeepsAnEditMadeBetween() {
+        let stored = [entry(minutes: 0, rate: 0.7), entry(minutes: 450, rate: 0.8), entry(minutes: 1080, rate: 0.9)]
+        let onHourly = BasalProfileEditor.StateModel.mapping(for: stored, rateValues: rates, timeValues: hourly)
+        #expect(times(onHourly, hourly) == [0, 25200, 64800])
+
+        // What the user saved on the hourly pump: 07:00 now runs at 1.2 U/h.
+        var edited = back(onHourly, hourly)
+        edited[1] = entry(minutes: 420, rate: 1.2)
+
+        let backOnHalf = BasalProfileEditor.StateModel.mapping(
+            for: edited,
+            rateValues: rates,
+            timeValues: halfHourly
+        )
+        #expect(backOnHalf.hasUnsupportedTimes == false)
+        #expect(times(backOnHalf, halfHourly) == [0, 25200, 64800])
+        #expect(rates[backOnHalf.items[1].rateIndex] == 1.2)
+    }
+
+    @Test("A time the hourly pump moved does not return to where it was") func roundTripDoesNotRestoreAMovedTime() {
+        let stored = [entry(minutes: 0, rate: 0.7), entry(minutes: 450, rate: 0.8)]
+        let onHourly = BasalProfileEditor.StateModel.mapping(for: stored, rateValues: rates, timeValues: hourly)
+        let backOnHalf = BasalProfileEditor.StateModel.mapping(
+            for: back(onHourly, hourly),
+            rateValues: rates,
+            timeValues: halfHourly
+        )
+        #expect(times(backOnHalf, halfHourly) == [0, 25200], "07:30 stays at 07:00 once saved")
+    }
+
     @Test("An entry an hourly pump drops does not come back") func roundTripLosesADroppedEntry() {
         let stored = (0 ..< 25).map { entry(minutes: $0 * 30, rate: 0.7) }
         let onHourly = BasalProfileEditor.StateModel.mapping(for: stored, rateValues: rates, timeValues: hourly)
@@ -143,5 +173,24 @@ import Testing
         )
         #expect(backOnFine.hasUnsupportedRates == false)
         #expect(rates[backOnFine.items[0].rateIndex] == 0.5, "the original 0.7 is gone for good")
+    }
+}
+
+@Suite("Pump Capabilities Tests") struct PumpCapabilitiesTests {
+    private struct Plain: TrioPumpCapabilities {}
+
+    private struct Wider: TrioPumpCapabilities {
+        var supportedScheduledBasalRates: [Double]? { [0.1, 0.2, 0.3] }
+    }
+
+    @Test("A pump that says nothing answers nothing")
+    func aSilentPumpAnswersNothing() async {
+        #expect(Plain().supportedScheduledBasalRates == nil)
+        #expect(await Plain().pumpCommandProgress() == nil)
+    }
+
+    @Test("A pump whose schedule takes a wider set says so")
+    func aWiderScheduleIsReported() {
+        #expect(Wider().supportedScheduledBasalRates == [0.1, 0.2, 0.3])
     }
 }
