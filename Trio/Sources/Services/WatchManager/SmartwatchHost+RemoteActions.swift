@@ -7,9 +7,9 @@ import os
 extension BaseSmartwatchHost {
     // MARK: - Watch bolus
 
-    /// Delivers a watch bolus as Trio's Apple Watch app does. Returns once the pump
-    /// accepts it; a pump failure is `.deliveryFailed`, any other error means
-    /// nothing was sent to the pump.
+    /// Delivers a watch bolus. Unlike Trio's Apple Watch app, a plugin can't confirm past
+    /// a failed check. Returns once the pump accepts it; a pump failure is
+    /// `.deliveryFailed`, any other error means nothing was sent to the pump.
     @MainActor func smartwatchManager(
         _ manager: SmartwatchManager,
         deliverBolus units: Double,
@@ -53,8 +53,9 @@ extension BaseSmartwatchHost {
         isDeliveringWatchBolus = true
         defer { isDeliveringWatchBolus = false }
 
-        // Max Bolus and Max IOB, as for Trio's Apple Watch. The recent-bolus check is
-        // for remote commands; request age and pacing are the plugin's.
+        // Max Bolus, Max IOB and IOB availability are final here: the Apple Watch app lets the
+        // user confirm past the last two, a plugin can't. The recent-bolus check is for
+        // remote commands; request age and pacing are the plugin's.
         do {
             if case let .rejected(reason) = bolusSafetyValidator.validateLimits(bolusAmount: Decimal(rounded)) {
                 log(manager, .error, "Bolus request rejected by Trio's bolus safety checks: \(reason)")
