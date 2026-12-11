@@ -466,7 +466,11 @@ extension Treatments {
                     }
                 }
                 .disabled(state.insulinCalculated == 0 || state.amount == state.insulinCalculated)
-                .buttonStyle(.bordered).padding(.trailing, -10)
+                .buttonStyle(.bordered)
+                // larger target and text for the amount that goes into the bolus field
+                .controlSize(.large)
+                .font(.headline)
+                .padding(.trailing, -10)
                 .accessibilityLabel(Text(
                     "Use recommended bolus, "
                         + state.insulinCalculated.formatted(.insulin)
@@ -716,8 +720,10 @@ extension Treatments {
                         }
                         .font(.headline)
                         .foregroundStyle(Color.white)
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: 35)
+                        // taller target; a minimum instead of a fixed height lets large text wrap instead of clipping
+                        .frame(minHeight: 50)
                     }
                     .disabled(disableTaskButton)
                     .listRowBackground(treatmentButtonBackground)
