@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AC0F1A2B3C4D5E6F70819201 /* InMemoryGlucoseValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0F1A2B3C4D5E6F70819202 /* InMemoryGlucoseValue.swift */; };
+		AC0F1A2B3C4D5E6F70819203 /* UnscentedKalmanFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0F1A2B3C4D5E6F70819204 /* UnscentedKalmanFilter.swift */; };
+		AC0F1A2B3C4D5E6F70819206 /* GlucoseBucketing.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0F1A2B3C4D5E6F70819205 /* GlucoseBucketing.swift */; };
+		AC0F1A2B3C4D5E6F70819208 /* ExponentialSmoother.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0F1A2B3C4D5E6F70819207 /* ExponentialSmoother.swift */; };
 		FD68FB4294135040E1542686 /* G6SensorKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F982169B11CCA602150B4E5D /* G6SensorKit.framework */; };
 		78F625B565146CAE75D4DE0E /* G6SensorKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F982169B11CCA602150B4E5D /* G6SensorKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		59AB8DFB617AFB40CDAE9B15 /* G6SensorKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BC3B3FB2AD556E8C240E5ECC /* G6SensorKitUI.framework */; };
@@ -230,6 +234,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AC0F1A2B3C4D5E6F70819202 /* InMemoryGlucoseValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InMemoryGlucoseValue.swift; path = GlucoseSmoothing/Sources/GlucoseSmoothingCore/InMemoryGlucoseValue.swift; sourceTree = SOURCE_ROOT; };
+		AC0F1A2B3C4D5E6F70819204 /* UnscentedKalmanFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UnscentedKalmanFilter.swift; path = GlucoseSmoothing/Sources/GlucoseSmoothingCore/UnscentedKalmanFilter.swift; sourceTree = SOURCE_ROOT; };
+		AC0F1A2B3C4D5E6F70819205 /* GlucoseBucketing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlucoseBucketing.swift; path = GlucoseSmoothing/Sources/GlucoseSmoothingCore/GlucoseBucketing.swift; sourceTree = SOURCE_ROOT; };
+		AC0F1A2B3C4D5E6F70819207 /* ExponentialSmoother.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ExponentialSmoother.swift; path = GlucoseSmoothing/Sources/GlucoseSmoothingCore/ExponentialSmoother.swift; sourceTree = SOURCE_ROOT; };
 		F982169B11CCA602150B4E5D /* G6SensorKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G6SensorKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC3B3FB2AD556E8C240E5ECC /* G6SensorKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G6SensorKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = SyaiKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -589,6 +597,10 @@
 		388E594F25AD948C0019842D = {
 			isa = PBXGroup;
 			children = (
+				AC0F1A2B3C4D5E6F70819202 /* InMemoryGlucoseValue.swift */,
+				AC0F1A2B3C4D5E6F70819204 /* UnscentedKalmanFilter.swift */,
+				AC0F1A2B3C4D5E6F70819205 /* GlucoseBucketing.swift */,
+				AC0F1A2B3C4D5E6F70819207 /* ExponentialSmoother.swift */,
 				DDA9AC0A2D678DAD00E6F1A9 /* blacklisted-versions.json */,
 				CE1F6DE62BAF1A180064EB8D /* BuildDetails.plist */,
 				38F3783A2613555C009DB701 /* Config.xcconfig */,
@@ -993,6 +1005,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AC0F1A2B3C4D5E6F70819201 /* InMemoryGlucoseValue.swift in Sources */,
+				AC0F1A2B3C4D5E6F70819203 /* UnscentedKalmanFilter.swift in Sources */,
+				AC0F1A2B3C4D5E6F70819206 /* GlucoseBucketing.swift in Sources */,
+				AC0F1A2B3C4D5E6F70819208 /* ExponentialSmoother.swift in Sources */,
 				6EADD581738D64431902AC0A /* (null) in Sources */,
 				B7C465E9472624D8A2BE2A6A /* (null) in Sources */,
 				320D030F724170A637F06D50 /* (null) in Sources */,

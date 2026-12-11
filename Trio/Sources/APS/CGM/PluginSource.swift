@@ -191,6 +191,8 @@ extension PluginSource: CGMManagerDelegate {
                     info(.cgm, "Sensor started")
                     self.glucoseManager?.removeCalibrations()
                     self.glucoseManager?.startCGMSensorSession(startedAt: event.date)
+                    // A new sensor resets the UKF's learned noise, as AAPS does on a sensor change
+                    BaseFetchGlucoseManager.notifySensorChange()
                 }
             }
         }

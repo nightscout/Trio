@@ -277369,7 +277369,11 @@
         }
       }
     },
+    "Smooth CGM readings using Adaptive Smoothing." : {
+
+    },
     "Smooth CGM readings using exponential smoothing." : {
+      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -304749,6 +304753,9 @@
         }
       }
     },
+    "This feature applies Adaptive Smoothing, a Kalman filter ported from AndroidAPS (AAPS), to your CGM readings to reduce noise. It estimates both your glucose level and how fast it is changing, and it learns how noisy your sensor is and adjusts to it, so it follows genuine fast moves while rejecting one-off spikes." : {
+
+    },
     "This feature can be used to override these therapy settings for a chosen length of time:" : {
       "localizations" : {
         "bg" : {
@@ -305400,6 +305407,7 @@
       }
     },
     "This feature smooths your CGM readings to reduce noise and make them easier to read. It is based on a method used in AndroidAPS (AAPS). It uses two approaches: one that reacts quickly to recent changes, and one that looks at longer trends. These are combined to give a balanced result." : {
+      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
