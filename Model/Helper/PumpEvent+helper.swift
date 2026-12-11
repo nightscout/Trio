@@ -74,6 +74,35 @@ public extension PumpEventStored {
         case capillaryGlucose = "BG Check"
     }
 
+    /// What this event is called on screen. `type` holds a raw value such as "PumpSuspend".
+    var historyLabel: String {
+        if type == EventType.pumpAlarm.rawValue, let note, !note.isEmpty { return note }
+        switch type.flatMap(EventType.init(rawValue:)) {
+        case .pumpSuspend:
+            return String(localized: "Delivery suspended", comment: "Pump event in history")
+        case .pumpResume:
+            return String(localized: "Delivery resumed", comment: "Pump event in history")
+        case .pumpAlarm:
+            return String(localized: "Pump alarm", comment: "Pump event in history")
+        case .nsBatteryChange,
+             .pumpBattery:
+            return String(localized: "Battery change", comment: "Pump event in history")
+        case .rewind:
+            return String(localized: "Rewind", comment: "Pump event in history")
+        case .prime:
+            return String(localized: "Prime", comment: "Pump event in history")
+        case .nsSiteChange,
+             .siteChange:
+            return String(localized: "Site change", comment: "Pump event in history")
+        case .nsInsulinChange:
+            return String(localized: "Insulin change", comment: "Pump event in history")
+        default:
+            if let note, !note.isEmpty { return note }
+            if let type, !type.isEmpty { return type }
+            return String(localized: "Pump event", comment: "Pump event in history")
+        }
+    }
+
     enum TempType: String, JSON {
         case absolute
         case percent
