@@ -160,12 +160,15 @@ extension Treatments {
                 .toggleStyle(CheckboxToggleStyle())
 
             // Both checkboxes share one row; with long translations or large text they stack instead.
+            // At body size both labels need ~330 pt, more than a 6.1" iPhone row has (~321 pt), so the
+            // one-row variant uses subheadline (~300 pt); the stacked fallback keeps body size.
             ViewThatFits(in: .horizontal) {
                 HStack {
                     externalInsulinToggle
                     Spacer(minLength: 12)
                     remindToggle
                 }
+                .font(.subheadline)
                 VStack(alignment: .leading, spacing: 12) {
                     externalInsulinToggle
                     remindToggle
