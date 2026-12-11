@@ -73,6 +73,8 @@ struct ChartSelectionRow: View {
     let currentGlucoseTarget: Decimal
     let glucoseColorScheme: GlucoseColorScheme
     let isSmoothingEnabled: Bool
+    /// In the Treatments chart: a flat background like the pills it replaces.
+    var isInTreatments = false
 
     private var pointMarkColor: Color {
         selectionMarkColor(
@@ -104,8 +106,8 @@ struct ChartSelectionRow: View {
         // Scrubbing changes these several times a second; animating them smears the digits.
         .animation(nil, value: selectedGlucose.date)
         .padding(.horizontal, 12)
-        .padding(.vertical, 5)
-        .glassPanel(tint: pointMarkColor, tintOpacity: 0.10, strokeOpacity: 0.25)
+        .padding(.vertical, isInTreatments ? 7 : 5)
+        .modifier(SelectionRowBackground(tint: pointMarkColor, isGlass: !isInTreatments))
     }
 
     /// Fixed spacing rather than `Spacer`s, so the row hugs its content: with no determination
@@ -186,5 +188,19 @@ struct ChartSelectionRow: View {
             value
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// Home's glass panel, or the flat tint of the Treatments chart's pills.
+private struct SelectionRowBackground: ViewModifier {
+    let tint: Color
+    let isGlass: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if isGlass {
+            content.glassPanel(tint: tint, tintOpacity: 0.10, strokeOpacity: 0.25)
+        } else {
+            content.background(tint.opacity(0.2), in: RoundedRectangle(cornerRadius: 10))
+        }
     }
 }

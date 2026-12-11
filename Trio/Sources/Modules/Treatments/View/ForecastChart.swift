@@ -56,8 +56,7 @@ struct ForecastChart: View {
     }
 
     /// The pills, and while the chart is scrubbed Home's readout for the selected point in
-    /// their place. Both stay mounted and cross-fade on opacity, as Home's meal slot does: the
-    /// readout's glass background doesn't survive a removal transition.
+    /// their place. Both stay mounted and cross-fade on opacity, as Home's meal slot does.
     private var chartHeader: some View {
         ZStack {
             forecastChartLabels
@@ -79,7 +78,8 @@ struct ForecastChart: View {
                     lowGlucose: state.lowGlucose,
                     currentGlucoseTarget: state.currentBGTarget,
                     glucoseColorScheme: state.glucoseColorScheme,
-                    isSmoothingEnabled: state.isSmoothingEnabled
+                    isSmoothingEnabled: state.isSmoothingEnabled,
+                    isInTreatments: true
                 )
                 .opacity(isReadoutVisible ? 1 : 0)
                 .allowsHitTesting(false)
