@@ -447,7 +447,7 @@ extension Treatments {
                     state.showInfo.toggle()
                 }, label: {
                     Image(systemName: "info.circle")
-                        .font(.title3)
+                        .font(.body)
                 })
                     .foregroundStyle(.blue)
                     .buttonStyle(PlainButtonStyle())
@@ -480,30 +480,31 @@ extension Treatments {
             Button {
                 state.amount = state.insulinCalculated
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Recommendation")
-                        .font(.footnote.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(state.insulinCalculated.formatted(.insulin))
-                            .font(.title.weight(.semibold))
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(canUseRecommendation ? .primary : .secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         Text(String(localized: "U", comment: "Units for bolus amount"))
-                            .font(.title3.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 4)
                         Image(systemName: "arrow.right")
-                            .font(.title3.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(canUseRecommendation ? Color.blue : Color.secondary)
                     }
                 }
-                .padding(12)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Color.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -518,9 +519,9 @@ extension Treatments {
 
         /// Neutral tile with the bolus field; tapping anywhere on it focuses the field.
         private var bolusTile: some View {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Bolus")
-                    .font(.footnote.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -535,7 +536,7 @@ extension Treatments {
                         previousTextField: { focusedField = previousField(from: .bolus) },
                         nextTextField: { focusedField = nextField(from: .bolus) }
                     )
-                    .font(.title.weight(.semibold))
+                    .font(.title3.weight(.semibold))
                     .focused($focusedField, equals: .bolus)
                     .onChange(of: state.amount) {
                         Task {
@@ -543,13 +544,14 @@ extension Treatments {
                         }
                     }
                     Text(String(localized: "U", comment: "Units for bolus amount"))
-                        .font(.title3.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(12)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .contentShape(Rectangle())
             .onTapGesture { focusedField = .bolus }
         }
