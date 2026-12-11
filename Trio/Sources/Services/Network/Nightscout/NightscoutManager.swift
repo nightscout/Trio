@@ -718,7 +718,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             device: NightscoutTreatment.local,
             openaps: openapsStatus,
             pump: pump,
-            uploader: uploader
+            uploader: uploader,
+            watchBattery: settingsManager.settings.watchBatteryToNightscout ? WatchBatteryStore.latest : nil
         )
 
         do {
@@ -958,17 +959,37 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         }
 
         do {
+            let new = try await readingsNightscoutLacks(glucose, nightscout: nightscout)
+
             // Upload in Batches of 100
-            for chunk in glucose.chunks(ofCount: 100) {
+            for chunk in new.chunks(ofCount: 100) {
                 try await nightscout.uploadGlucose(Array(chunk))
             }
 
             // If successful, update the isUploadedToNS property of the GlucoseStored objects
             await updateGlucoseAsUploaded(glucose)
 
-            info(.nightscout, "Uploaded \(glucose.count) glucose values")
+            info(.nightscout, "Uploaded \(new.count) glucose values" + (new.count < glucose.count ?
+                    ", \(glucose.count - new.count) already in Nightscout from the watch" : ""))
         } catch {
             warning(.nightscout, "Upload of \(glucose.count) glucose values failed", error: error)
+        }
+    }
+
+    private func readingsNightscoutLacks(_ glucose: [BloodGlucose], nightscout: NightscoutAPI) async throws -> [BloodGlucose] {
+        guard settingsManager.settings.uploadWatchReadingsToNightscout,
+              let oldest = glucose.map(\.dateString).min()
+        else { return glucose }
+        let existing = try await nightscout.fetchLastGlucose(sinceDate: oldest.addingTimeInterval(-Self.sameReading))
+            .map(\.dateString)
+        return Self.readings(glucose, notIn: existing)
+    }
+
+    static let sameReading: TimeInterval = 150
+
+    static func readings(_ glucose: [BloodGlucose], notIn existing: [Date]) -> [BloodGlucose] {
+        glucose.filter { reading in
+            !existing.contains { abs($0.timeIntervalSince(reading.dateString)) < sameReading }
         }
     }
 

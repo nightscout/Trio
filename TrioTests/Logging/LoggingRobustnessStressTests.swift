@@ -1145,7 +1145,7 @@ private extension Duration {
             "2026-10-18T12:00:00.000Z → 2026-10-18 14:00:00.000 +0200",
             "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
             "com.loopkit.OmnipodKit org.nightscout.MedtrumKit org.loopkit.G7SensorKit",
-            "DexG6Transmitter G7CGMManager LibreTransmitterManagerV3 DanaKit",
+            "G6SensorKit G7CGMManager LibreTransmitterManagerV3 DanaKit",
             "Transmitter battery low",
             "glucose 5.5 mmol/L at 14:05, trend ↗︎",
             "version 1.0.2.2 build 20261019"

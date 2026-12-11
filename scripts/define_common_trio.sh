@@ -19,7 +19,7 @@
 #   sure the loopandlearn branches are up to date
 TRIO_PROJECTS=( \
     loopandlearn:AccuChekKit:trio-next-dev \
-    loopandlearn:CGMBLEKit:trio-next-dev \
+    trioneer-dev:G6SensorKit:main \
     loopandlearn:DanaKit:trio-next-dev \
     loopandlearn:dexcom-share-client-swift:next-dev \
     loopandlearn:EversenseKit:trio-next-dev \

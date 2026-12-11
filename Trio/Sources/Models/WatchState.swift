@@ -30,6 +30,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     // Pump specific dosing increment
     var bolusIncrement: Decimal = 0.05
     var confirmBolusFaster: Bool = false
+    var watchUsageMode: WatchUsageMode = .companion
 
     var complicationCornerValue: WatchComplicationValue = WatchComplicationDefaults.cornerValue
     var complicationSecondaryValue: WatchComplicationValue = WatchComplicationDefaults.secondaryValue
@@ -44,6 +45,8 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     var watchSensorConfiguration: Data? = nil
     var watchReadsSensor: Bool = false
     var useCriticalAlertsWatch: Bool = false
+    var watchNightscout: WatchNightscoutCredentials? = nil
+    var watchBatteryToNightscout: Bool = false
     /// The range and color scheme the watch colors its own readings by.
     var glucoseRangeLow: Decimal = 70
     var glucoseRangeHigh: Decimal = 180
@@ -61,10 +64,13 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         let watchSensorIsEqual = lhs.watchSensorConfiguration == rhs.watchSensorConfiguration &&
             lhs.watchReadsSensor == rhs.watchReadsSensor &&
             lhs.useCriticalAlertsWatch == rhs.useCriticalAlertsWatch &&
+            lhs.watchNightscout == rhs.watchNightscout &&
+            lhs.watchBatteryToNightscout == rhs.watchBatteryToNightscout &&
             lhs.glucoseRangeLow == rhs.glucoseRangeLow &&
             lhs.glucoseRangeHigh == rhs.glucoseRangeHigh &&
             lhs.glucoseRangeTarget == rhs.glucoseRangeTarget &&
-            lhs.glucoseColorScheme == rhs.glucoseColorScheme
+            lhs.glucoseColorScheme == rhs.glucoseColorScheme &&
+            lhs.watchUsageMode == rhs.watchUsageMode
         guard watchSensorIsEqual else { return false }
         return lhs.date == rhs.date &&
             lhs.currentGlucose == rhs.currentGlucose &&
@@ -132,6 +138,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         hasher.combine(maxProtein)
         hasher.combine(bolusIncrement)
         hasher.combine(confirmBolusFaster)
+        hasher.combine(watchUsageMode)
         hasher.combine(complicationCornerValue)
         hasher.combine(complicationSecondaryValue)
         hasher.combine(complicationStaleMinutes)
@@ -142,6 +149,8 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         hasher.combine(watchSensorConfiguration)
         hasher.combine(watchReadsSensor)
         hasher.combine(useCriticalAlertsWatch)
+        hasher.combine(watchNightscout)
+        hasher.combine(watchBatteryToNightscout)
         hasher.combine(glucoseRangeLow)
         hasher.combine(glucoseRangeHigh)
         hasher.combine(glucoseRangeTarget)

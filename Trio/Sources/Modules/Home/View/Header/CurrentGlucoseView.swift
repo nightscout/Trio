@@ -98,7 +98,7 @@ struct CurrentGlucoseView: View {
                 )
             }
 
-            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true)
+            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true, cutouts: trendCutouts)
                 .rotationEffect(.degrees(rotationDegrees))
 
             VStack(alignment: .center) {
@@ -252,6 +252,16 @@ struct CurrentGlucoseView: View {
 
     private var trendIsDownward: Bool { rotationDegrees >= 90 }
 
+    private var trendCutouts: Int {
+        switch glucose.last?.directionEnum {
+        case .doubleDown,
+             .doubleUp: 1
+        case .tripleDown,
+             .tripleUp: 2
+        default: 0
+        }
+    }
+
     /// Error/transition states (sensor expired, sensor failure, signal loss,
     /// stabilizing, etc.) collapse the bobble to a compact symbol-over-label
     /// view — the bobble's purpose is to show glucose, so a fresh-reading-less
@@ -287,6 +297,8 @@ struct CurrentGlucoseView: View {
     /// Arc shown for warmup, the last 48 h of a time-based sensor (incl.
     /// grace period), or any non-normal state from a battery-based manager.
     private var shouldShowArc: Bool {
+        // Bridge faults must remain visible even with fresh glucose and a distant expiry.
+        if cgmStatus?.alwaysShow == true { return true }
         if isInWarmup { return true }
         if let expiresAt = cgmSensorExpiresAt {
             return expiresAt.timeIntervalSinceNow <= 48 * 60 * 60
@@ -294,8 +306,9 @@ struct CurrentGlucoseView: View {
         return cgmProgress?.progressState != .normalCGM
     }
 
-    /// String sniff — loopandlearn LoopKit has no structural warmup flag.
+    /// Prefer structured bridge state; retain the string fallback for existing LoopKit managers.
     private var isInWarmup: Bool {
+        if let isWarmingUp = cgmStatus?.isWarmingUp { return isWarmingUp }
         guard let message = cgmStatus?.localizedMessage else { return false }
         let lowered = message.lowercased()
         return lowered.contains("warming up") || lowered.contains("warmup")
@@ -400,6 +413,7 @@ struct TrendShape: View {
     let gradient: AngularGradient
     let color: Color
     var showArrow: Bool = true
+    var cutouts: Int = 0
 
     var body: some View {
         HStack(alignment: .center) {
@@ -407,7 +421,7 @@ struct TrendShape: View {
                 Group {
                     CircleShape(gradient: gradient)
                     if showArrow {
-                        TriangleShape(color: color)
+                        TriangleShape(color: color, cutouts: cutouts)
                     }
                 }.shadow(color: Color.black.opacity(colorScheme == .dark ? 0.75 : 0.33), radius: colorScheme == .dark ? 5 : 3)
                 CircleShape(gradient: gradient)
@@ -430,13 +444,39 @@ struct CircleShape: View {
 }
 
 struct TriangleShape: View {
+    @Environment(\.colorScheme) var colorScheme
+
     let color: Color
+    var cutouts = 0
 
     var body: some View {
-        Triangle()
-            .fill(color)
+        Triangle().fill(color)
+            .overlay { CutArrow(cutouts: cutouts).fill(colorScheme == .dark ? Color.bgDarkBlue : Color(.systemGray6)) }
             .frame(width: 35, height: 35)
             .rotationEffect(.degrees(90))
             .offset(x: 85)
+    }
+}
+
+/// The one (double) or two (triple) smaller arrows laid on `Triangle`.
+struct CutArrow: Shape {
+    let cutouts: Int
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let x = rect.midX
+        func hole(tip: CGFloat, base: CGFloat, halfWidth: CGFloat) {
+            path.move(to: CGPoint(x: x, y: rect.minY + rect.height * tip))
+            path.addLine(to: CGPoint(x: x + rect.width * halfWidth, y: rect.minY + rect.height * base))
+            path.addLine(to: CGPoint(x: x - rect.width * halfWidth, y: rect.minY + rect.height * base))
+            path.closeSubpath()
+        }
+        if cutouts == 1 {
+            hole(tip: 21 / 35, base: 27.5 / 35, halfWidth: 5 / 35)
+        } else if cutouts == 2 {
+            hole(tip: 19.5 / 35, base: 23.5 / 35, halfWidth: 3.5 / 35)
+            hole(tip: 25 / 35, base: 29.5 / 35, halfWidth: 5.5 / 35)
+        }
+        return path
     }
 }

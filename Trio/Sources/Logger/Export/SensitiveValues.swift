@@ -1,4 +1,3 @@
-import CGMBLEKit
 import CryptoKit
 import Foundation
 import G7SensorKit
@@ -52,8 +51,7 @@ struct SensitiveValues {
             (["pumpState", "derivedSecret"], .secret),
             (["pumpState", "serverNonce"], .secret)
         ],
-        "DexG5Transmitter": [(["transmitterID"], .cgmSerial)],
-        "DexG6Transmitter": [(["transmitterID"], .cgmSerial)],
+        "G6SensorKit": [(["transmitterID"], .cgmSerial), (["peripheralIdentifier"], .device)],
         "G7CGMManager": [
             (["sensorID"], .cgmSerial),
             (["previousSensor", "sensorID"], .cgmSerial),
@@ -184,10 +182,6 @@ struct SensitiveValues {
 
     private mutating func addProperties(of manager: DeviceManager) {
         switch manager {
-        case let manager as TransmitterManager:
-            let credentials = manager.shareManager.shareService.credentialValues
-            add(credentials.first ?? nil, .account)
-            add(credentials.dropFirst().first ?? nil, .secret)
         case let manager as G7CGMManager:
             add(manager.state.transmitterVersion?.serialNumberString, .cgmSerial)
         case is SyaiCGMManager:

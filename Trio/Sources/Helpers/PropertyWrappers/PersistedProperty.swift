@@ -2,10 +2,16 @@ import Foundation
 
 /// Attention! Do not use this wrapper for mutating structure with `didSet` handler into property owner!
 /// `didSet` will never called if structure mutate into itself (by "mutating functions").
+///
+/// The value lives in `storage`, never in the wrapper, so the setter is `nonmutating`. A mutating setter
+/// made every write a Swift write access to the owner's stored `_property`, which raced with reads of the
+/// same property from other threads (for example `BaseAPSManager.isSuspended`, written on the main thread
+/// and read by `NotLoopingMonitor` on the loop's thread). With a nonmutating setter both reads and writes
+/// only read the wrapper, and `storage` (`UserDefaults` by default, which is thread-safe) synchronizes the value.
 @propertyWrapper struct Persisted<Value: Codable & Equatable> {
     var wrappedValue: Value {
         get { getValue() ?? initialValue }
-        set { setValue(newValue) }
+        nonmutating set { setValue(newValue) }
     }
 
     private func getValue() -> Value? {
@@ -14,7 +20,7 @@ import Foundation
         return storage.getValue(Value.self, forKey: key)
     }
 
-    private mutating func setValue(_ value: Value) {
+    private func setValue(_ value: Value) {
         lock?.lock()
         defer { lock?.unlock() }
         storage.setValue(value, forKey: key)

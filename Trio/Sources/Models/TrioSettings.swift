@@ -66,8 +66,12 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var maxProtein: Decimal = 250
     var confirmBolusFaster: Bool = false
     var showForecastWatch: Bool = false
+    var watchUsageMode: WatchUsageMode = .companion
     /// The watch’s own urgent low alarm sounds through Silent Mode.
     var useCriticalAlertsWatch: Bool = false
+    var uploadWatchReadingsToNightscout: Bool = false
+    /// The watch's battery in the Nightscout device status; off, as followers may see Nightscout.
+    var watchBatteryToNightscout: Bool = false
     var watchComplicationCornerValue: WatchComplicationValue = WatchComplicationDefaults.cornerValue
     var watchComplicationSecondaryValue: WatchComplicationValue = WatchComplicationDefaults.secondaryValue
     var watchComplicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
@@ -186,7 +190,7 @@ extension TrioSettings: Decodable {
         }
 
         if let cgmPluginIdentifier = try? container.decode(String.self, forKey: .cgmPluginIdentifier) {
-            settings.cgmPluginIdentifier = cgmPluginIdentifier
+            settings.cgmPluginIdentifier = DeviceCatalog.cgmIdentifier(forPersistedIdentifier: cgmPluginIdentifier)
         }
 
         if let uploadGlucose = try? container.decode(Bool.self, forKey: .uploadGlucose) {
@@ -345,8 +349,20 @@ extension TrioSettings: Decodable {
             settings.showForecastWatch = showForecastWatch
         }
 
+        if let watchUsageMode = try? container.decode(WatchUsageMode.self, forKey: .watchUsageMode) {
+            settings.watchUsageMode = watchUsageMode
+        }
+
         if let useCriticalAlertsWatch = try? container.decode(Bool.self, forKey: .useCriticalAlertsWatch) {
             settings.useCriticalAlertsWatch = useCriticalAlertsWatch
+        }
+
+        if let value = try? container.decode(Bool.self, forKey: .uploadWatchReadingsToNightscout) {
+            settings.uploadWatchReadingsToNightscout = value
+        }
+
+        if let watchBatteryToNightscout = try? container.decode(Bool.self, forKey: .watchBatteryToNightscout) {
+            settings.watchBatteryToNightscout = watchBatteryToNightscout
         }
 
         if let value = try? container.decode(WatchComplicationValue.self, forKey: .watchComplicationCornerValue) {

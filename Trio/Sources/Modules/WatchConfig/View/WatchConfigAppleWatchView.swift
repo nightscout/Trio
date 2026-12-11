@@ -101,6 +101,64 @@ struct WatchConfigAppleWatchView: BaseView {
                 headerText: String(localized: "Apple Watch Configuration")
             )
 
+            Section {
+                VStack {
+                    Picker(
+                        selection: $state.watchUsageMode,
+                        label: Text("Watch Usage Mode")
+                    ) {
+                        ForEach(WatchUsageMode.allCases) { selection in
+                            Text(selection.displayName).tag(selection)
+                        }
+                    }.padding(.top)
+
+                    HStack(alignment: .center) {
+                        Text(
+                            "Choose which actions can be started from the Apple Watch. See hint for more details."
+                        )
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .lineLimit(nil)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button(
+                            action: {
+                                hintLabel = String(localized: "Watch Usage Mode")
+                                selectedVerboseHint =
+                                    AnyView(
+                                        VStack(alignment: .leading, spacing: 10) {
+                                            Text(
+                                                "Choose which actions can be started from the Apple Watch. Actions the selected mode does not allow are hidden on the watch and rejected by Trio."
+                                            )
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                Text("Companion (Default):").bold()
+                                                Text("Bolus, carb and meal entries, overrides and temp targets.")
+                                            }
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                Text("Adjustments:").bold()
+                                                Text("Overrides and temp targets only. No bolus, carb or meal entries.")
+                                            }
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                Text("View:").bold()
+                                                Text(
+                                                    "No treatments, overrides or temp targets. Alerts can still be snoozed from the watch."
+                                                )
+                                            }
+                                        }
+                                    )
+                                shouldDisplayHint.toggle()
+                            },
+                            label: {
+                                HStack {
+                                    Image(systemName: "questionmark.circle").accessibilityLabel(Text("More information"))
+                                }
+                            }
+                        ).buttonStyle(BorderlessButtonStyle())
+                    }.padding(.top)
+                }.padding(.bottom)
+            }.settingsSearchTarget(label: String(localized: "Watch Usage Mode"))
+
             SettingInputSection(
                 decimalValue: $decimalPlaceholder,
                 booleanValue: $state.showForecastWatch,
@@ -141,6 +199,26 @@ struct WatchConfigAppleWatchView: BaseView {
                 )
             )
 
+            SettingInputSection(
+                decimalValue: $decimalPlaceholder,
+                booleanValue: $state.watchBatteryToNightscout,
+                shouldDisplayHint: $shouldDisplayHint,
+                selectedVerboseHint: Binding(
+                    get: { selectedVerboseHint },
+                    set: {
+                        selectedVerboseHint = $0.map { AnyView($0) }
+                        hintLabel = String(localized: "Watch Battery to Nightscout")
+                    }
+                ),
+                units: state.units,
+                type: .boolean,
+                label: String(localized: "Watch Battery to Nightscout"),
+                miniHint: String(localized: "Adds the watch’s battery to the device status Trio uploads"),
+                verboseHint: Text(
+                    "When this is on, the watch reports its battery level and charging to the iPhone, and Trio adds it to the device status it uploads to Nightscout, where followers such as LoopFollow can show it. Off by default: anyone who can see your Nightscout sees it too."
+                )
+            )
+
             if state.cgmSharesWithWatch {
                 Section(
                     header: Text("Glucose on the Watch"),
@@ -165,6 +243,15 @@ struct WatchConfigAppleWatchView: BaseView {
                             )
                         }
                         .foregroundStyle(Color.accentColor)
+                    }
+                ).listRowBackground(Color.chart)
+
+                Section(
+                    footer: Text(
+                        "When your iPhone stops getting readings, your watch sends its own readings to Nightscout, so your followers still see them.\n\nYour watch needs internet for this, through your iPhone, Wi-Fi or cellular. Without it, the watch sends the readings later, up to one day after they were taken."
+                    ),
+                    content: {
+                        Toggle("Upload Watch Readings to Nightscout", isOn: $state.uploadWatchReadingsToNightscout)
                     }
                 ).listRowBackground(Color.chart)
             }
