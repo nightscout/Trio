@@ -1,4 +1,5 @@
 import CoreData
+import LoopKit
 import SwiftUI
 
 struct PumpView: View {
@@ -8,6 +9,7 @@ struct PumpView: View {
     let activatedAtDate: Date?
     let timerDate: Date
     let pumpStatusHighlightMessage: String?
+    var pumpStatusHighlightState: DeviceStatusHighlightState?
     let battery: [OpenAPS_Battery]
     @Environment(\.colorScheme) var colorScheme
 
@@ -33,7 +35,17 @@ struct PumpView: View {
 
     var body: some View {
         if let pumpStatusHighlightMessage = pumpStatusHighlightMessage { // display message instead pump info
-            VStack(alignment: .center) {
+            VStack(alignment: .center, spacing: 4) {
+                switch pumpStatusHighlightState {
+                case .busy:
+                    ProgressView().controlSize(.regular)
+                case .critical:
+                    Image(systemName: "exclamationmark.octagon.fill")
+                        .imageScale(.large).foregroundStyle(Color.critical)
+                default:
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .imageScale(.large).foregroundStyle(Color.orange)
+                }
                 Text(pumpStatusHighlightMessage).font(.footnote).fontWeight(.bold)
                     .multilineTextAlignment(.center).frame(maxWidth: /*@START_MENU_TOKEN@*/ .infinity/*@END_MENU_TOKEN@*/)
             }.frame(width: 100)

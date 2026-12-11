@@ -32,7 +32,8 @@ enum CgmDisplayStatus {
 
     static func from(_ state: LoopKit.DeviceStatusHighlightState) -> CgmDisplayStatus {
         switch state {
-        case .normalCGM,
+        case .busy,
+             .normalCGM,
              .normalPump:
             return .normal
         case .warning:
