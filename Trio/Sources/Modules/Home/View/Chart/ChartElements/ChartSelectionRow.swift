@@ -102,6 +102,9 @@ struct ChartSelectionRow: View {
             row(font: .callout)
             row(font: .subheadline)
             row(font: .footnote)
+            // large text on a narrow iPhone
+            row(font: .footnote, spacing: 8).dynamicTypeSize(.large)
+            row(font: .caption2, spacing: 8).dynamicTypeSize(.large)
         }
         // Scrubbing changes these several times a second; animating them smears the digits.
         .animation(nil, value: selectedGlucose.date)
@@ -114,8 +117,8 @@ struct ChartSelectionRow: View {
     /// it shrinks to time and glucose instead of stretching the slot around them. The items
     /// are the plain strings — wide enough apart that a value growing a digit can't run into
     /// its neighbour's glyph, and no reserved width behind them.
-    @ViewBuilder private func row(font: Font) -> some View {
-        HStack(spacing: 12) {
+    @ViewBuilder private func row(font: Font, spacing: CGFloat = 12) -> some View {
+        HStack(spacing: spacing) {
             item(icon: "clock", tint: .secondary, value: Text(timeString))
 
             glucoseGroup

@@ -58,35 +58,35 @@ struct ForecastChart: View {
     /// The pills, and while the chart is scrubbed Home's readout for the selected point in
     /// their place. Both stay mounted and cross-fade on opacity, as Home's meal slot does.
     private var chartHeader: some View {
-        ZStack {
-            forecastChartLabels
-                .opacity(isReadoutVisible ? 0 : 1)
-                .accessibilityHidden(isReadoutVisible)
-
-            // Renders from the last resolved selection, which is not cleared on decay, so the
-            // row keeps its values while it fades out.
-            if let readoutDate,
-               let readoutGlucose = ChartSelectionLookup.glucose(at: readoutDate, in: state.glucoseFromPersistence)
-            {
-                ChartSelectionRow(
-                    selectedGlucose: readoutGlucose,
-                    determination: readoutDeterminationDate.flatMap {
-                        ChartSelectionLookup.determination(at: $0, in: state.chartDeterminations)
-                    },
-                    units: state.units,
-                    highGlucose: state.highGlucose,
-                    lowGlucose: state.lowGlucose,
-                    currentGlucoseTarget: state.currentBGTarget,
-                    glucoseColorScheme: state.glucoseColorScheme,
-                    isSmoothingEnabled: state.isSmoothingEnabled,
-                    isInTreatments: true
-                )
-                .opacity(isReadoutVisible ? 1 : 0)
-                .allowsHitTesting(false)
-                .accessibilityHidden(!isReadoutVisible)
+        forecastChartLabels
+            .opacity(isReadoutVisible ? 0 : 1)
+            .accessibilityHidden(isReadoutVisible)
+            // an overlay, so a readout wider than the card (large text) can't stretch the chart with it
+            .overlay {
+                // Renders from the last resolved selection, which is not cleared on decay, so the
+                // row keeps its values while it fades out.
+                if let readoutDate,
+                   let readoutGlucose = ChartSelectionLookup.glucose(at: readoutDate, in: state.glucoseFromPersistence)
+                {
+                    ChartSelectionRow(
+                        selectedGlucose: readoutGlucose,
+                        determination: readoutDeterminationDate.flatMap {
+                            ChartSelectionLookup.determination(at: $0, in: state.chartDeterminations)
+                        },
+                        units: state.units,
+                        highGlucose: state.highGlucose,
+                        lowGlucose: state.lowGlucose,
+                        currentGlucoseTarget: state.currentBGTarget,
+                        glucoseColorScheme: state.glucoseColorScheme,
+                        isSmoothingEnabled: state.isSmoothingEnabled,
+                        isInTreatments: true
+                    )
+                    .opacity(isReadoutVisible ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(!isReadoutVisible)
+                }
             }
-        }
-        .animation(ChartSelectionLookup.readoutFade, value: isReadoutVisible)
+            .animation(ChartSelectionLookup.readoutFade, value: isReadoutVisible)
     }
 
     /// Home's `updateChartReadout`, against this screen's data. Run as `.task(id: selection)`,
@@ -154,7 +154,18 @@ struct ForecastChart: View {
         }
     }
 
+    /// One type size smaller until the three pills fit side by side; with large text they would wrap.
     private var forecastChartLabels: some View {
+        ViewThatFits(in: .horizontal) {
+            forecastChartPills(font: .subheadline)
+            forecastChartPills(font: .footnote)
+            forecastChartPills(font: .subheadline).dynamicTypeSize(.large)
+            forecastChartPills(font: .caption).dynamicTypeSize(.large)
+            forecastChartPills(font: .caption2).dynamicTypeSize(.small)
+        }
+    }
+
+    private func forecastChartPills(font: Font) -> some View {
         let cobText = (Formatter.decimalFormatterWithTwoFractionDigits.string(
             from: NSNumber(value: state.cob)
         ) ?? "0") + String(localized: " g", comment: "gram of carbs")
@@ -164,7 +175,7 @@ struct ForecastChart: View {
                 Image(systemName: "syringe.fill")
                 Text(state.iob.formattedIOB() + String(localized: " U", comment: "Insulin unit"))
             }
-            .font(.subheadline)
+            .font(font)
             .foregroundStyle(.blue)
             .padding(8)
             .background {
@@ -181,7 +192,7 @@ struct ForecastChart: View {
                 Image(systemName: "fork.knife")
                 Text(cobText)
             }
-            .font(.subheadline)
+            .font(font)
             .foregroundStyle(.orange)
             .padding(8)
             .background {
@@ -198,16 +209,16 @@ struct ForecastChart: View {
                 Image(systemName: "arrow.right.circle")
 
                 if let simulatedDetermination = state.simulatedDetermination, let eventualBG = simulatedDetermination.eventualBG {
-                    eventualGlucoseBadge(for: eventualBG)
+                    eventualGlucoseBadge(for: eventualBG, font: font)
                 } else if let lastDetermination = state.determination.first, let eventualBG = lastDetermination.eventualBG {
-                    eventualGlucoseBadge(for: Int(truncating: eventualBG))
+                    eventualGlucoseBadge(for: Int(truncating: eventualBG), font: font)
                 } else {
                     (Text("---") + Text(" \(state.units.rawValue)").foregroundColor(.secondary))
-                        .font(.subheadline)
+                        .font(font)
                         .foregroundStyle(.primary)
                 }
             }
-            .font(.subheadline)
+            .font(font)
             .foregroundStyle(.primary)
             .padding(8)
             .background {
@@ -217,10 +228,10 @@ struct ForecastChart: View {
         }
     }
 
-    @ViewBuilder private func eventualGlucoseBadge(for eventualBG: Int) -> some View {
+    @ViewBuilder private func eventualGlucoseBadge(for eventualBG: Int, font: Font) -> some View {
         // one Text with a single space: an HStack put its default spacing between value and unit
         (Text(eventualBG.formatted(for: state.units)) + Text(" \(state.units.rawValue)").foregroundColor(.secondary))
-            .font(.subheadline)
+            .font(font)
             .foregroundStyle(.primary)
     }
 
