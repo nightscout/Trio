@@ -76,6 +76,8 @@ public struct TextFieldWithToolBar: View {
                 .keyboardType(keyboardType)
                 .toolbar {
                     if isFocused {
+                        // The bar inherits the field's environment. Each button resets the font, so a large
+                        // field font (the bolus tile's) doesn't enlarge the bar's icons.
                         ToolbarItemGroup(placement: .keyboard) {
                             Button(action: {
                                 localText = ""
@@ -85,16 +87,19 @@ public struct TextFieldWithToolBar: View {
                             }) {
                                 Image(systemName: "trash")
                             }
+                            .font(.body)
                             .accessibilityLabel(Text("Clear"))
 
                             if showArrows {
                                 Button(action: { previousTextField?() }) {
                                     Image(systemName: "chevron.up")
                                 }
+                                .font(.body)
                                 .accessibilityLabel(Text("Previous field"))
                                 Button(action: { nextTextField?() }) {
                                     Image(systemName: "chevron.down")
                                 }
+                                .font(.body)
                                 .accessibilityLabel(Text("Next field"))
                             }
 
@@ -104,6 +109,7 @@ public struct TextFieldWithToolBar: View {
                                 Button(action: { isFocused = false }) {
                                     Image(systemName: "keyboard.chevron.compact.down")
                                 }
+                                .font(.body)
                                 .accessibilityLabel(Text("Dismiss keyboard"))
                             }
                         }
@@ -338,15 +344,12 @@ public struct TextFieldWithToolBarString: UIViewRepresentable {
     var shouldBecomeFirstResponder: Bool = false
     var maxLength: Int? = nil
     var isDismissible: Bool = true
-    /// Called with `true` when editing begins and `false` when it ends.
-    var onEditingChanged: ((Bool) -> Void)? = nil
 
     public func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
         context.coordinator.textField = textField
         textField.inputAccessoryView = isDismissible ? createToolbar(for: textField, context: context) : nil
         textField.addTarget(context.coordinator, action: #selector(Coordinator.editingDidBegin), for: .editingDidBegin)
-        textField.addTarget(context.coordinator, action: #selector(Coordinator.editingDidEnd), for: .editingDidEnd)
         textField.delegate = context.coordinator
         textField.text = text
         textField.placeholder = placeholder
@@ -387,8 +390,6 @@ public struct TextFieldWithToolBarString: UIViewRepresentable {
     }
 
     public func updateUIView(_ textField: UITextField, context: Context) {
-        context.coordinator.parent = self
-
         if textField.text != text {
             textField.text = text
         }
@@ -431,11 +432,6 @@ public struct TextFieldWithToolBarString: UIViewRepresentable {
             DispatchQueue.main.async {
                 textField.moveCursorToEnd()
             }
-            parent.onEditingChanged?(true)
-        }
-
-        @objc fileprivate func editingDidEnd(_: UITextField) {
-            parent.onEditingChanged?(false)
         }
     }
 }

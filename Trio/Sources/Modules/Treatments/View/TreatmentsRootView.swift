@@ -10,6 +10,7 @@ extension Treatments {
             case carbs
             case fat
             case protein
+            case note
             case bolus
         }
 
@@ -23,8 +24,9 @@ extension Treatments {
         @State private var autofocus: Bool = true
         @State private var calculatorDetent = PresentationDetent.large
         @State private var pushed: Bool = false
-        /// While the note is being typed, it takes the whole Time / Note row.
-        @State private var isEditingNote = false
+        /// Follows the note's focus inside an animation, so the time slides out instead of snapping away
+        /// while the note takes the whole Time / Note row.
+        @State private var noteExpanded = false
         @State private var debounce: DispatchWorkItem?
         @State private var showFatProteinOrderBanner = false
 
@@ -247,18 +249,40 @@ extension Treatments {
                     Image(systemName: "square.and.pencil")
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
-                    TextFieldWithToolBarString(
-                        text: $state.note,
-                        placeholder: String(localized: "Note..."),
-                        textAlignment: .left,
-                        maxLength: 25,
-                        onEditingChanged: { editing in
-                            withAnimation(.snappy) { isEditingNote = editing }
+                    // A SwiftUI field rather than TextFieldWithToolBarString, so the note can join the
+                    // focus navigation and get the same keyboard bar as the number fields.
+                    TextField(String(localized: "Note..."), text: $state.note)
+                        .focused($focusedField, equals: .note)
+                        .onChange(of: state.note) { _, note in
+                            if note.count > Self.noteMaxLength { state.note = String(note.prefix(Self.noteMaxLength)) }
                         }
-                    )
+                        // the same keyboard bar as the number fields: clear, previous / next field, dismiss
+                        .toolbar {
+                            if focusedField == .note {
+                                ToolbarItemGroup(placement: .keyboard) {
+                                    Button { state.note = "" } label: { Image(systemName: "trash") }
+                                        .accessibilityLabel(Text("Clear"))
+                                    Button { focusedField = previousField(from: .note) } label: {
+                                        Image(systemName: "chevron.up")
+                                    }
+                                    .accessibilityLabel(Text("Previous field"))
+                                    Button { focusedField = nextField(from: .note) } label: {
+                                        Image(systemName: "chevron.down")
+                                    }
+                                    .accessibilityLabel(Text("Next field"))
+                                    Spacer()
+                                    Button { focusedField = nil } label: {
+                                        Image(systemName: "keyboard.chevron.compact.down")
+                                    }
+                                    .accessibilityLabel(Text("Dismiss keyboard"))
+                                }
+                            }
+                        }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .note }
 
-                if !isEditingNote {
+                if !noteExpanded {
                     Divider().frame(height: 22)
 
                     timeControls
@@ -266,7 +290,15 @@ extension Treatments {
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
+            .onChange(of: focusedField) { _, field in
+                let expanded = field == .note
+                if expanded != noteExpanded {
+                    withAnimation(.snappy) { noteExpanded = expanded }
+                }
+            }
         }
+
+        private static let noteMaxLength = 25
 
         @ViewBuilder private var timeControls: some View {
             HStack(spacing: 6) {
@@ -339,9 +371,11 @@ extension Treatments {
             case .fat:
                 return .protein
             case .protein:
-                return .bolus
+                return .note
             case .carbs:
-                return showFPU ? .fat : .bolus
+                return showFPU ? .fat : .note
+            case .note:
+                return .bolus
             case .bolus:
                 return .carbs
             }
@@ -358,8 +392,10 @@ extension Treatments {
                 return .fat
             case .carbs:
                 return .bolus
-            case .bolus:
+            case .note:
                 return showFPU ? .protein : .carbs
+            case .bolus:
+                return .note
             }
         }
 
@@ -602,6 +638,7 @@ extension Treatments {
                                 }
 
                                 timeAndNoteRow()
+                                    .id(FocusedField.note)
                             }.listRowBackground(Color.chart)
 
                             Section {
