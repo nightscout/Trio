@@ -15,6 +15,8 @@ extension Treatments {
         }
 
         @FocusState private var focusedField: FocusedField?
+        /// Amount and unit in the Carbs, Fat and Protein rows: 19 pt, 2 above body, scaled with Dynamic Type like body.
+        @ScaledMetric(relativeTo: .body) private var nutrientInputSize: CGFloat = 19
 
         let resolver: Resolver
 
@@ -132,7 +134,7 @@ extension Treatments {
                 .onTapGesture { focusedField = .protein }
             }
             // amount and unit as in the carbs row; the labels stay body
-            .font(.title3)
+            .font(.system(size: nutrientInputSize))
         }
 
         private var reminderMinutesBinding: Binding<Int> {
@@ -401,8 +403,8 @@ extension Treatments {
                     handleDebouncedInput()
                 }
             }
-            // amount and unit 3 pt above body (title3 is 20 pt at the default size); the label stays body
-            .font(.title3)
+            // amount and unit 2 pt above body (see nutrientInputSize); the label stays body
+            .font(.system(size: nutrientInputSize))
             // tapping anywhere on the row, label included, focuses the field
             .contentShape(Rectangle())
             .onTapGesture { focusedField = .carbs }
