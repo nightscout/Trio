@@ -29,6 +29,11 @@ extension Treatments {
         /// Follows the note's focus inside an animation, so the time slides out instead of snapping away
         /// while the note takes the whole Time / Note row.
         @State private var noteExpanded = false
+        /// Widths of the Time / Note row and of the time element in it: they decide whether the two sit side by side.
+        @State private var noteRowWidth: CGFloat = 0
+        @State private var timeControlsWidth: CGFloat = 0
+        /// The room the note keeps next to the time; with less, the time goes under the note.
+        @ScaledMetric(relativeTo: .body) private var noteMinWidth: CGFloat = 140
         @State private var debounce: DispatchWorkItem?
         @State private var showFatProteinOrderBanner = false
 
@@ -249,9 +254,18 @@ extension Treatments {
         }
 
         /// Time and note share one row. The note starts compact next to the time; while it is being typed it
-        /// takes the whole row, and the time comes back when editing ends.
+        /// takes the whole row, and the time comes back when editing ends. Where the row is too narrow for both,
+        /// the time sits under the note instead.
         @ViewBuilder private func timeAndNoteRow() -> some View {
-            HStack(spacing: 10) {
+            // Side by side while the note keeps `noteMinWidth` next to the time. On narrower rows (iPhone mini
+            // and SE, larger text, a custom time with its steppers) the time goes under the note, as the External
+            // Insulin / Remind Me to Eat checkboxes do. AnyLayout keeps the note field's identity, so switching
+            // doesn't end an edit.
+            let stacked = noteRowWidth > 0 && noteMinWidth + 21 + timeControlsWidth > noteRowWidth
+            let layout = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 HStack(spacing: 6) {
                     Image(systemName: "square.and.pencil")
                         .foregroundStyle(.secondary)
@@ -289,14 +303,23 @@ extension Treatments {
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = .note }
 
-                if !noteExpanded {
+                if stacked {
+                    // under the note there is room for both, so the time stays while the note is typed
+                    timeControls
+                        .fixedSize()
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { timeControlsWidth = $0 }
+                } else if !noteExpanded {
                     Divider().frame(height: 22)
 
                     timeControls
                         .fixedSize()
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { timeControlsWidth = $0 }
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { noteRowWidth = $0 }
+            .animation(.snappy, value: stacked)
             .onChange(of: focusedField) { _, field in
                 let expanded = field == .note
                 if expanded != noteExpanded {
