@@ -131,6 +131,8 @@ extension Treatments {
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = .protein }
             }
+            // same size as the carbs row
+            .font(.title3)
         }
 
         private var reminderMinutesBinding: Binding<Int> {
@@ -399,6 +401,8 @@ extension Treatments {
                     handleDebouncedInput()
                 }
             }
+            // label, amount and unit 3 pt above body (title3 is 20 pt at the default size), scaling together
+            .font(.title3)
             // tapping anywhere on the row, label included, focuses the field
             .contentShape(Rectangle())
             .onTapGesture { focusedField = .carbs }
