@@ -168,28 +168,8 @@ struct ForecastChart: View {
         .chartXScale(domain: startMarker ... endMarker)
         .chartYAxis { forecastChartYAxis }
         .chartYScale(domain: state.units == .mgdL ? 0 ... maxGlucoseMgDl : 0.asMmolL ... maxGlucoseMgDl.asMmolL)
-        .chartLegend {
-            if state.forecastDisplayType == ForecastDisplayType.lines {
-                HStack(spacing: 10) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "circle.fill").foregroundStyle(Color.insulin)
-                        Text(String(localized: "IOB")).foregroundStyle(Color.secondary)
-                    }
-                    HStack(spacing: 4) {
-                        Image(systemName: "circle.fill").foregroundStyle(Color.uam)
-                        Text(String(localized: "UAM")).foregroundStyle(Color.secondary)
-                    }
-                    HStack(spacing: 4) {
-                        Image(systemName: "circle.fill").foregroundStyle(Color.zt)
-                        Text(String(localized: "ZT")).foregroundStyle(Color.secondary)
-                    }
-                    HStack(spacing: 4) {
-                        Image(systemName: "circle.fill").foregroundStyle(Color.orange)
-                        Text(String(localized: "COB")).foregroundStyle(Color.secondary)
-                    }
-                }.font(.caption2)
-            }
-        }
+        // no legend under the chart; hidden rather than left out, or the style scale below would add one automatically
+        .chartLegend(.hidden)
         .chartForegroundStyleScale([
             "iob": Color.insulin,
             "uam": Color.uam,
