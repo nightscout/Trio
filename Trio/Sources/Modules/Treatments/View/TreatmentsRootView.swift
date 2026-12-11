@@ -304,6 +304,8 @@ extension Treatments {
                 .onTapGesture { focusedField = .note }
 
                 if stacked {
+                    // a line between them, as between the rows of the card
+                    Divider()
                     // under the note there is room for both, so the time stays while the note is typed
                     timeControls
                         .fixedSize()
