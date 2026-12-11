@@ -58,7 +58,20 @@ import Testing
             ("LibreLoopCGMManager", "sensorExpiry.warning2h"),
             ("LibreLoopCGMManager", "sensorExpiry.sessionEnded"),
             ("LibreLoopCGMManager", "sensorAttention"),
-            ("trio.aps", "glucoseDataStale")
+            // G7 matches LibreLoop row for row: every CGM lifecycle alert is
+            // .timeSensitive. Not .critical — once readings stop,
+            // loop.notActive escalates on its own; and not .active, the same
+            // escalation the catalog applies to LibreLoop's 24h warning.
+            ("G7CGMManager", "sensorExpiringSoon"),
+            ("G7CGMManager", "sensorExpiringImminently"),
+            ("G7CGMManager", "sensorFailed"),
+            ("G7CGMManager", "sensorExpired"),
+            ("G7CGMManager", "sessionEnded"),
+            ("G7CGMManager", "connectionRefused"),
+            ("G7CGMManager", "signalLoss"),
+            ("trio.aps", "glucoseDataStale"),
+            ("trio.therapyProfiles", "scheduledSwitch.pending"),
+            ("trio.therapyProfiles", "scheduledSwitch.failed")
         ]
     ) func timeSensitiveEntries(manager: String, alertID: String) {
         #expect(AlertCatalogRegistry.lookup(id(manager, alertID))?.interruptionLevel == .timeSensitive)
@@ -72,7 +85,8 @@ import Testing
             ("Omni", "userPodExpiration"),
             ("Dana", "basalCompare"),
             ("Medtrum", "com.nightscout.medtrumkit.patch-expired"),
-            ("trio.aps", "algorithmError")
+            ("trio.aps", "algorithmError"),
+            ("trio.therapyProfiles", "scheduledSwitch.done")
         ]
     ) func activeEntries(manager: String, alertID: String) {
         #expect(AlertCatalogRegistry.lookup(id(manager, alertID))?.interruptionLevel == .active)
@@ -164,6 +178,55 @@ import Testing
         #expect(AlertCatalogRegistry.lookup(id("LibreLoopCGMManager", "reconnectNeedsReScan"))?.category == "Connectivity")
     }
 
+    // MARK: - I2: Dexcom G7 lifecycle entries
+
+    /// The plugin issues these without a sound, so a missing entry is what
+    /// turns a sensor alert into a silent banner. The catalog is the tier
+    /// source, so these levels — not the plugin's own — are what the user
+    /// gets, and they must stay equal to the LibreLoop rows above.
+    @Test(
+        "G7 lifecycle entries map to CGM-side concepts",
+        arguments: [
+            ("sensorExpiringSoon", Alert.CatalogConcept.cgmExpiringSoon),
+            ("sensorExpiringImminently", Alert.CatalogConcept.cgmExpiringSoon),
+            ("sensorExpired", Alert.CatalogConcept.cgmExpired),
+            ("sessionEnded", Alert.CatalogConcept.cgmExpired),
+            ("sensorFailed", Alert.CatalogConcept.cgmReplacementNeeded),
+            ("connectionRefused", Alert.CatalogConcept.cgmReconnectNeeded),
+            ("signalLoss", Alert.CatalogConcept.cgmReconnectNeeded)
+        ]
+    ) func g7Concepts(alertID: String, expected: Alert.CatalogConcept) {
+        #expect(AlertCatalogRegistry.lookup(id("G7CGMManager", alertID))?.concept == expected)
+    }
+
+    @Test(
+        "G7 lifecycle entries are categorized Sensor or Connectivity",
+        arguments: [
+            ("sensorExpiringSoon", "Sensor"),
+            ("sensorExpiringImminently", "Sensor"),
+            ("sensorExpired", "Sensor"),
+            ("sessionEnded", "Sensor"),
+            ("sensorFailed", "Sensor"),
+            ("connectionRefused", "Connectivity"),
+            ("signalLoss", "Connectivity")
+        ]
+    ) func g7Categories(alertID: String, expected: String) {
+        #expect(AlertCatalogRegistry.lookup(id("G7CGMManager", alertID))?.category == expected)
+    }
+
+    /// Every case of `G7LifecycleAlert` is catalogued. The raw values are
+    /// duplicated here because the enum is internal to the plugin; if one is
+    /// renamed upstream this fails rather than going quietly silent.
+    @Test("every G7 lifecycle alert has an entry") func g7EntriesAreComplete() {
+        let allCases = [
+            "sensorExpiringSoon", "sensorExpiringImminently", "sensorExpired",
+            "sessionEnded", "sensorFailed", "signalLoss", "connectionRefused"
+        ]
+        for alertID in allCases {
+            #expect(AlertCatalogRegistry.lookup(id("G7CGMManager", alertID)) != nil)
+        }
+    }
+
     // MARK: - J: Trio-internal Algorithm entries
 
     @Test(
@@ -181,5 +244,27 @@ import Testing
         for alertID in ["loop.notActive", "algorithmError", "glucoseDataStale"] {
             #expect(AlertCatalogRegistry.lookup(id("trio.aps", alertID))?.category == "Algorithm")
         }
+    }
+
+    @Test("Tidepool re-login alert is a Normal-tier Services entry") func tidepoolLoginEntry() {
+        let entry = AlertCatalogRegistry.lookup(id("TidepoolService", "authentication-needed"))
+        #expect(entry?.interruptionLevel == .active)
+        #expect(entry?.category == "Services")
+        #expect(entry?.concept == .tidepoolLoginRequired)
+    }
+
+    // MARK: - K: Trio-internal Profiles entries
+
+    @Test(
+        "Profile alert entries map to Profiles concepts",
+        arguments: [
+            ("scheduledSwitch.pending", Alert.CatalogConcept.scheduledProfileSwitchNotDone),
+            ("scheduledSwitch.failed", Alert.CatalogConcept.scheduledProfileSwitchNotDone),
+            ("scheduledSwitch.done", Alert.CatalogConcept.profileSwitched),
+            ("profilesNotActivatable", Alert.CatalogConcept.profilesNotActivatable)
+        ]
+    ) func trioProfileConcepts(alertID: String, expected: Alert.CatalogConcept) {
+        #expect(AlertCatalogRegistry.lookup(id("trio.therapyProfiles", alertID))?.concept == expected)
+        #expect(AlertCatalogRegistry.lookup(id("trio.therapyProfiles", alertID))?.category == "Profiles")
     }
 }

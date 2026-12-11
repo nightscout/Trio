@@ -6,15 +6,7 @@ import Testing
 @Suite("Container Resolution Tests", .serialized) struct ContainerResolutionTests {
     private static func makeResolver() async throws -> Resolver {
         let coreDataStack = try await CoreDataStack.createForTests()
-        return Assembler([
-            StorageAssembly(),
-            ServiceAssembly(),
-            APSAssembly(),
-            NetworkAssembly(),
-            UIAssembly(),
-            SecurityAssembly(),
-            TestAssembly(testContext: coreDataStack.newTaskContext())
-        ]).resolver
+        return await TrioApp.makeResolver(adding: [TestAssembly(testContext: coreDataStack.newTaskContext())])
     }
 
     @Test("Every eagerly loaded service resolves") func testEagerServiceGraph() async throws {
@@ -36,6 +28,7 @@ import Testing
         #expect(resolver.resolve(PluginManager.self) != nil)
         #expect(resolver.resolve(AlertPermissionsChecker.self) != nil)
         #expect(resolver.resolve(IOBService.self) != nil)
+        #expect(resolver.resolve(CarbEntryMutationService.self) != nil)
         #expect(resolver.resolve(GlucoseAlertCoordinator.self) != nil)
         #expect(resolver.resolve(NotLoopingMonitor.self) != nil)
         #expect(resolver.resolve(TrioAlertManager.self) != nil)
@@ -50,9 +43,31 @@ import Testing
         #expect(resolver.resolve(TrioRemoteControl.self) != nil)
         #expect(resolver.resolve(TelemetryClient.self) != nil)
         #expect(resolver.resolve(TelemetryAttestor.self) != nil)
+        #expect(resolver.resolve(TherapyProfileManager.self) != nil)
 
         // Container scope must return the same instance on every resolve
         #expect(resolver.resolve(TrioRemoteControl.self) === resolver.resolve(TrioRemoteControl.self))
         #expect(resolver.resolve(TelemetryClient.self) === resolver.resolve(TelemetryClient.self))
+        #expect(resolver.resolve(TherapyProfileManager.self) === resolver.resolve(TherapyProfileManager.self))
+        #expect(
+            resolver.resolve(CarbEntryMutationService.self) as AnyObject ===
+                resolver.resolve(CarbEntryMutationService.self) as AnyObject
+        )
+    }
+
+    @Test(
+        "Factories receive the synchronized resolver, so stored resolvers are locked"
+    ) @MainActor func testFactoriesReceiveSynchronizedResolver() throws {
+        let resolver = TrioApp.makeResolver(adding: [FactoryResolverProbe()])
+        let factoryResolver = try #require(resolver.resolve(Resolver.self, name: "factoryResolver"))
+        #expect(factoryResolver as AnyObject === resolver as AnyObject)
+    }
+}
+
+/// Hands back the resolver Swinject passes to factories as `r`
+private final class FactoryResolverProbe: Assembly {
+    func assemble(container: Container) {
+        // transient: a cached instance would be the container stored inside itself (retain cycle)
+        container.register(Resolver.self, name: "factoryResolver") { r in r }.inObjectScope(.transient)
     }
 }

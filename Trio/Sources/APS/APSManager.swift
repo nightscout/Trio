@@ -13,7 +13,8 @@ protocol APSManager {
     /// usual dwell threshold — when the user explicitly asks for a loop,
     /// they want feedback even if the underlying error is "transient".
     func markNextLoopUserInitiated()
-    func enactBolus(amount: Double, isSMB: Bool, callback: ((Bool, String) -> Void)?) async
+    /// Reports whether the bolus was enacted, failed, or may have been delivered.
+    func enactBolus(amount: Double, isSMB: Bool, completion: ((BolusEnactmentResult) -> Void)?) async
     var pumpManager: PumpManagerUI? { get set }
     var bluetoothManager: BluetoothStateManager? { get }
     var pumpDisplayState: CurrentValueSubject<PumpDisplayState?, Never> { get }
@@ -25,9 +26,7 @@ protocol APSManager {
     var pumpExpiresAtDate: CurrentValueSubject<Date?, Never> { get }
     var pumpActivatedAtDate: CurrentValueSubject<Date?, Never> { get }
     var isManualTempBasal: Bool { get }
-    var isScheduledBasal: Bool? { get }
     var isSuspended: Bool { get }
-    func determineBasal() async throws
     /// Runs a determination outside the loop, after a treatment or adjustment changed what the
     /// algorithm reads. Waits for a loop in flight to finish first, since that loop determined
     /// before the change landed. Concurrent calls collapse into the one already running. Algorithm
@@ -42,6 +41,48 @@ protocol APSManager {
     var lastError: CurrentValueSubject<Error?, Never> { get }
     func cancelBolus(_ callback: ((Bool, String) -> Void)?) async
     var iobFileDidUpdate: PassthroughSubject<Void, Never> { get }
+}
+
+extension APSManager {
+    /// `enactBolus(amount:isSMB:completion:)`, reporting success and the message.
+    func enactBolus(amount: Double, isSMB: Bool, callback: ((Bool, String) -> Void)?) async {
+        await enactBolus(amount: amount, isSMB: isSMB) { (result: BolusEnactmentResult) in
+            callback?(result.isSuccess, result.message)
+        }
+    }
+}
+
+enum BolusEnactmentResult {
+    case enacted(message: String)
+    /// Nothing was delivered. `error` is the pump's error when the pump refused the bolus.
+    case failed(message: String, error: Error?)
+    /// The command was sent to the pump without a confirmation; the bolus may have been delivered.
+    case uncertainDelivery(message: String, error: Error)
+
+    var isSuccess: Bool {
+        if case .enacted = self { return true }
+        return false
+    }
+
+    var message: String {
+        switch self {
+        case let .enacted(message),
+             let .failed(message, _),
+             let .uncertainDelivery(message, _):
+            return message
+        }
+    }
+
+    /// The result of a bolus that threw `error`.
+    static func failure(message: String, error: Error) -> BolusEnactmentResult {
+        if case PumpManagerError.uncertainDelivery = error {
+            return .uncertainDelivery(message: message, error: error)
+        }
+        if case let APSError.pumpError(pumpError) = error, case PumpManagerError.uncertainDelivery = pumpError {
+            return .uncertainDelivery(message: message, error: error)
+        }
+        return .failed(message: message, error: error)
+    }
 }
 
 /// Notified after a bolus-related failure so observing UI (e.g. the
@@ -122,10 +163,10 @@ private actor LoopGuard {
 
 final class BaseAPSManager: APSManager, Injectable {
     private let processQueue = DispatchQueue(label: "BaseAPSManager.processQueue")
+    private let therapyProfileManagerLock = NSLock()
+    private var resolvedTherapyProfileManager: TherapyProfileManager?
     @Injected() private var storage: FileStorage!
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
-    @Injected() private var alertHistoryStorage: AlertHistoryStorage!
-    @Injected() private var tempTargetsStorage: TempTargetsStorage!
     @Injected() private var carbsStorage: CarbsStorage!
     @Injected() private var glucoseStorage: GlucoseStorage!
     @Injected() private var determinationStorage: DeterminationStorage!
@@ -153,16 +194,20 @@ final class BaseAPSManager: APSManager, Injectable {
     /// `processQueue`) all serialize through one queue
     private var bolusReporter: DoseProgressReporter?
 
+    /// Set when the user adds a pump; the app's launch sets the pump on the device data manager.
     var pumpManager: PumpManagerUI? {
         get { deviceDataManager.pumpManager }
-        set { deviceDataManager.pumpManager = newValue }
+        set {
+            deviceDataManager.pumpManager = newValue
+            if newValue != nil {
+                therapyProfileManager?.alertProfilesNotActivatableWithPump()
+            }
+        }
     }
 
     var bluetoothManager: BluetoothStateManager? { deviceDataManager.bluetoothManager }
 
     @Persisted(key: "isManualTempBasal") var isManualTempBasal: Bool = false
-
-    @Persisted(key: "isScheduledBasal") var isScheduledBasal: Bool? = false
 
     @Persisted(key: "isSuspended") var isSuspended: Bool = false
 
@@ -194,6 +239,16 @@ final class BaseAPSManager: APSManager, Injectable {
         set { settingsManager.settings = newValue }
     }
 
+    /// The profile manager depends on this manager, so it is resolved on first use instead of injected.
+    private var therapyProfileManager: TherapyProfileManager? {
+        therapyProfileManagerLock.lock()
+        defer { therapyProfileManagerLock.unlock() }
+        if resolvedTherapyProfileManager == nil {
+            resolvedTherapyProfileManager = TrioApp.resolver.resolve(TherapyProfileManager.self)
+        }
+        return resolvedTherapyProfileManager
+    }
+
     init(resolver: Resolver) {
         injectServices(resolver)
         openAPS = OpenAPS(storage: storage, tddStorage: tddStorage, glucoseStorage: glucoseStorage, carbsStorage: carbsStorage)
@@ -215,10 +270,7 @@ final class BaseAPSManager: APSManager, Injectable {
                     do {
                         try await openAPS.createProfiles(for: self.settingsManager.settings.dosingMode)
                     } catch {
-                        debug(
-                            .apsManager,
-                            "\(DebuggingIdentifiers.failed) Error creating profiles: \(error)"
-                        )
+                        warning(.algorithm, "Creating profiles after unit conversion failed", error: error)
                     }
                 }
             }
@@ -249,15 +301,6 @@ final class BaseAPSManager: APSManager, Injectable {
                 case .noBolus:
                     self?.clearBolusReporter()
                 }
-            }
-            .store(in: &lifetime)
-
-        // The following three publishers update `@Persisted` properties that
-        // are also read from the main thread (UI bindings)
-        deviceDataManager.scheduledBasal
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] scheduledBasal in
-                self?.isScheduledBasal = scheduledBasal
             }
             .store(in: &lifetime)
 
@@ -307,9 +350,12 @@ final class BaseAPSManager: APSManager, Injectable {
             // activation sheet, closing the sheet (reported by tester during
             // O5 pairing).
             guard self.pumpManager != nil else {
-                debug(.apsManager, "No pump manager — skipping loop attempt")
+                debug(.loop, "Loop skipped: no pump configured")
                 return
             }
+
+            // Before the loop starts, so the loop doses with the new profile.
+            await self.therapyProfileManager?.runDueScheduledSwitch()
 
             // Atomic check-and-set via actor — eliminates the race between
             // checking isLooping.value and sending isLooping(true).
@@ -318,7 +364,7 @@ final class BaseAPSManager: APSManager, Injectable {
                 lastLoopDate: lastLoopDate,
                 lastLoopStartDate: lastLoopStartDate
             ) else {
-                debug(.apsManager, "Loop skipped (already running or too soon)")
+                debug(.loop, "Loop skipped: already running or too soon")
                 return
             }
 
@@ -340,6 +386,7 @@ final class BaseAPSManager: APSManager, Injectable {
             }
 
             isLooping.send(true)
+            info(.loop, "Loop started, mode \(settings.dosingMode.rawValue)\(userInitiated ? ", requested by user" : "")")
 
             let loopStartDate = Date()
             lastLoopStartDate = loopStartDate
@@ -352,19 +399,18 @@ final class BaseAPSManager: APSManager, Injectable {
             )
 
             do {
-                try await executeLoop(loopStatRecord: &loopStatRecord)
+                let enacted = try await executeLoop(loopStatRecord: &loopStatRecord)
                 requestNightscoutUpload(
-                    [.carbs, .pumpHistory, .overrides, .tempTargets],
+                    [.carbs, .pumpHistory, .overrides, .tempTargets, .profiles],
                     source: "APSManager"
                 )
-                await finalizeLoop(loopStatRecord: loopStatRecord)
+                await finalizeLoop(enacted: enacted, loopStatRecord: loopStatRecord)
             } catch {
                 let endDate = Date()
                 loopStatRecord.end = endDate
                 loopStatRecord.duration = roundDouble((endDate - loopStatRecord.start).timeInterval / 60, 2)
                 loopStatRecord.loopStatus = error.localizedDescription
                 await finalizeLoop(error: error, loopStatRecord: loopStatRecord)
-                debug(.apsManager, "\(DebuggingIdentifiers.failed) Failed to complete Loop: \(error)")
             }
 
             // End the background task
@@ -375,18 +421,21 @@ final class BaseAPSManager: APSManager, Injectable {
         }
     }
 
-    private func executeLoop(loopStatRecord: inout LoopStats) async throws {
+    /// Returns whether the determination was enacted.
+    private func executeLoop(loopStatRecord: inout LoopStats) async throws -> Bool {
         try await determineBasal()
 
         // Closed loop: also enact the determination.
+        var enacted = false
         if settings.dosingMode.automation != .off {
-            try await enactDetermination()
+            enacted = try await enactDetermination()
         }
 
         let endDate = Date()
         loopStatRecord.end = endDate
         loopStatRecord.duration = roundDouble((endDate - loopStatRecord.start).timeInterval / 60, 2)
         loopStatRecord.loopStatus = "Success"
+        return enacted
     }
 
     private func calculateLoopInterval(loopStartDate: Date) async -> Double? {
@@ -410,21 +459,21 @@ final class BaseAPSManager: APSManager, Injectable {
                 return nil
             }
         } catch {
-            debugPrint("\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to fetch the last loop with error: \(error)")
+            warning(.storage, "Fetching the last loop for its interval failed", error: error)
             return nil
         }
     }
 
     /// Single exit point for loop — replaces the old `loopCompleted()`.
-    private func finalizeLoop(error: Error? = nil, loopStatRecord: LoopStats) async {
+    private func finalizeLoop(error: Error? = nil, enacted: Bool = false, loopStatRecord: LoopStats) async {
         await loopGuard.finish()
         isLooping.send(false)
 
         if let error = error {
-            warning(.apsManager, "Loop failed with error: \(error)")
+            warning(.loop, "Loop failed", error: error)
             processError(error)
         } else {
-            debug(.apsManager, "Loop succeeded")
+            info(.loop, "Loop finished in \(String(format: "%.1f", Date().timeIntervalSince(loopStatRecord.start))) s")
             lastLoopDate = Date()
             lastError.send(nil)
             transientCategoryFirstSeen.removeAll()
@@ -434,7 +483,7 @@ final class BaseAPSManager: APSManager, Injectable {
         loopStats(loopStatRecord: loopStatRecord)
 
         if settings.dosingMode.automation != .off {
-            await reportEnacted(wasEnacted: error == nil)
+            await reportEnacted(wasEnacted: error == nil && enacted)
         }
     }
 
@@ -452,15 +501,10 @@ final class BaseAPSManager: APSManager, Injectable {
             return APSError.invalidPumpState(message: String(localized: "Pump suspended"))
         }
 
-        let reservoir = storage.retrieve(OpenAPS.Monitor.reservoir, as: Decimal.self) ?? 100
-        guard reservoir >= 0 else {
-            return APSError.invalidPumpState(message: String(localized: "Reservoir is empty"))
-        }
-
         return nil
     }
 
-    func autosense() async throws -> Bool {
+    private func autosense() async throws -> Bool {
         guard let autosense = await storage.retrieveAsync(OpenAPS.Settings.autosense, as: Autosens.self),
               (autosense.timestamp ?? .distantPast).addingTimeInterval(30.minutes.timeInterval) > Date()
         else {
@@ -490,9 +534,7 @@ final class BaseAPSManager: APSManager, Injectable {
         await tddStorage.storeTDD(tddResult)
     }
 
-    func determineBasal() async throws {
-        debug(.apsManager, "Start determine basal")
-
+    private func determineBasal() async throws {
         try await calculateAndStoreTDD()
 
         var invalidGlucoseError: String?
@@ -512,12 +554,12 @@ final class BaseAPSManager: APSManager, Injectable {
                     fetchLimit: 6
                 )
             } catch {
-                debug(.apsManager, "Failed to fetch glucose for validation: \(error)")
+                warning(.loop, "Fetching glucose for validation failed", error: error)
                 return false
             }
 
             guard glucose.count > 2 else {
-                debug(.apsManager, "Not enough glucose data")
+                debug(.loop, "Glucose check failed: \(glucose.count) readings in the last hour, need 3")
                 invalidGlucoseError =
                     String(
                         localized: "Not enough glucose data. You need at least three glucose readings in the last six hours to run the algorithm."
@@ -527,12 +569,13 @@ final class BaseAPSManager: APSManager, Injectable {
 
             let dateOfLastGlucose = glucose.first?.date
             guard dateOfLastGlucose ?? Date() >= Date().addingTimeInterval(-12.minutes.timeInterval) else {
-                debug(.apsManager, "Glucose data is stale")
+                debug(.loop, "Glucose check failed: latest reading older than 12 min")
                 invalidGlucoseError =
                     String(localized: "Glucose data is stale. The most recent glucose reading is from more than 12 minutes ago.")
                 return false
             }
 
+            info(.loop, "Glucose ready: BG \(glucose.first?.glucose ?? 0) mg/dL, \(glucose.count) recent readings")
             return true
         }
 
@@ -558,6 +601,10 @@ final class BaseAPSManager: APSManager, Injectable {
             }
 
             if let determination = determination {
+                info(
+                    .loop,
+                    "Determination: eventual BG \(determination.eventualBG.map { "\($0) mg/dL" } ?? "none"), temp basal \(determination.rate.map { "\($0) U/h for \(determination.duration ?? 0) min" } ?? "none"), SMB \(determination.units ?? 0) U"
+                )
                 // Capture weak self in closure
                 await MainActor.run { [weak self] in
                     guard let self else { return }
@@ -584,7 +631,7 @@ final class BaseAPSManager: APSManager, Injectable {
     func determineBasalSync() async throws {
         await loopGuard.waitForLoop()
         guard await loopGuard.tryStartStandaloneDetermination() else {
-            debug(.apsManager, "Standalone determination skipped: one is already running")
+            debug(.loop, "Standalone determination skipped: one is already running")
             return
         }
         do {
@@ -615,9 +662,7 @@ final class BaseAPSManager: APSManager, Injectable {
                 simulation: true
             )
         } catch {
-            debugPrint(
-                "\(DebuggingIdentifiers.failed) \(#file) \(#function) Error occurred in simulateDetermineBasal: \(error)"
-            )
+            warning(.algorithm, "Simulated determination failed", error: error)
             return nil
         }
     }
@@ -636,12 +681,16 @@ final class BaseAPSManager: APSManager, Injectable {
         return min(rounded, maxBolus)
     }
 
-    func enactBolus(amount: Double, isSMB: Bool, callback: ((Bool, String) -> Void)?) async {
-        if amount <= 0 {
+    func enactBolus(amount: Double, isSMB: Bool, completion: ((BolusEnactmentResult) -> Void)?) async {
+        // Answer every caller: a silent return here left the watch waiting on "Processing…" forever
+        guard amount > 0 else {
+            warning(.bolus, "Bolus of \(amount) U not enacted, amount must be above 0")
+            completion?(.failed(message: Self.invalidBolusAmountMessage, error: nil))
             return
         }
 
         if let error = verifyStatus() {
+            warning(.bolus, "Bolus of \(amount) U not enacted", error: error)
             processError(error)
             // Capture broadcaster and queue before async context
             let broadcaster = self.broadcaster
@@ -650,42 +699,53 @@ final class BaseAPSManager: APSManager, Injectable {
                     $0.bolusDidFail()
                 }
             }
-            callback?(false, String(localized: "Error! Failed to enact bolus.", comment: "Error message for enacting a bolus"))
+            completion?(.failed(
+                message: String(localized: "Error! Failed to enact bolus.", comment: "Error message for enacting a bolus"),
+                error: nil
+            ))
             return
         }
 
         guard let pump = pumpManager else {
-            callback?(false, String(localized: "Error! Failed to enact bolus.", comment: "Error message for enacting a bolus"))
+            completion?(.failed(
+                message: String(localized: "Error! Failed to enact bolus.", comment: "Error message for enacting a bolus"),
+                error: nil
+            ))
             return
         }
 
         let roundedAmount = pump.roundToSupportedBolusVolume(units: amount)
 
-        debug(.apsManager, "Enact bolus \(roundedAmount), manual \(!isSMB)")
+        guard roundedAmount > 0 else {
+            warning(.bolus, "Bolus of \(amount) U not enacted, rounds to 0 U on this pump")
+            completion?(.failed(message: Self.invalidBolusAmountMessage, error: nil))
+            return
+        }
+
+        debug(.bolus, "Enacting bolus \(roundedAmount) U, \(isSMB ? "automatic" : "manual")")
 
         do {
             try await pump.enactBolus(units: roundedAmount, automatic: isSMB)
-            debug(.apsManager, "Bolus succeeded")
+            info(.bolus, "Bolus enacted: \(roundedAmount) U, \(isSMB ? "automatic" : "manual")")
             bolusProgress.send(0)
-            callback?(true, String(localized: "Bolus enacted successfully.", comment: "Success message for enacting a bolus"))
+            completion?(.enacted(
+                message: String(localized: "Bolus enacted successfully.", comment: "Success message for enacting a bolus")
+            ))
             if !isSMB {
                 do {
                     try await determineBasalSync()
                 } catch {
-                    warning(
-                        .apsManager,
-                        "determineBasalSync after manual bolus failed: \(error.localizedDescription)"
-                    )
+                    warning(.loop, "Determination after manual bolus failed", error: error)
                 }
             }
-        } catch {
-            warning(.apsManager, "Bolus failed with error: \(error)")
-            lastError.send(APSError.pumpError(error))
+        } catch let bolusError {
+            error(.bolus, "Bolus of \(roundedAmount) U failed", error: bolusError)
+            lastError.send(APSError.pumpError(bolusError))
             issueAlertForCategory(
                 .bolusFailed,
                 title: String(localized: "Bolus failed"),
                 body: String(localized: "Check pump history before repeating.")
-                    + "\n\n\(error.localizedDescription)"
+                    + "\n\n\(bolusError.localizedDescription)"
             )
             if !isSMB {
                 let broadcaster = self.broadcaster
@@ -695,32 +755,37 @@ final class BaseAPSManager: APSManager, Injectable {
                     }
                 }
             }
-            callback?(
-                false,
-                String(localized: "Error! Bolus failed with error: \(error.localizedDescription)")
-            )
+            completion?(.failure(
+                message: String(localized: "Error! Bolus failed with error: \(bolusError.localizedDescription)"),
+                error: bolusError
+            ))
         }
     }
 
+    static let invalidBolusAmountMessage = String(
+        localized: "Error! Bolus amount must be greater than 0 U.",
+        comment: "Error message when a bolus of zero or less is requested"
+    )
+
     func cancelBolus(_ callback: ((Bool, String) -> Void)?) async {
         guard let pump = pumpManager, pump.status.pumpStatus.bolusing else { return }
-        debug(.apsManager, "Cancel bolus")
+        debug(.bolus, "Cancelling bolus")
         do {
             _ = try await pump.cancelBolus()
-            debug(.apsManager, "Bolus cancelled")
+            info(.bolus, "Bolus cancelled")
             callback?(true, String(localized: "Bolus cancelled successfully.", comment: "Success message for canceling a bolus"))
-        } catch {
-            debug(.apsManager, "Bolus cancellation failed with error: \(error)")
-            lastError.send(APSError.pumpError(error))
+        } catch let cancelError {
+            error(.bolus, "Bolus cancellation failed", error: cancelError)
+            lastError.send(APSError.pumpError(cancelError))
             issueAlertForCategory(
                 .bolusFailed,
                 title: String(localized: "Bolus cancellation failed"),
-                body: String(localized: "Try again.") + "\n\n\(error.localizedDescription)"
+                body: String(localized: "Try again.") + "\n\n\(cancelError.localizedDescription)"
             )
             callback?(
                 false,
                 String(
-                    localized: "Error! Bolus cancellation failed with error: \(error.localizedDescription)",
+                    localized: "Error! Bolus cancellation failed with error: \(cancelError.localizedDescription)",
                     comment: "Error message for canceling a bolus"
                 )
             )
@@ -759,7 +824,8 @@ final class BaseAPSManager: APSManager, Injectable {
         guard let state = pumpManager?.status.basalDeliveryState else { return fetchedTempBasal }
 
         switch state {
-        case .active:
+        case .active,
+             .pumpInoperable:
             return TempBasal(duration: 0, rate: 0, temp: .absolute, timestamp: date)
         case let .tempBasal(dose):
             let rate = Decimal(dose.unitsPerHour)
@@ -770,7 +836,8 @@ final class BaseAPSManager: APSManager, Injectable {
         }
     }
 
-    private func enactDetermination() async throws {
+    /// Returns false when the determination is skipped because the pump is suspended.
+    private func enactDetermination() async throws -> Bool {
         guard let determinationID = try await determinationStorage
             .fetchLastDeterminationObjectID(predicate: NSPredicate.predicateFor30MinAgoForDetermination).first
         else {
@@ -782,8 +849,8 @@ final class BaseAPSManager: APSManager, Injectable {
         }
 
         if pump.status.pumpStatus.suspended {
-            debug(.apsManager, "Skipping enactDetermination because pump is suspended")
-            return
+            info(.loop, "Determination not enacted: pump suspended")
+            return false
         }
 
         // Unable to do temp basal during manual temp basal 😁
@@ -795,12 +862,15 @@ final class BaseAPSManager: APSManager, Injectable {
 
         if let rate = rateDecimal, let duration = durationInSeconds {
             try await performBasal(pump: pump, rate: rate, duration: duration)
+            info(.loop, "Temp basal enacted: \(rate) U/h for \(Int(duration / 60)) min")
         }
 
         // only perform a bolus if smbToDeliver is > 0
         if let smb = smbToDeliver, smb.compare(NSDecimalNumber(value: 0)) == .orderedDescending {
             try await performBolus(pump: pump, smbToDeliver: smb)
+            info(.loop, "SMB enacted: \(smb) U")
         }
+        return true
     }
 
     private func setValues(determinationID: NSManagedObjectID) async throws
@@ -828,7 +898,7 @@ final class BaseAPSManager: APSManager, Injectable {
         // again here: the Decimal -> Double hop can land a hair low and cost a whole increment
         let unitsPerHour = rate.decimalValue.nearestDouble
         if pump.roundToSupportedBasalRate(unitsPerHour: unitsPerHour) != unitsPerHour {
-            debug(.apsManager, "Temp basal \(unitsPerHour) U/hr is not on the pump's rate table")
+            debug(.pump, "Temp basal \(unitsPerHour) U/h is not on the pump's rate table")
         }
         try await pump.enactTempBasal(unitsPerHour: unitsPerHour, for: duration)
     }
@@ -843,7 +913,7 @@ final class BaseAPSManager: APSManager, Injectable {
             guard let determinationID = try await determinationStorage
                 .fetchLastDeterminationObjectID(predicate: NSPredicate.predicateFor30MinAgoForDetermination).first
             else {
-                debug(.apsManager, "No determination found to report enacted status")
+                debug(.loop, "No recent determination to mark as enacted")
                 return
             }
 
@@ -853,7 +923,7 @@ final class BaseAPSManager: APSManager, Injectable {
                 guard let determinationUpdated = try context
                     .existingObject(with: determinationID) as? OrefDetermination
                 else {
-                    debug(.apsManager, "Could not find determination object in context")
+                    debug(.loop, "Determination to mark as enacted no longer exists")
                     return
                 }
 
@@ -863,19 +933,11 @@ final class BaseAPSManager: APSManager, Injectable {
 
                 guard context.hasChanges else { return }
                 try context.save()
-                debug(.apsManager, "Determination enacted. Enacted: \(wasEnacted)")
+                debug(.loop, "Determination marked as \(wasEnacted ? "enacted" : "not enacted")")
             }
         } catch {
-            debug(
-                .apsManager,
-                "\(DebuggingIdentifiers.failed) Error reporting enacted status: \(error)"
-            )
+            warning(.storage, "Saving the enacted status failed", error: error)
         }
-    }
-
-    private func roundDecimal(_ decimal: Decimal, _ digits: Double) -> Decimal {
-        let rounded = round(Double(decimal) * pow(10, digits)) / pow(10, digits)
-        return Decimal(rounded)
     }
 
     private func roundDouble(_ double: Double, _ digits: Double) -> Double {
@@ -883,153 +945,8 @@ final class BaseAPSManager: APSManager, Injectable {
         return rounded
     }
 
-    private func medianCalculationDouble(array: [Double]) -> Double {
-        guard !array.isEmpty else {
-            return 0
-        }
-        let sorted = array.sorted()
-        let length = array.count
-
-        if length % 2 == 0 {
-            return (sorted[length / 2 - 1] + sorted[length / 2]) / 2
-        }
-        return sorted[length / 2]
-    }
-
-    private func medianCalculation(array: [Int]) -> Double {
-        guard !array.isEmpty else {
-            return 0
-        }
-        let sorted = array.sorted()
-        let length = array.count
-
-        if length % 2 == 0 {
-            return Double((sorted[length / 2 - 1] + sorted[length / 2]) / 2)
-        }
-        return Double(sorted[length / 2])
-    }
-
-    /// Computes Time-in-Range statistics. Must be called from within a
-    /// `perform`/`performAndWait` block on the context that owns `glucose`.
-    private func tir(_ glucose: [GlucoseStored]) -> (TIR: Double, hypos: Double, hypers: Double, normal_: Double) {
-        let justGlucoseArray = glucose.compactMap({ each in Int(each.glucose as Int16) })
-        let totalReadings = justGlucoseArray.count
-        let highLimit = settingsManager.settings.high
-        let lowLimit = settingsManager.settings.low
-        let hyperArray = glucose.filter({ $0.glucose >= Int(highLimit) })
-        let hyperReadings = hyperArray.compactMap({ each in each.glucose as Int16 }).count
-        let hyperPercentage = Double(hyperReadings) / Double(totalReadings) * 100
-        let hypoArray = glucose.filter({ $0.glucose <= Int(lowLimit) })
-        let hypoReadings = hypoArray.compactMap({ each in each.glucose as Int16 }).count
-        let hypoPercentage = Double(hypoReadings) / Double(totalReadings) * 100
-        // Euglycemic range
-        let normalArray = glucose.filter({ $0.glucose >= 70 && $0.glucose <= 140 })
-        let normalReadings = normalArray.compactMap({ each in each.glucose as Int16 }).count
-        let normalPercentage = Double(normalReadings) / Double(totalReadings) * 100
-        // TIR
-        let tir = 100 - (hypoPercentage + hyperPercentage)
-        return (
-            roundDouble(tir, 1),
-            roundDouble(hypoPercentage, 1),
-            roundDouble(hyperPercentage, 1),
-            roundDouble(normalPercentage, 1)
-        )
-    }
-
-    private func glucoseStats(_ fetchedGlucose: [GlucoseStored])
-        -> (ifcc: Double, ngsp: Double, average: Double, median: Double, sd: Double, cv: Double, readings: Double)
-    {
-        let glucose = fetchedGlucose
-        // First date
-        let last = glucose.last?.date ?? Date()
-        // Last date (recent)
-        let first = glucose.first?.date ?? Date()
-        // Total time in days
-        let numberOfDays = (first - last).timeInterval / 8.64E4
-        let denominator = numberOfDays < 1 ? 1 : numberOfDays
-        let justGlucoseArray = glucose.compactMap({ each in Int(each.glucose as Int16) })
-        let sumReadings = justGlucoseArray.reduce(0, +)
-        let countReadings = justGlucoseArray.count
-        let glucoseAverage = Double(sumReadings) / Double(countReadings)
-        let medianGlucose = medianCalculation(array: justGlucoseArray)
-        var NGSPa1CStatisticValue = 0.0
-        var IFCCa1CStatisticValue = 0.0
-
-        NGSPa1CStatisticValue = (glucoseAverage + 46.7) / 28.7 // NGSP (%)
-        IFCCa1CStatisticValue = 10.929 *
-            (NGSPa1CStatisticValue - 2.152) // IFCC (mmol/mol)  A1C(mmol/mol) = 10.929 * (A1C(%) - 2.15)
-        var sumOfSquares = 0.0
-
-        for array in justGlucoseArray {
-            sumOfSquares += pow(Double(array) - Double(glucoseAverage), 2)
-        }
-        var sd = 0.0
-        var cv = 0.0
-        // Avoid division by zero
-        if glucoseAverage > 0 {
-            sd = sqrt(sumOfSquares / Double(countReadings))
-            cv = sd / Double(glucoseAverage) * 100
-        }
-        let conversionFactor = 0.0555
-        let units = settingsManager.settings.units
-
-        var output: (ifcc: Double, ngsp: Double, average: Double, median: Double, sd: Double, cv: Double, readings: Double)
-        output = (
-            ifcc: IFCCa1CStatisticValue,
-            ngsp: NGSPa1CStatisticValue,
-            average: glucoseAverage * (units == .mmolL ? conversionFactor : 1),
-            median: medianGlucose * (units == .mmolL ? conversionFactor : 1),
-            sd: sd * (units == .mmolL ? conversionFactor : 1), cv: cv,
-            readings: Double(countReadings) / denominator
-        )
-        return output
-    }
-
-    private func loops(_ fetchedLoops: [LoopStatRecord]) -> Loops {
-        let loops = fetchedLoops
-        // First date
-        let previous = loops.last?.end ?? Date()
-        // Last date (recent)
-        let current = loops.first?.start ?? Date()
-        // Total time in days
-        let totalTime = (current - previous).timeInterval / 8.64E4
-        //
-        let durationArray = loops.compactMap({ each in each.duration })
-        let durationArrayCount = durationArray.count
-        let durationAverage = durationArray.reduce(0, +) / Double(durationArrayCount) * 60
-        let medianDuration = medianCalculationDouble(array: durationArray) * 60
-        let max_duration = (durationArray.max() ?? 0) * 60
-        let min_duration = (durationArray.min() ?? 0) * 60
-        let successsNR = loops.compactMap({ each in each.loopStatus }).filter({ each in each!.contains("Success") }).count
-        let errorNR = durationArrayCount - successsNR
-        let total = Double(successsNR + errorNR) == 0 ? 1 : Double(successsNR + errorNR)
-        let successRate: Double? = (Double(successsNR) / total) * 100
-        let loopNr = totalTime <= 1 ? total : round(total / (totalTime != 0 ? totalTime : 1))
-        let intervalArray = loops.compactMap({ each in each.interval as Double })
-        let count = intervalArray.count != 0 ? intervalArray.count : 1
-        let median_interval = medianCalculationDouble(array: intervalArray)
-        let intervalAverage = intervalArray.reduce(0, +) / Double(count)
-        let maximumInterval = intervalArray.max()
-        let minimumInterval = intervalArray.min()
-        //
-        let output = Loops(
-            loops: Int(loopNr),
-            errors: errorNR,
-            success_rate: roundDecimal(Decimal(successRate ?? 0), 1),
-            avg_interval: roundDecimal(Decimal(intervalAverage), 1),
-            median_interval: roundDecimal(Decimal(median_interval), 1),
-            min_interval: roundDecimal(Decimal(minimumInterval ?? 0), 1),
-            max_interval: roundDecimal(Decimal(maximumInterval ?? 0), 1),
-            avg_duration: roundDecimal(Decimal(durationAverage), 1),
-            median_duration: roundDecimal(Decimal(medianDuration), 1),
-            min_duration: roundDecimal(Decimal(min_duration), 1),
-            max_duration: roundDecimal(Decimal(max_duration), 1)
-        )
-        return output
-    }
-
     /// Synchronously fetches glucose on the given context. Must be called from within a `perform`/`performAndWait` block of that context
-    func fetchGlucose(
+    private func fetchGlucose(
         on context: NSManagedObjectContext,
         predicate: NSPredicate,
         fetchLimit: Int? = nil,
@@ -1050,237 +967,6 @@ final class BaseAPSManager: APSManager, Injectable {
         return glucoseResults
     }
 
-    private func lastLoopForStats() async -> Date? {
-        let requestStats = StatsData.fetchRequest() as NSFetchRequest<StatsData>
-        let sortStats = NSSortDescriptor(key: "lastrun", ascending: false)
-        requestStats.sortDescriptors = [sortStats]
-        requestStats.fetchLimit = 1
-
-        let context = CoreDataStack.shared.newTaskContext()
-        context.name = "lastLoopForStats"
-        return await context.perform {
-            do {
-                return try context.fetch(requestStats).first?.lastrun
-            } catch {
-                print(error.localizedDescription)
-                return .distantPast
-            }
-        }
-    }
-
-    private func loopStats(oneDayGlucose: Double) async -> LoopCycles {
-        let requestLSR = LoopStatRecord.fetchRequest() as NSFetchRequest<LoopStatRecord>
-        requestLSR.predicate = NSPredicate(
-            format: "interval > 0 AND start > %@",
-            Date().addingTimeInterval(-24.hours.timeInterval) as NSDate
-        )
-        let sortLSR = NSSortDescriptor(key: "start", ascending: false)
-        requestLSR.sortDescriptors = [sortLSR]
-
-        let context = CoreDataStack.shared.newTaskContext()
-        context.name = "loopStats"
-        return await context.perform {
-            do {
-                let lsr = try context.fetch(requestLSR)
-
-                // Compute LoopStats for 24 hours
-                let oneDayLoops = self.loops(lsr)
-
-                return LoopCycles(
-                    loops: oneDayLoops.loops,
-                    errors: oneDayLoops.errors,
-                    readings: Int(oneDayGlucose),
-                    success_rate: oneDayLoops.success_rate,
-                    avg_interval: oneDayLoops.avg_interval,
-                    median_interval: oneDayLoops.median_interval,
-                    min_interval: oneDayLoops.min_interval,
-                    max_interval: oneDayLoops.max_interval,
-                    avg_duration: oneDayLoops.avg_duration,
-                    median_duration: oneDayLoops.median_duration,
-                    min_duration: oneDayLoops.max_duration,
-                    max_duration: oneDayLoops.max_duration
-                )
-            } catch {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to get Loop statistics for Statistics Upload"
-                )
-                return LoopCycles(
-                    loops: 0,
-                    errors: 0,
-                    readings: 0,
-                    success_rate: 0,
-                    avg_interval: 0,
-                    median_interval: 0,
-                    min_interval: 0,
-                    max_interval: 0,
-                    avg_duration: 0,
-                    median_duration: 0,
-                    min_duration: 0,
-                    max_duration: 0
-                )
-            }
-        }
-    }
-
-    private func glucoseForStats() async -> (
-        oneDayGlucose: (ifcc: Double, ngsp: Double, average: Double, median: Double, sd: Double, cv: Double, readings: Double),
-        eA1cDisplayUnit: EstimatedA1cDisplayUnit,
-        numberofDays: Double,
-        TimeInRange: TIRs,
-        avg: Averages,
-        hbs: Durations,
-        variance: Variance
-    )? {
-        let context = CoreDataStack.shared.newTaskContext()
-        context.name = "glucoseForStats"
-        do {
-            return try await context.perform {
-                // Fetch all windows on the same context so subsequent property access is safe.
-                let glucose24h = try self.fetchGlucose(
-                    on: context,
-                    predicate: NSPredicate.predicateForOneDayAgo,
-                    fetchLimit: 288,
-                    batchSize: 50
-                )
-                let glucoseOneWeek = try self.fetchGlucose(
-                    on: context,
-                    predicate: NSPredicate.predicateForOneWeek,
-                    fetchLimit: 288 * 7,
-                    batchSize: 250
-                )
-                let glucoseOneMonth = try self.fetchGlucose(
-                    on: context,
-                    predicate: NSPredicate.predicateForOneMonth,
-                    fetchLimit: 288 * 7 * 30,
-                    batchSize: 500
-                )
-                let glucoseThreeMonths = try self.fetchGlucose(
-                    on: context,
-                    predicate: NSPredicate.predicateForThreeMonths,
-                    fetchLimit: 288 * 7 * 30 * 3,
-                    batchSize: 1000
-                )
-
-                let units = self.settingsManager.settings.units
-
-                // First date
-                let previous = glucoseThreeMonths.last?.date ?? Date()
-                // Last date (recent)
-                let current = glucoseThreeMonths.first?.date ?? Date()
-                // Total time in days
-                let numberOfDays = (current - previous).timeInterval / 8.64E4
-
-                // Get glucose computations for every case
-                let oneDayGlucose = self.glucoseStats(glucose24h)
-                let sevenDaysGlucose = self.glucoseStats(glucoseOneWeek)
-                let thirtyDaysGlucose = self.glucoseStats(glucoseOneMonth)
-                let totalDaysGlucose = self.glucoseStats(glucoseThreeMonths)
-
-                let median = Durations(
-                    day: self.roundDecimal(Decimal(oneDayGlucose.median), 1),
-                    week: self.roundDecimal(Decimal(sevenDaysGlucose.median), 1),
-                    month: self.roundDecimal(Decimal(thirtyDaysGlucose.median), 1),
-                    total: self.roundDecimal(Decimal(totalDaysGlucose.median), 1)
-                )
-
-                let eA1cDisplayUnit = self.settingsManager.settings.eA1cDisplayUnit
-
-                let hbs = Durations(
-                    day: eA1cDisplayUnit == .mmolMol ?
-                        self.roundDecimal(Decimal(oneDayGlucose.ifcc), 1) :
-                        self.roundDecimal(Decimal(oneDayGlucose.ngsp), 1),
-                    week: eA1cDisplayUnit == .mmolMol ?
-                        self.roundDecimal(Decimal(sevenDaysGlucose.ifcc), 1) :
-                        self.roundDecimal(Decimal(sevenDaysGlucose.ngsp), 1),
-                    month: eA1cDisplayUnit == .mmolMol ?
-                        self.roundDecimal(Decimal(thirtyDaysGlucose.ifcc), 1) :
-                        self.roundDecimal(Decimal(thirtyDaysGlucose.ngsp), 1),
-                    total: eA1cDisplayUnit == .mmolMol ?
-                        self.roundDecimal(Decimal(totalDaysGlucose.ifcc), 1) :
-                        self.roundDecimal(Decimal(totalDaysGlucose.ngsp), 1)
-                )
-
-                var oneDay_: (TIR: Double, hypos: Double, hypers: Double, normal_: Double) = (0.0, 0.0, 0.0, 0.0)
-                var sevenDays_: (TIR: Double, hypos: Double, hypers: Double, normal_: Double) = (0.0, 0.0, 0.0, 0.0)
-                var thirtyDays_: (TIR: Double, hypos: Double, hypers: Double, normal_: Double) = (0.0, 0.0, 0.0, 0.0)
-                var totalDays_: (TIR: Double, hypos: Double, hypers: Double, normal_: Double) = (0.0, 0.0, 0.0, 0.0)
-                // Get TIR computations for every case
-                oneDay_ = self.tir(glucose24h)
-                sevenDays_ = self.tir(glucoseOneWeek)
-                thirtyDays_ = self.tir(glucoseOneMonth)
-                totalDays_ = self.tir(glucoseThreeMonths)
-
-                let tir = Durations(
-                    day: self.roundDecimal(Decimal(oneDay_.TIR), 1),
-                    week: self.roundDecimal(Decimal(sevenDays_.TIR), 1),
-                    month: self.roundDecimal(Decimal(thirtyDays_.TIR), 1),
-                    total: self.roundDecimal(Decimal(totalDays_.TIR), 1)
-                )
-                let hypo = Durations(
-                    day: Decimal(oneDay_.hypos),
-                    week: Decimal(sevenDays_.hypos),
-                    month: Decimal(thirtyDays_.hypos),
-                    total: Decimal(totalDays_.hypos)
-                )
-                let hyper = Durations(
-                    day: Decimal(oneDay_.hypers),
-                    week: Decimal(sevenDays_.hypers),
-                    month: Decimal(thirtyDays_.hypers),
-                    total: Decimal(totalDays_.hypers)
-                )
-                let normal = Durations(
-                    day: Decimal(oneDay_.normal_),
-                    week: Decimal(sevenDays_.normal_),
-                    month: Decimal(thirtyDays_.normal_),
-                    total: Decimal(totalDays_.normal_)
-                )
-                let range = Threshold(
-                    low: units == .mmolL ? self.roundDecimal(self.settingsManager.settings.low.asMmolL, 1) :
-                        self.roundDecimal(self.settingsManager.settings.low, 0),
-                    high: units == .mmolL ? self.roundDecimal(self.settingsManager.settings.high.asMmolL, 1) :
-                        self.roundDecimal(self.settingsManager.settings.high, 0)
-                )
-                let TimeInRange = TIRs(
-                    TIR: tir,
-                    Hypos: hypo,
-                    Hypers: hyper,
-                    Threshold: range,
-                    Euglycemic: normal
-                )
-                let avgs = Durations(
-                    day: self.roundDecimal(Decimal(oneDayGlucose.average), 1),
-                    week: self.roundDecimal(Decimal(sevenDaysGlucose.average), 1),
-                    month: self.roundDecimal(Decimal(thirtyDaysGlucose.average), 1),
-                    total: self.roundDecimal(Decimal(totalDaysGlucose.average), 1)
-                )
-                let avg = Averages(Average: avgs, Median: median)
-                // Standard Deviations
-                let standardDeviations = Durations(
-                    day: self.roundDecimal(Decimal(oneDayGlucose.sd), 1),
-                    week: self.roundDecimal(Decimal(sevenDaysGlucose.sd), 1),
-                    month: self.roundDecimal(Decimal(thirtyDaysGlucose.sd), 1),
-                    total: self.roundDecimal(Decimal(totalDaysGlucose.sd), 1)
-                )
-                // CV = standard deviation / sample mean x 100
-                let cvs = Durations(
-                    day: self.roundDecimal(Decimal(oneDayGlucose.cv), 1),
-                    week: self.roundDecimal(Decimal(sevenDaysGlucose.cv), 1),
-                    month: self.roundDecimal(Decimal(thirtyDaysGlucose.cv), 1),
-                    total: self.roundDecimal(Decimal(totalDaysGlucose.cv), 1)
-                )
-                let variance = Variance(SD: standardDeviations, CV: cvs)
-
-                return (oneDayGlucose, eA1cDisplayUnit, numberOfDays, TimeInRange, avg, hbs, variance)
-            }
-        } catch {
-            debug(
-                .apsManager,
-                "\(DebuggingIdentifiers.failed) Error fetching glucose for stats: \(error)"
-            )
-            return nil
-        }
-    }
-
     private func loopStats(loopStatRecord: LoopStats) {
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "loopStats.save"
@@ -1296,7 +982,7 @@ final class BaseAPSManager: APSManager, Injectable {
                 guard context.hasChanges else { return }
                 try context.save()
             } catch {
-                print(error.localizedDescription)
+                warning(.storage, "Saving loop statistics failed", error: error)
             }
         }
     }
@@ -1317,7 +1003,6 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 
     private func processError(_ error: Error) {
-        warning(.apsManager, "\(error)")
         lastError.send(error)
         surfaceErrorIfNeeded(error)
     }
@@ -1348,8 +1033,8 @@ final class BaseAPSManager: APSManager, Injectable {
             transientCategoryFirstSeen[key] = firstSeen
             transientCategoryCount[key] = count
             debug(
-                .apsManager,
-                "APSManager suppressed transient \(category) (count=\(count)/\(Self.transientCountThreshold), dwell=\(Int(dwellElapsed))s/\(Int(Self.transientDwellThreshold))s)"
+                .alerts,
+                "Alert for transient \(category) held back: \(count) of \(Self.transientCountThreshold) occurrences, \(Int(dwellElapsed)) of \(Int(Self.transientDwellThreshold)) s"
             )
         }
     }
@@ -1433,12 +1118,11 @@ final class BaseAPSManager: APSManager, Injectable {
 private extension PumpManager {
     func enactTempBasal(unitsPerHour: Double, for duration: TimeInterval) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            self.enactTempBasal(unitsPerHour: unitsPerHour, for: duration) { error in
+            self.enactTempBasal(decisionId: nil, unitsPerHour: unitsPerHour, for: duration) { error in
                 if let error = error {
-                    debug(.apsManager, "Temp basal failed: \(unitsPerHour) for: \(duration)")
+                    debug(.pump, "Temp basal command failed: \(unitsPerHour) U/h for \(Int(duration / 60)) min")
                     continuation.resume(throwing: error)
                 } else {
-                    debug(.apsManager, "Temp basal succeeded: \(unitsPerHour) for: \(duration)")
                     continuation.resume(returning: ())
                 }
             }
@@ -1449,12 +1133,11 @@ private extension PumpManager {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let automaticValue = automatic ? BolusActivationType.automatic : BolusActivationType.manualRecommendationAccepted
 
-            self.enactBolus(units: units, activationType: automaticValue) { error in
+            self.enactBolus(decisionId: nil, units: units, activationType: automaticValue) { error in
                 if let error = error {
-                    debug(.apsManager, "Bolus failed: \(units)")
+                    debug(.pump, "Bolus command failed: \(units) U")
                     continuation.resume(throwing: error)
                 } else {
-                    debug(.apsManager, "Bolus succeeded: \(units)")
                     continuation.resume(returning: ())
                 }
             }
@@ -1466,35 +1149,9 @@ private extension PumpManager {
             self.cancelBolus { result in
                 switch result {
                 case let .success(dose):
-                    debug(.apsManager, "Cancel Bolus succeeded")
                     continuation.resume(returning: dose)
                 case let .failure(error):
-                    debug(.apsManager, "Cancel Bolus failed")
                     continuation.resume(throwing: APSError.pumpError(error))
-                }
-            }
-        }
-    }
-
-    func suspendDelivery() async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            self.suspendDelivery { error in
-                if let error = error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume()
-                }
-            }
-        }
-    }
-
-    func resumeDelivery() async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            self.resumeDelivery { error in
-                if let error = error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume()
                 }
             }
         }
@@ -1523,52 +1180,11 @@ extension BaseAPSManager: SettingsObserver {
 
         do {
             try await pump.enactTempBasal(unitsPerHour: 0, for: 0)
-            debug(.apsManager, "Cancelled temp basal for basal testing")
+            info(.pump, "Temp basal cancelled for basal testing")
         } catch {
-            debug(.apsManager, "Failed to cancel temp basal for basal testing: \(error)")
+            warning(.pump, "Cancelling temp basal for basal testing failed", error: error)
             processError(APSError.pumpError(error))
         }
-    }
-}
-
-extension BaseAPSManager: PumpManagerStatusObserver {
-    func pumpManager(_: PumpManager, didUpdate status: PumpManagerStatus, oldStatus _: PumpManagerStatus) {
-        let percent = Int((status.pumpBatteryChargeRemaining ?? 1) * 100)
-
-        let context = CoreDataStack.shared.newTaskContext()
-        context.name = "storeBatteryStatus"
-        context.perform {
-            /// only update the last item with the current battery infos instead of saving a new one each time
-            let fetchRequest: NSFetchRequest<OpenAPS_Battery> = OpenAPS_Battery.fetchRequest()
-            fetchRequest.sortDescriptors = [NSSortDescriptor(key: "date", ascending: false)]
-            fetchRequest.predicate = NSPredicate.predicateFor30MinAgo
-            fetchRequest.fetchLimit = 1
-
-            do {
-                let results = try context.fetch(fetchRequest)
-                let batteryToStore: OpenAPS_Battery
-
-                if let existingBattery = results.first {
-                    batteryToStore = existingBattery
-                } else {
-                    batteryToStore = OpenAPS_Battery(context: context)
-                    batteryToStore.id = UUID()
-                }
-
-                batteryToStore.date = Date()
-                batteryToStore.percent = Double(percent)
-                batteryToStore.voltage = nil
-                batteryToStore.status = percent > 10 ? "normal" : "low"
-                batteryToStore.display = status.pumpBatteryChargeRemaining != nil
-
-                guard context.hasChanges else { return }
-                try context.save()
-            } catch {
-                debug(.apsManager, "Failed to fetch or save battery: \(error)")
-            }
-        }
-        // TODO: - remove this after ensuring that NS still gets the same infos from Core Data
-        storage.save(status.pumpStatus, as: OpenAPS.Monitor.status)
     }
 }
 
@@ -1584,7 +1200,8 @@ extension BaseAPSManager: DoseProgressObserver {
 extension PumpManagerStatus {
     var pumpStatus: PumpStatus {
         let bolusing = bolusState != .noBolus
-        let suspended = basalDeliveryState?.isSuspended ?? true
+        // A halted patch or faulted pod reports .pumpInoperable; never loop against it.
+        let suspended = basalDeliveryState.map { $0.isSuspended || $0 == .pumpInoperable } ?? true
         let type = suspended ? StatusType.suspended : (bolusing ? .bolusing : .normal)
         return PumpStatus(status: type, bolusing: bolusing, suspended: suspended, timestamp: Date())
     }

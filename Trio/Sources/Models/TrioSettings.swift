@@ -16,6 +16,15 @@ enum BolusShortcutLimit: String, JSON, CaseIterable, Identifiable {
 }
 
 struct TrioSettings: JSON, Equatable, Encodable {
+    /// Maximum number of meal-time reminder preset buttons offered in the bolus calculator.
+    static let mealTimeReminderPresetLimit = 3
+
+    /// Drops non-positive and duplicate entries, sorts, and caps to `mealTimeReminderPresetLimit`.
+    static func normalizedMealTimeReminderPresets(_ presets: [Decimal]) -> [Decimal] {
+        let normalized = Array(Set(presets.filter { $0 > 0 })).sorted()
+        return Array(normalized.prefix(mealTimeReminderPresetLimit))
+    }
+
     var units: GlucoseUnits = .mgdL
     var dosingMode: DosingMode = .open
     var isUploadEnabled: Bool = false
@@ -57,21 +66,35 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var maxProtein: Decimal = 250
     var confirmBolusFaster: Bool = false
     var showForecastWatch: Bool = false
+    var watchUsageMode: WatchUsageMode = .companion
+    /// The watch’s own urgent low alarm sounds through Silent Mode.
+    var useCriticalAlertsWatch: Bool = false
+    var uploadWatchReadingsToNightscout: Bool = false
+    /// The watch's battery in the Nightscout device status; off, as followers may see Nightscout.
+    var watchBatteryToNightscout: Bool = false
+    var watchComplicationCornerValue: WatchComplicationValue = WatchComplicationDefaults.cornerValue
+    var watchComplicationSecondaryValue: WatchComplicationValue = WatchComplicationDefaults.secondaryValue
+    var watchComplicationStaleMinutes: Int = WatchComplicationDefaults.staleMinutes
+    var watchComplicationColorMode: WatchComplicationColorMode = WatchComplicationDefaults.colorMode
     var overrideFactor: Decimal = 0.8
     var fattyMeals: Bool = false
     var fattyMealFactor: Decimal = 0.7
     var sweetMeals: Bool = false
     var sweetMealFactor: Decimal = 1
+    var mealTimeReminderEnabled: Bool = false
+    var mealTimeReminderPresets: [Decimal] = [15, 30]
     var displayPresets: Bool = true
     var confirmBolus: Bool = false
     var enableQuickPickTreatments: Bool = false
     var useLiveActivity: Bool = false
     var lockScreenView: LockScreenView = .simple
     var smartStackView: LockScreenView = .simple
+    var liveActivitySimpleFontSize: LiveActivityFontSize = .large
     var displayGlucoseForecasts: Bool = false
     var bolusShortcut: BolusShortcutLimit = .notAllowed
     var timeInRangeType: TimeInRangeType = .timeInTightRange
     var homeStatsPanelFace: HomeStatsPanelFace = .timeInRange
+    var homeStatsPanelRange: HomeStatsPanelRange = .today
     var requireAdjustmentsConfirmation: Bool = false
 
     /// Selected Garmin watchface (Trio or SwissAlpine)
@@ -167,7 +190,7 @@ extension TrioSettings: Decodable {
         }
 
         if let cgmPluginIdentifier = try? container.decode(String.self, forKey: .cgmPluginIdentifier) {
-            settings.cgmPluginIdentifier = cgmPluginIdentifier
+            settings.cgmPluginIdentifier = DeviceCatalog.cgmIdentifier(forPersistedIdentifier: cgmPluginIdentifier)
         }
 
         if let uploadGlucose = try? container.decode(Bool.self, forKey: .uploadGlucose) {
@@ -220,6 +243,14 @@ extension TrioSettings: Decodable {
 
         if let sweetMealFactor = try? container.decode(Decimal.self, forKey: .sweetMealFactor) {
             settings.sweetMealFactor = sweetMealFactor
+        }
+
+        if let mealTimeReminderEnabled = try? container.decode(Bool.self, forKey: .mealTimeReminderEnabled) {
+            settings.mealTimeReminderEnabled = mealTimeReminderEnabled
+        }
+
+        if let mealTimeReminderPresets = try? container.decode([Decimal].self, forKey: .mealTimeReminderPresets) {
+            settings.mealTimeReminderPresets = TrioSettings.normalizedMealTimeReminderPresets(mealTimeReminderPresets)
         }
 
         if let overrideFactor = try? container.decode(Decimal.self, forKey: .overrideFactor) {
@@ -318,6 +349,38 @@ extension TrioSettings: Decodable {
             settings.showForecastWatch = showForecastWatch
         }
 
+        if let watchUsageMode = try? container.decode(WatchUsageMode.self, forKey: .watchUsageMode) {
+            settings.watchUsageMode = watchUsageMode
+        }
+
+        if let useCriticalAlertsWatch = try? container.decode(Bool.self, forKey: .useCriticalAlertsWatch) {
+            settings.useCriticalAlertsWatch = useCriticalAlertsWatch
+        }
+
+        if let value = try? container.decode(Bool.self, forKey: .uploadWatchReadingsToNightscout) {
+            settings.uploadWatchReadingsToNightscout = value
+        }
+
+        if let watchBatteryToNightscout = try? container.decode(Bool.self, forKey: .watchBatteryToNightscout) {
+            settings.watchBatteryToNightscout = watchBatteryToNightscout
+        }
+
+        if let value = try? container.decode(WatchComplicationValue.self, forKey: .watchComplicationCornerValue) {
+            settings.watchComplicationCornerValue = value
+        }
+
+        if let value = try? container.decode(WatchComplicationValue.self, forKey: .watchComplicationSecondaryValue) {
+            settings.watchComplicationSecondaryValue = value
+        }
+
+        if let value = try? container.decode(Int.self, forKey: .watchComplicationStaleMinutes) {
+            settings.watchComplicationStaleMinutes = WatchComplicationDefaults.clampedStaleMinutes(value)
+        }
+
+        if let value = try? container.decode(WatchComplicationColorMode.self, forKey: .watchComplicationColorMode) {
+            settings.watchComplicationColorMode = value
+        }
+
         if let displayPresets = try? container.decode(Bool.self, forKey: .displayPresets) {
             settings.displayPresets = displayPresets
         }
@@ -345,6 +408,12 @@ extension TrioSettings: Decodable {
             settings.smartStackView = smartStackView
         }
 
+        if let liveActivitySimpleFontSize = try? container
+            .decode(LiveActivityFontSize.self, forKey: .liveActivitySimpleFontSize)
+        {
+            settings.liveActivitySimpleFontSize = liveActivitySimpleFontSize
+        }
+
         if let displayGlucoseForecasts = try? container.decode(Bool.self, forKey: .displayGlucoseForecasts) {
             settings.displayGlucoseForecasts = displayGlucoseForecasts
         }
@@ -359,6 +428,10 @@ extension TrioSettings: Decodable {
 
         if let homeStatsPanelFace = try? container.decode(HomeStatsPanelFace.self, forKey: .homeStatsPanelFace) {
             settings.homeStatsPanelFace = homeStatsPanelFace
+        }
+
+        if let homeStatsPanelRange = try? container.decode(HomeStatsPanelRange.self, forKey: .homeStatsPanelRange) {
+            settings.homeStatsPanelRange = homeStatsPanelRange
         }
 
         if let requireAdjustmentsConfirmation = try? container.decode(Bool.self, forKey: .requireAdjustmentsConfirmation) {

@@ -1,5 +1,5 @@
-import CGMBLEKit
 import Combine
+import Foundation
 import G7SensorKit
 import LoopKitUI
 import SwiftUI
@@ -34,7 +34,7 @@ extension CGMSettings {
         static var shared: StateModel {
             if _shared == nil {
                 _shared = StateModel()
-                _shared?.resolver = TrioApp().resolver
+                _shared?.resolver = TrioApp.resolver
             }
             return _shared!
         }
@@ -44,16 +44,18 @@ extension CGMSettings {
         @Injected() var broadcaster: Broadcaster!
         @Injected() var nightscoutManager: NightscoutManager!
         @Injected() var bluetoothManager: BluetoothStateManager!
+        @Injected() var logExport: LogExport!
 
         @Published var units: GlucoseUnits = .mgdL
         @Published var shouldDisplayCGMSetupSheet: Bool = false
         @Published var cgmCurrent = cgmDefaultModel
         @Published var smoothGlucose = false
-        @Published var cgmTransmitterDeviceAddress: String? = nil
+        @Published var xDrip4iOSCGMState: XDrip4iOSCGMState?
         @Published var listOfCGM: [CGMModel] = []
         @Published var url: URL?
 
         var shouldRunDeleteOnSettingsChange = true
+        private var xDrip4iOSStateSubscription: AnyCancellable?
 
         override func subscribe() {
             units = settingsManager.settings.units
@@ -92,7 +94,9 @@ extension CGMSettings {
             default: break
             }
 
-            cgmTransmitterDeviceAddress = UserDefaults.standard.cgmTransmitterDeviceAddress
+            xDrip4iOSStateSubscription = fetchGlucoseManager.xDrip4iOSCGMState
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] information in self?.xDrip4iOSCGMState = information }
 
             subscribeSetting(\.smoothGlucose, on: $smoothGlucose, initial: { smoothGlucose = $0 })
         }
@@ -154,7 +158,7 @@ extension CGMSettings.StateModel: CompletionDelegate {
 extension CGMSettings.StateModel: CGMManagerOnboardingDelegate {
     func cgmManagerOnboarding(didCreateCGMManager manager: LoopKitUI.CGMManagerUI) {
         // cgmCurrent should have been set in addCGM
-        debug(.service, "didCreateCGMManager called \(cgmCurrent)")
+        info(.cgm, "CGM \(cgmCurrent.displayName) added")
         settingsManager.settings.cgm = cgmCurrent.type
         settingsManager.settings.cgmPluginIdentifier = cgmCurrent.id
         fetchGlucoseManager.updateGlucoseSource(
