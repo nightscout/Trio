@@ -162,13 +162,16 @@ extension Treatments {
             let remindToggle = Toggle(isOn: remindMeToEatBinding) { Text("Remind Me to Eat") }
                 .toggleStyle(CheckboxToggleStyle())
 
-            // Both checkboxes share one row; with long translations or large text they stack instead.
-            // At body size both labels need ~330 pt, more than a 6.1" iPhone row has (~321 pt), so the
-            // one-row variant uses subheadline (~300 pt); the stacked fallback keeps body size.
+            // Both checkboxes share one row, a vertical divider between them; with long translations or large text
+            // they stack instead. At body size both labels need ~330 pt, more than a 6.1" iPhone row has (~321 pt),
+            // so the one-row variant uses subheadline (~305 pt with the divider and no extra stack spacing); the
+            // stacked fallback keeps body size.
             ViewThatFits(in: .horizontal) {
-                HStack {
+                HStack(spacing: 0) {
                     externalInsulinToggle
-                    Spacer(minLength: 12)
+                    Spacer(minLength: 8)
+                    Divider().frame(height: 22)
+                    Spacer(minLength: 8)
                     remindToggle
                 }
                 .font(.subheadline)
