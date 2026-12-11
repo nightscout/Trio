@@ -9,19 +9,12 @@ struct ForecastChart: View {
 
     @State private var startMarker = Date(timeIntervalSinceNow: -4 * 60 * 60)
 
-    /// The scrubbed instant, snapped to the 5-minute glucose cadence; nil while no finger is
-    /// on the chart.
     @State var selection: Date? = nil
 
-    // The readout that replaces the pills while the chart is scrubbed, as on Home: each half
-    // remembers the last selection that resolved it, so a missing reading or determination
-    // doesn't blink the row (see `updateReadout`).
     @State private var readoutDate: Date?
     @State private var readoutDeterminationDate: Date?
     @State private var isReadoutVisible = false
 
-    /// True from the moment a press has been held long enough until the finger lifts.
-    /// A `GestureState`, so a cancelled touch resets it too.
     @GestureState private var isInspecting = false
     @State private var scrubHaptic = UISelectionFeedbackGenerator()
 
@@ -55,16 +48,12 @@ struct ForecastChart: View {
         }
     }
 
-    /// The pills, and while the chart is scrubbed Home's readout for the selected point in
-    /// their place. Both stay mounted and cross-fade on opacity, as Home's meal slot does.
     private var chartHeader: some View {
         forecastChartLabels
             .opacity(isReadoutVisible ? 0 : 1)
             .accessibilityHidden(isReadoutVisible)
             // an overlay, so a readout wider than the card (large text) can't stretch the chart with it
             .overlay {
-                // Renders from the last resolved selection, which is not cleared on decay, so the
-                // row keeps its values while it fades out.
                 if let readoutDate,
                    let readoutGlucose = ChartSelectionLookup.glucose(at: readoutDate, in: state.glucoseFromPersistence)
                 {
@@ -89,8 +78,7 @@ struct ForecastChart: View {
             .animation(ChartSelectionLookup.readoutFade, value: isReadoutVisible)
     }
 
-    /// Home's `updateChartReadout`, against this screen's data. Run as `.task(id: selection)`,
-    /// so the next scrub step cancels a pending decay and crossing a hole never reaches it.
+    /// Runs as `.task(id: selection)`, so the next scrub step cancels a pending decay.
     @MainActor private func updateReadout() async {
         if let selection {
             var resolvedAnything = false
@@ -122,8 +110,7 @@ struct ForecastChart: View {
         isReadoutVisible = false
     }
 
-    /// Press and hold to inspect, then drag to scrub, as on Home. The hold is what leaves a
-    /// plain swipe to the list: a finger that moves first fails the press and scrolls.
+    /// Hold, then drag: a finger that moves first fails the press, so a plain swipe still scrolls the list.
     private func inspectGesture(proxy: ChartProxy, geometry: GeometryProxy) -> some Gesture {
         LongPressGesture(minimumDuration: 0.3)
             .sequenced(before: DragGesture(minimumDistance: 0))
@@ -136,8 +123,7 @@ struct ForecastChart: View {
             }
     }
 
-    /// Snaps to the 5-minute cadence, as Home does: against the ±150 s lookup window a snapped
-    /// selection lands on exactly one reading, so jitter only writes when crossing to another.
+    /// Snapped to 5 min, so within the ±150 s lookup window a selection hits exactly one reading.
     private func updateSelection(atX x: CGFloat, proxy: ChartProxy, geometry: GeometryProxy) {
         guard let plotFrame = proxy.plotFrame else { return }
         let plotX = min(max(x - geometry[plotFrame].minX, 0), geometry[plotFrame].width)
@@ -147,14 +133,12 @@ struct ForecastChart: View {
         guard selection != snapped else { return }
         let isFirstStep = selection == nil
         selection = snapped
-        // a light tick whenever the scrub lands on a reading; the press itself already had one
         if !isFirstStep, ChartSelectionLookup.glucose(at: snapped, in: state.glucoseFromPersistence) != nil {
             scrubHaptic.selectionChanged()
             scrubHaptic.prepare()
         }
     }
 
-    /// One type size smaller until the three pills fit side by side; with large text they would wrap.
     private var forecastChartLabels: some View {
         ViewThatFits(in: .horizontal) {
             forecastChartPills(font: .subheadline)
@@ -229,7 +213,7 @@ struct ForecastChart: View {
     }
 
     @ViewBuilder private func eventualGlucoseBadge(for eventualBG: Int, font: Font) -> some View {
-        // one Text with a single space: an HStack put its default spacing between value and unit
+        // one Text: an HStack would add its default spacing between value and unit
         (Text(eventualBG.formatted(for: state.units)) + Text(" \(state.units.rawValue)").foregroundColor(.secondary))
             .font(font)
             .foregroundStyle(.primary)
@@ -252,8 +236,7 @@ struct ForecastChart: View {
             }
 
             if let selectedGlucose {
-                // values in the display unit, like the glucose points: in mmol/L the raw mg/dL
-                // value put the selection dots off the top of the chart
+                // in the display unit, or in mmol/L the dots land above the chart
                 let selectedValue = state.units == .mgdL
                     ? Decimal(selectedGlucose.glucose)
                     : Decimal(selectedGlucose.glucose).asMmolL
@@ -268,7 +251,6 @@ struct ForecastChart: View {
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 15, height: 15))
-                // the readout's tint, so the dot and the row above agree
                 .foregroundStyle(
                     selectionMarkColor(
                         for: selectedGlucose,
@@ -300,7 +282,7 @@ struct ForecastChart: View {
         .chartXScale(domain: startMarker ... endMarker)
         .chartYAxis { forecastChartYAxis }
         .chartYScale(domain: state.units == .mgdL ? 0 ... maxGlucoseMgDl : 0.asMmolL ... maxGlucoseMgDl.asMmolL)
-        // no legend under the chart; hidden rather than left out, or the style scale below would add one automatically
+        // hidden, not left out: the style scale below would add a legend otherwise
         .chartLegend(.hidden)
         .chartForegroundStyleScale([
             "iob": Color.insulin,
@@ -476,8 +458,7 @@ struct ForecastChart: View {
     private var forecastChartYAxis: some AxisContent {
         AxisMarks(position: .trailing) { _ in
             AxisGridLine(stroke: .init(lineWidth: 0.5, dash: [2, 3]))
-            // clear tick keeps the labels' distance from the plot without drawing a square in front of them,
-            // as in the Home chart
+            // clear tick keeps the labels' distance without drawing a square
             AxisTick(length: 3, stroke: .init(lineWidth: 3)).foregroundStyle(Color.clear)
             AxisValueLabel().font(.caption).foregroundStyle(Color.secondary)
         }

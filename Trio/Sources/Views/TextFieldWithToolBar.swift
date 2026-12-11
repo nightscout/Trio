@@ -76,8 +76,7 @@ public struct TextFieldWithToolBar: View {
                 .keyboardType(keyboardType)
                 .toolbar {
                     if isFocused {
-                        // The bar inherits the field's environment. Each button resets the font, so a large
-                        // field font (the bolus tile's) doesn't enlarge the bar's icons.
+                        // each button resets the font, so the bolus tile's large field font doesn't enlarge the icons
                         ToolbarItemGroup(placement: .keyboard) {
                             Button(action: {
                                 localText = ""

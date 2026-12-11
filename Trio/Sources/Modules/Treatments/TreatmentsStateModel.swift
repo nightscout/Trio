@@ -128,8 +128,6 @@ extension Treatments {
         /// since Home.StateModel sorts the opposite way under the same property name.
         var latestGlucose: GlucoseStored? { glucoseFromPersistence.first }
         var determination: [OrefDetermination] = []
-        /// Determinations across the forecast chart's window, newest first: the chart's scrub
-        /// readout looks IOB and COB up here. `determination` holds only the latest one.
         var chartDeterminations: [OrefDetermination] = []
         var preprocessedData: [(id: UUID, forecast: Forecast, forecastValue: ForecastValue)] = []
         var predictionsForChart: Predictions?
@@ -941,9 +939,6 @@ extension Treatments.StateModel {
         }
     }
 
-    /// A plain fetch, rerun whenever the latest determination changes: the readout only looks
-    /// back, so nothing inside the window changes in between. The chart opens 4 h back; the
-    /// extra 10 min lets the readout's determination hold bridge a gap at the left edge.
     @MainActor private func refreshChartDeterminations() {
         let request = NSFetchRequest<OrefDetermination>(entityName: "OrefDetermination")
         request.sortDescriptors = [NSSortDescriptor(keyPath: \OrefDetermination.deliverAt, ascending: false)]
@@ -956,7 +951,7 @@ extension Treatments.StateModel {
     }
 
     @MainActor private func updateDeterminationFromController() {
-        // ahead of the guard: the chart's history is still worth reading when the loop is stale
+        // before the guard: the chart's history is worth reading even when the loop is stale
         refreshChartDeterminations()
 
         guard let objects = determinationController.fetchedObjects,

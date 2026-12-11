@@ -15,7 +15,6 @@ extension Treatments {
         }
 
         @FocusState private var focusedField: FocusedField?
-        /// Amount and unit in the Carbs, Fat and Protein rows: 19 pt, 2 above body, scaled with Dynamic Type like body.
         @ScaledMetric(relativeTo: .body) private var nutrientInputSize: CGFloat = 19
 
         let resolver: Resolver
@@ -26,13 +25,9 @@ extension Treatments {
         @State private var autofocus: Bool = true
         @State private var calculatorDetent = PresentationDetent.large
         @State private var pushed: Bool = false
-        /// Follows the note's focus inside an animation, so the time slides out instead of snapping away
-        /// while the note takes the whole Time / Note row.
         @State private var noteExpanded = false
-        /// Widths of the Time / Note row and of the time element in it: they decide whether the two sit side by side.
         @State private var noteRowWidth: CGFloat = 0
         @State private var timeControlsWidth: CGFloat = 0
-        /// The room the note keeps next to the time; with less, the time goes under the note.
         @ScaledMetric(relativeTo: .body) private var noteMinWidth: CGFloat = 140
         @State private var debounce: DispatchWorkItem?
         @State private var showFatProteinOrderBanner = false
@@ -115,7 +110,6 @@ extension Treatments {
                     )
                     .focused($focusedField, equals: .fat)
                 }
-                // tapping anywhere on the half, label included, focuses its field
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = .fat }
 
@@ -138,7 +132,6 @@ extension Treatments {
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = .protein }
             }
-            // amount and unit as in the carbs row; the labels stay body
             .font(.system(size: nutrientInputSize))
         }
 
@@ -164,17 +157,12 @@ extension Treatments {
             )
         }
 
-        /// "External Insulin" and "Remind Me to Eat" checkboxes in one row; the reminder checkbox reveals
-        /// preset buttons (the values configured in settings) on the left and a minutes wheel for fine control on the right.
         /// The checkbox starts unchecked every time the calculator opens.
         @ViewBuilder private func mealTimeReminderRow() -> some View {
             let remindToggle = Toggle(isOn: remindMeToEatBinding) { Text("Remind Me to Eat") }
                 .toggleStyle(CheckboxToggleStyle())
 
-            // Both checkboxes share one row, a vertical divider between them; with long translations or large text
-            // they stack instead. At body size both labels need ~330 pt, more than a 6.1" iPhone row has (~321 pt),
-            // so the one-row variant uses subheadline (~305 pt with the divider and no extra stack spacing); the
-            // stacked fallback keeps body size.
+            // subheadline in one row: at body size both labels need ~330 pt, a 6.1" iPhone row has ~321 pt
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 0) {
                     externalInsulinToggle
@@ -253,14 +241,8 @@ extension Treatments {
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         }
 
-        /// Time and note share one row. The note starts compact next to the time; while it is being typed it
-        /// takes the whole row, and the time comes back when editing ends. Where the row is too narrow for both,
-        /// the time sits under the note instead.
         @ViewBuilder private func timeAndNoteRow() -> some View {
-            // Side by side while the note keeps `noteMinWidth` next to the time. On narrower rows (iPhone mini
-            // and SE, larger text, a custom time with its steppers) the time goes under the note, as the External
-            // Insulin / Remind Me to Eat checkboxes do. AnyLayout keeps the note field's identity, so switching
-            // doesn't end an edit.
+            // AnyLayout keeps the note field's identity, so switching layouts doesn't end an edit
             let stacked = noteRowWidth > 0 && noteMinWidth + 21 + timeControlsWidth > noteRowWidth
             let layout = stacked
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
@@ -270,14 +252,12 @@ extension Treatments {
                     Image(systemName: "square.and.pencil")
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
-                    // A SwiftUI field rather than TextFieldWithToolBarString, so the note can join the
-                    // focus navigation and get the same keyboard bar as the number fields.
+                    // a SwiftUI field, not TextFieldWithToolBarString, so the note joins the focus navigation
                     TextField(String(localized: "Note..."), text: $state.note)
                         .focused($focusedField, equals: .note)
                         .onChange(of: state.note) { _, note in
                             if note.count > Self.noteMaxLength { state.note = String(note.prefix(Self.noteMaxLength)) }
                         }
-                        // the same keyboard bar as the number fields: clear, previous / next field, dismiss
                         .toolbar {
                             if focusedField == .note {
                                 ToolbarItemGroup(placement: .keyboard) {
@@ -304,9 +284,7 @@ extension Treatments {
                 .onTapGesture { focusedField = .note }
 
                 if stacked {
-                    // a line between them, as between the rows of the card
                     Divider()
-                    // under the note there is room for both, so the time stays while the note is typed
                     timeControls
                         .fixedSize()
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { timeControlsWidth = $0 }
@@ -334,16 +312,11 @@ extension Treatments {
 
         private static let noteMaxLength = 25
 
-        /// A time other than the screen's opening time: the entry is backdated (or set ahead).
-        /// Same test as the state model and the popup use.
         private var isCustomTime: Bool { abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0 }
 
-        /// The time element: clock and "Now" until tapped, then undo / −15 / time / +15. Undo takes the clock's place
-        /// as soon as the controls open; it goes back to the opening time and folds the element to "Now".
         @ViewBuilder private var timeControls: some View {
             HStack(spacing: 6) {
                 if !pushed, !isCustomTime {
-                    // folded: clock and "Now", one button that opens the controls
                     Button {
                         withAnimation(.snappy) { pushed = true }
                     } label: {
@@ -358,8 +331,6 @@ extension Treatments {
                     .accessibilityValue(Text("Now"))
                     .transition(.opacity)
                 } else {
-                    // Undo in the clock's place as soon as the controls are open: back to the opening time,
-                    // folded to "Now".
                     Button {
                         withAnimation(.snappy) {
                             state.date = state.defaultDate
@@ -399,8 +370,7 @@ extension Treatments {
             // Trigger simulation when date changes to update forecasts for backdated carbs.
             .onChange(of: state.date) { _, _ in
                 Task {
-                    // `updateForecasts()` updates `simulatedDetermination` on the main thread, whose cob value
-                    // feeds the bolus calc manager
+                    // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
                     await state.updateForecasts()
                     state.insulinCalculated = await state.calculateInsulin()
                 }
@@ -426,9 +396,7 @@ extension Treatments {
                     handleDebouncedInput()
                 }
             }
-            // amount and unit 2 pt above body (see nutrientInputSize); the label stays body
             .font(.system(size: nutrientInputSize))
-            // tapping anywhere on the row, label included, focuses the field
             .contentShape(Rectangle())
             .onTapGesture { focusedField = .carbs }
         }
@@ -547,8 +515,6 @@ extension Treatments {
                 }
             }
 
-            // Recommendation and Bolus as two tiles side by side: tapping the recommendation copies it into the
-            // bolus field next to it. At accessibility text sizes the tiles stack.
             HStack(spacing: 10) {
                 Button(action: {
                     state.showInfo.toggle()
@@ -582,7 +548,6 @@ extension Treatments {
             state.insulinCalculated != 0 && state.amount != state.insulinCalculated
         }
 
-        /// Tinted tile with the recommended amount; tapping it copies the amount into the bolus field.
         private var recommendationTile: some View {
             Button {
                 state.amount = state.insulinCalculated
@@ -624,7 +589,6 @@ extension Treatments {
             .accessibilityHint(Text("Copies the recommended amount into the bolus field"))
         }
 
-        /// Neutral tile with the bolus field; tapping anywhere on it focuses the field.
         private var bolusTile: some View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Bolus")
@@ -675,9 +639,7 @@ extension Treatments {
                         List {
                             Section {
                                 ForecastChart(state: state)
-                                    // Explicit insets instead of `.padding(.vertical)` on top of the List's default
-                                    // row insets: iOS 26 grew those defaults, which doubled the space above and below
-                                    // the chart. Fixed insets keep the card the same on every iOS version.
+                                    // fixed insets: iOS 26 grew the default row insets, which doubled the space around the chart
                                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                             }.listRowBackground(Color.chart)
 
@@ -873,7 +835,6 @@ extension Treatments {
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        // taller target; a minimum instead of a fixed height lets large text wrap instead of clipping
                         .frame(minHeight: 50)
                     }
                     .disabled(disableTaskButton)
