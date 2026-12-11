@@ -22,8 +22,10 @@ import Testing
         return event
     }
 
-    @Test("Every stored type the pump writes has a name")  func everyStoredTypeHasAName() throws {
-        let expected: [PumpEventStored.EventType: String] = [
+    /// Every case of the stored enum, so a new one cannot arrive without a name.
+    @Test("Every stored type has a name, and none shows a raw value")
+    func everyStoredTypeHasAName() throws {
+        let named: [PumpEventStored.EventType: String] = [
             .pumpSuspend: "Delivery suspended",
             .pumpResume: "Delivery resumed",
             .pumpAlarm: "Pump alarm",
@@ -35,8 +37,17 @@ import Testing
             .nsSiteChange: "Site change",
             .nsInsulinChange: "Insulin change"
         ]
-        for (type, label) in expected {
-            #expect(event(type: type.rawValue).historyLabel == label)
+        let allTypes: [PumpEventStored.EventType] = [
+            .bolus, .smb, .isExternal, .mealBolus, .correctionBolus, .snackBolus, .bolusWizard,
+            .tempBasal, .tempBasalDuration, .pumpSuspend, .pumpResume, .pumpAlarm, .pumpBattery,
+            .rewind, .prime, .journalCarbs, .siteChange, .nsNote, .nsTempBasal, .nsCarbCorrection,
+            .nsTempTarget, .nsInsulinChange, .nsSiteChange, .nsBatteryChange, .nsAnnouncement,
+            .nsSensorChange, .nsExercise, .nsProfileSwitch, .capillaryGlucose
+        ]
+        for type in allTypes {
+            let label = event(type: type.rawValue).historyLabel
+            #expect(label == (named[type] ?? "Pump event"), "\(type.rawValue)")
+            #expect(label != type.rawValue || label == "Rewind" || label == "Prime", "\(type.rawValue)")
         }
     }
 
@@ -60,12 +71,10 @@ import Testing
         #expect(event(type: "Something", note: "A note").historyLabel == "A note")
     }
 
-    @Test("A type with no name and no note shows the raw type")  func aTypeWithNoNameAndNoNoteShowsTheRawType() throws {
-        #expect(event(type: "Something").historyLabel == "Something")
-    }
-
-    @Test("An empty note never leaves the row blank")  func anEmptyNoteNeverLeavesTheRowBlank() throws {
-        #expect(event(type: "Something", note: "").historyLabel == "Something")
+    @Test("An unknown raw value never reaches the screen")
+    func anUnknownRawValueNeverReachesTheScreen() throws {
+        #expect(event(type: "SomeNewEvent").historyLabel == "Pump event")
+        #expect(event(type: "SomeNewEvent", note: "").historyLabel == "Pump event")
         #expect(event(type: "", note: "").historyLabel == "Pump event")
         #expect(event(type: nil, note: nil).historyLabel == "Pump event")
     }

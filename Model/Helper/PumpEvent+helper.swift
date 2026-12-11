@@ -98,7 +98,6 @@ public extension PumpEventStored {
             return String(localized: "Insulin change", comment: "Pump event in history")
         default:
             if let note, !note.isEmpty { return note }
-            if let type, !type.isEmpty { return type }
             return String(localized: "Pump event", comment: "Pump event in history")
         }
     }
