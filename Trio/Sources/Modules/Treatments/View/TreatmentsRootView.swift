@@ -337,8 +337,7 @@ extension Treatments {
         private var isCustomTime: Bool { abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0 }
 
         /// The time element: clock and "Now" until tapped, then undo / −15 / time / +15. Undo takes the clock's place
-        /// as soon as the controls open; it goes back to the opening time and folds the element to "Now", and turns
-        /// blue once the time differs from it.
+        /// as soon as the controls open; it goes back to the opening time and folds the element to "Now".
         @ViewBuilder private var timeControls: some View {
             HStack(spacing: 6) {
                 if !pushed, !isCustomTime {
@@ -358,7 +357,7 @@ extension Treatments {
                     .transition(.opacity)
                 } else {
                     // Undo in the clock's place as soon as the controls are open: back to the opening time,
-                    // folded to "Now". Blue once the time differs from it.
+                    // folded to "Now".
                     Button {
                         withAnimation(.snappy) {
                             state.date = state.defaultDate
@@ -366,7 +365,7 @@ extension Treatments {
                         }
                     } label: {
                         Image(systemName: "arrow.uturn.backward.circle.fill")
-                            .foregroundStyle(isCustomTime ? Color.blue : Color.secondary)
+                            .foregroundStyle(Color.blue)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(Text("Now"))
