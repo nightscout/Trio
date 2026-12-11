@@ -269,7 +269,9 @@ struct ForecastChart: View {
     }
 
     private func drawGlucose() -> some ChartContent {
-        ForEach(state.glucoseFromPersistence) { item in
+        // Readings older than the x-axis window would otherwise draw past the plot's left edge, over the card.
+        // Filtering (instead of clipping the plot) keeps the selection popover, which sits above the plot, visible.
+        ForEach(state.glucoseFromPersistence.filter { ($0.date ?? .distantPast) >= startMarker }) { item in
             let glucoseToDisplay = state.units == .mgdL ? Decimal(item.glucose) : Decimal(item.glucose).asMmolL
             let targetGlucose = (state.determination.first?.currentTarget ?? state.currentBGTarget as NSDecimalNumber) as Decimal
 
@@ -412,7 +414,9 @@ struct ForecastChart: View {
     private var forecastChartYAxis: some AxisContent {
         AxisMarks(position: .trailing) { _ in
             AxisGridLine(stroke: .init(lineWidth: 0.5, dash: [2, 3]))
-            AxisTick(length: 3, stroke: .init(lineWidth: 3)).foregroundStyle(Color.secondary)
+            // clear tick keeps the labels' distance from the plot without drawing a square in front of them,
+            // as in the Home chart
+            AxisTick(length: 3, stroke: .init(lineWidth: 3)).foregroundStyle(Color.clear)
             AxisValueLabel().font(.caption2).foregroundStyle(Color.secondary)
         }
     }

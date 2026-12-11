@@ -426,7 +426,10 @@ extension Treatments {
                         List {
                             Section {
                                 ForecastChart(state: state)
-                                    .padding(.vertical)
+                                    // Explicit insets instead of `.padding(.vertical)` on top of the List's default
+                                    // row insets: iOS 26 grew those defaults, which doubled the space above and below
+                                    // the chart. Fixed insets keep the card the same on every iOS version.
+                                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                             }.listRowBackground(Color.chart)
 
                             Section {
