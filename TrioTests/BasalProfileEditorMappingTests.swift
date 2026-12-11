@@ -193,3 +193,30 @@ import Testing
         #expect(Wider().supportedScheduledBasalRates == [0.1, 0.2, 0.3])
     }
 }
+
+@Suite("Basal Profile Editor Provider Tests") struct BasalProfileEditorProviderTests {
+    private typealias Provider = BasalProfileEditor.Provider
+
+    @Test("A pump that names its scheduled rates is believed")
+    func theScheduledRatesWin() {
+        let rates = Provider.editorRates(scheduled: [0.1, 0.2], supported: [0.5])
+        #expect(rates == [0.1, 0.2])
+    }
+
+    @Test("A pump that names none falls back on the rates LoopKit gives")
+    func theLoopKitRatesAreTheFallback() {
+        #expect(Provider.editorRates(scheduled: nil, supported: [0.5]) == [0.5])
+    }
+
+    @Test("A zero rate never reaches the editor")
+    func aZeroRateIsDropped() {
+        #expect(Provider.editorRates(scheduled: [0, 0.1], supported: []) == [0.1])
+        #expect(Provider.editorRates(scheduled: nil, supported: [0, 0.3]) == [0.3])
+    }
+
+    @Test("A pump with no entry length of its own keeps the editor's half hour")
+    func theHalfHourIsTheFallback() {
+        #expect(Provider.scheduleEntryDuration(nil) == 30 * 60)
+        #expect(Provider.scheduleEntryDuration(3600) == 3600)
+    }
+}

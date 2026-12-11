@@ -14,8 +14,14 @@ extension BasalProfileEditor {
 
         var supportedBasalRates: [Decimal]? {
             guard let pump = deviceManager.pumpManager else { return nil }
-            let scheduled = (pump as? TrioPumpCapabilities)?.supportedScheduledBasalRates
-            return Self.editorRates(scheduled ?? pump.supportedBasalRates)
+            return Self.editorRates(
+                scheduled: (pump as? TrioPumpCapabilities)?.supportedScheduledBasalRates,
+                supported: pump.supportedBasalRates
+            )
+        }
+
+        static func editorRates(scheduled: [Double]?, supported: [Double]) -> [Decimal] {
+            editorRates(scheduled ?? supported)
         }
 
         static func editorRates(_ supportedBasalRates: [Double]) -> [Decimal] {
@@ -26,8 +32,12 @@ extension BasalProfileEditor {
         }
 
         var minimumScheduleEntryDuration: TimeInterval {
-            // 30 minutes is the editor's previous default. No supported pump holds a shorter entry.
-            deviceManager.pumpManager?.minimumBasalScheduleEntryDuration ?? 30.minutes.timeInterval
+            Self.scheduleEntryDuration(deviceManager.pumpManager?.minimumBasalScheduleEntryDuration)
+        }
+
+        // 30 minutes is the editor's previous default. No supported pump holds a shorter entry.
+        static func scheduleEntryDuration(_ pumpValue: TimeInterval?) -> TimeInterval {
+            pumpValue ?? 30.minutes.timeInterval
         }
 
         func saveProfile(_ profile: [BasalProfileEntry]) -> AnyPublisher<Void, Error> {
