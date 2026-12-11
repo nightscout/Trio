@@ -347,8 +347,7 @@ extension Treatments {
                     .transition(.opacity)
 
                     if isCustomTime {
-                        // its own control after the steppers, so it can't be hit while stepping
-                        Divider().frame(height: 20)
+                        // its own control after the steppers, set apart by spacing only
                         Button {
                             withAnimation(.snappy) {
                                 state.date = state.defaultDate
@@ -360,6 +359,7 @@ extension Treatments {
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text("Now"))
+                        .padding(.leading, 4)
                         .transition(.scale.combined(with: .opacity))
                     }
                 }
