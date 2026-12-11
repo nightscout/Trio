@@ -2,6 +2,15 @@
 
 Third-party material bundled with Trio, and the terms it is used under.
 
+## Adaptive glucose smoothing (UKF)
+
+`GlucoseSmoothing/Sources/GlucoseSmoothingCore/UnscentedKalmanFilter.swift` is a Swift port, by Tim
+Street, of AndroidAPS's `UnscentedKalmanFilterPlugin.kt`, and `InMemoryGlucoseValue.swift` mirrors the
+AndroidAPS types it uses. The UKF smoothing algorithm, a filter with learned measurement noise and an
+RTS backward pass, was written for AndroidAPS by piecycle (AndroidAPS commit `efd1a3c417`, May 2026)
+and refactored there by Milos Kozak. The source project is released under the
+[GNU Affero General Public License v3.0](https://github.com/nightscout/AndroidAPS/blob/master/LICENSE.txt).
+
 ## xDrip4iOS app icon
 
 The xDrip4iOS icon in CGM Settings is the unmodified
