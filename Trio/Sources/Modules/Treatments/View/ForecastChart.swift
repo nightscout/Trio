@@ -9,7 +9,21 @@ struct ForecastChart: View {
 
     @State private var startMarker = Date(timeIntervalSinceNow: -4 * 60 * 60)
 
+    /// The scrubbed instant, snapped to the 5-minute glucose cadence; nil while no finger is
+    /// on the chart.
     @State var selection: Date? = nil
+
+    // The readout that replaces the pills while the chart is scrubbed, as on Home: each half
+    // remembers the last selection that resolved it, so a missing reading or determination
+    // doesn't blink the row (see `updateReadout`).
+    @State private var readoutDate: Date?
+    @State private var readoutDeterminationDate: Date?
+    @State private var isReadoutVisible = false
+
+    /// True from the moment a press has been held long enough until the finger lifts.
+    /// A `GestureState`, so a cancelled touch resets it too.
+    @GestureState private var isInspecting = false
+    @State private var scrubHaptic = UISelectionFeedbackGenerator()
 
     private var endMarker: Date {
         state
@@ -22,14 +36,121 @@ struct ForecastChart: View {
 
     private var selectedGlucose: GlucoseStored? {
         guard let selection = selection else { return nil }
-        let range = selection.addingTimeInterval(-150) ... selection.addingTimeInterval(150)
-        return state.glucoseFromPersistence.first { $0.date.map(range.contains) ?? false }
+        return ChartSelectionLookup.glucose(at: selection, in: state.glucoseFromPersistence)
     }
 
     var body: some View {
         VStack(spacing: 8) {
-            forecastChartLabels
+            chartHeader
             forecastChart
+        }
+        .task(id: selection) { await updateReadout() }
+        .onChange(of: isInspecting) { _, inspecting in
+            if inspecting {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                scrubHaptic.prepare()
+            } else {
+                selection = nil
+            }
+        }
+    }
+
+    /// The pills, and while the chart is scrubbed Home's readout for the selected point in
+    /// their place. Both stay mounted and cross-fade on opacity, as Home's meal slot does: the
+    /// readout's glass background doesn't survive a removal transition.
+    private var chartHeader: some View {
+        ZStack {
+            forecastChartLabels
+                .opacity(isReadoutVisible ? 0 : 1)
+                .accessibilityHidden(isReadoutVisible)
+
+            // Renders from the last resolved selection, which is not cleared on decay, so the
+            // row keeps its values while it fades out.
+            if let readoutDate,
+               let readoutGlucose = ChartSelectionLookup.glucose(at: readoutDate, in: state.glucoseFromPersistence)
+            {
+                ChartSelectionRow(
+                    selectedGlucose: readoutGlucose,
+                    determination: readoutDeterminationDate.flatMap {
+                        ChartSelectionLookup.determination(at: $0, in: state.chartDeterminations)
+                    },
+                    units: state.units,
+                    highGlucose: state.highGlucose,
+                    lowGlucose: state.lowGlucose,
+                    currentGlucoseTarget: state.currentBGTarget,
+                    glucoseColorScheme: state.glucoseColorScheme,
+                    isSmoothingEnabled: state.isSmoothingEnabled
+                )
+                .opacity(isReadoutVisible ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(!isReadoutVisible)
+            }
+        }
+        .animation(ChartSelectionLookup.readoutFade, value: isReadoutVisible)
+    }
+
+    /// Home's `updateChartReadout`, against this screen's data. Run as `.task(id: selection)`,
+    /// so the next scrub step cancels a pending decay and crossing a hole never reaches it.
+    @MainActor private func updateReadout() async {
+        if let selection {
+            var resolvedAnything = false
+
+            if ChartSelectionLookup.glucose(at: selection, in: state.glucoseFromPersistence) != nil {
+                readoutDate = selection
+                resolvedAnything = true
+            }
+
+            if ChartSelectionLookup.determination(at: selection, in: state.chartDeterminations) != nil {
+                readoutDeterminationDate = selection
+                resolvedAnything = true
+            } else if let held = readoutDeterminationDate,
+                      abs(held.timeIntervalSince(selection)) > ChartSelectionLookup.determinationHold
+            {
+                // a hop to a different part of the chart, not a hole: don't carry the values over
+                readoutDeterminationDate = nil
+            }
+
+            if resolvedAnything {
+                isReadoutVisible = true
+                return
+            }
+        }
+
+        guard isReadoutVisible else { return }
+        try? await Task.sleep(for: .seconds(ChartSelectionLookup.decay))
+        guard !Task.isCancelled else { return }
+        isReadoutVisible = false
+    }
+
+    /// Press and hold to inspect, then drag to scrub, as on Home. The hold is what leaves a
+    /// plain swipe to the list: a finger that moves first fails the press and scrolls.
+    private func inspectGesture(proxy: ChartProxy, geometry: GeometryProxy) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.3)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .updating($isInspecting) { value, inspecting, _ in
+                if case .second(true, _) = value { inspecting = true }
+            }
+            .onChanged { value in
+                guard case let .second(true, drag?) = value else { return }
+                updateSelection(atX: drag.location.x, proxy: proxy, geometry: geometry)
+            }
+    }
+
+    /// Snaps to the 5-minute cadence, as Home does: against the ±150 s lookup window a snapped
+    /// selection lands on exactly one reading, so jitter only writes when crossing to another.
+    private func updateSelection(atX x: CGFloat, proxy: ChartProxy, geometry: GeometryProxy) {
+        guard let plotFrame = proxy.plotFrame else { return }
+        let plotX = min(max(x - geometry[plotFrame].minX, 0), geometry[plotFrame].width)
+        guard let raw = proxy.value(atX: plotX, as: Date.self) else { return }
+        let quantum: TimeInterval = 300
+        let snapped = Date(timeIntervalSince1970: (raw.timeIntervalSince1970 / quantum).rounded() * quantum)
+        guard selection != snapped else { return }
+        let isFirstStep = selection == nil
+        selection = snapped
+        // a light tick whenever the scrub lands on a reading; the press itself already had one
+        if !isFirstStep, ChartSelectionLookup.glucose(at: snapped, in: state.glucoseFromPersistence) != nil {
+            scrubHaptic.selectionChanged()
+            scrubHaptic.prepare()
         }
     }
 
@@ -120,41 +241,50 @@ struct ForecastChart: View {
             }
 
             if let selectedGlucose {
-                RuleMark(x: .value("Selection", selectedGlucose.date ?? Date.now, unit: .minute))
+                // values in the display unit, like the glucose points: in mmol/L the raw mg/dL
+                // value put the selection dots off the top of the chart
+                let selectedValue = state.units == .mgdL
+                    ? Decimal(selectedGlucose.glucose)
+                    : Decimal(selectedGlucose.glucose).asMmolL
+
+                RuleMark(x: .value("Selection", selectedGlucose.date ?? Date.now, unit: .second))
                     .foregroundStyle(Color.tabBar)
                     .lineStyle(.init(lineWidth: 2))
-                    .annotation(
-                        position: .top,
-                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
-                    ) {
-                        selectionPopover
-                    }
 
                 PointMark(
-                    x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    x: .value("Time", selectedGlucose.date ?? Date.now, unit: .second),
+                    y: .value("Value", selectedValue)
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 15, height: 15))
+                // the readout's tint, so the dot and the row above agree
                 .foregroundStyle(
-                    Decimal(selectedGlucose.glucose) > state.highGlucose ? Color.staticHigh
-                        .opacity(0.8) :
-                        (
-                            Decimal(selectedGlucose.glucose) < state.lowGlucose ? Color.staticLow.opacity(0.8)
-                                : Color.staticInRange.opacity(0.8)
-                        )
+                    selectionMarkColor(
+                        for: selectedGlucose,
+                        highGlucose: state.highGlucose,
+                        lowGlucose: state.lowGlucose,
+                        currentGlucoseTarget: state.currentBGTarget,
+                        glucoseColorScheme: state.glucoseColorScheme
+                    ).opacity(0.8)
                 )
 
                 PointMark(
-                    x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    x: .value("Time", selectedGlucose.date ?? Date.now, unit: .second),
+                    y: .value("Value", selectedValue)
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 6, height: 6))
                 .foregroundStyle(Color.primary)
             }
         }
-        .chartXSelection(value: $selection)
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle()
+                    .fill(.clear)
+                    .contentShape(Rectangle())
+                    .gesture(inspectGesture(proxy: proxy, geometry: geometry))
+            }
+        }
         .chartXAxis { forecastChartXAxis }
         .chartXScale(domain: startMarker ... endMarker)
         .chartYAxis { forecastChartYAxis }
@@ -190,58 +320,8 @@ struct ForecastChart: View {
         return parts.joined(separator: ", ")
     }
 
-    @ViewBuilder var selectionPopover: some View {
-        if let sgv = selectedGlucose?.glucose {
-            VStack(alignment: .leading) {
-                HStack {
-                    Image(systemName: "clock")
-                    Text(selectedGlucose?.date?.formatted(.timeOfDay) ?? "")
-                        .font(.footnote).bold()
-                }.font(.footnote).padding(.bottom, 5)
-
-                // TODO: workaround for now: set low value to 55, to have dynamic color shades between 55 and user-set low (approx. 70); same for high glucose
-                let hardCodedLow = Decimal(55)
-                let hardCodedHigh = Decimal(220)
-                let isDynamicColorScheme = state.glucoseColorScheme == .dynamicColor
-
-                let glucoseColor = Trio.getDynamicGlucoseColor(
-                    glucoseValue: Decimal(sgv),
-                    highGlucoseColorValue: isDynamicColorScheme ? hardCodedHigh : state.highGlucose,
-                    lowGlucoseColorValue: isDynamicColorScheme ? hardCodedLow : state.lowGlucose,
-                    targetGlucose: state.currentBGTarget,
-                    glucoseColorScheme: state.glucoseColorScheme
-                )
-                HStack {
-                    Text("CGM: ") + Text(Decimal(sgv).formatted(for: state.units))
-                        .bold()
-                        + Text(" " + state.units.rawValue)
-                }.foregroundStyle(
-                    Color(glucoseColor)
-                ).font(.footnote)
-
-                if state.isSmoothingEnabled, let smoothedGlucose = selectedGlucose?.smoothedGlucose {
-                    HStack {
-                        Image(systemName: "sparkles")
-                        Text(smoothedGlucose.decimalValue.formatted(withUnits: state.units))
-                    }.font(.footnote)
-                }
-            }
-            .padding(7)
-            .background {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color.chart.opacity(0.85))
-                    .shadow(color: Color.secondary, radius: 2)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(Color.secondary, lineWidth: 2)
-                    )
-            }
-        }
-    }
-
     private func drawGlucose() -> some ChartContent {
         // Readings older than the x-axis window would otherwise draw past the plot's left edge, over the card.
-        // Filtering (instead of clipping the plot) keeps the selection popover, which sits above the plot, visible.
         ForEach(state.glucoseFromPersistence.filter { ($0.date ?? .distantPast) >= startMarker }) { item in
             let glucoseToDisplay = state.units == .mgdL ? Decimal(item.glucose) : Decimal(item.glucose).asMmolL
             let targetGlucose = (state.determination.first?.currentTarget ?? state.currentBGTarget as NSDecimalNumber) as Decimal
