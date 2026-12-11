@@ -15,7 +15,6 @@ extension [Decimal] {
 }
 
 extension [TimeInterval] {
-    /// The nearest slot to `time`, from the slots after `previous`.
     func indexOfTime(_ time: TimeInterval, after previous: Int?) -> Int? {
         let first = previous.map { $0 + 1 } ?? startIndex
         guard first < endIndex else { return nil }
@@ -45,7 +44,6 @@ extension BasalProfileEditor {
         var showAlert: Bool = false
         var chartData: [BasalProfile]? = []
 
-        /// The times the pump accepts, spaced by the shortest entry it holds.
         private(set) var timeValues: [TimeInterval] = stride(
             from: 0.0,
             to: 1.days.timeInterval,
@@ -125,7 +123,6 @@ extension BasalProfileEditor {
             var hasUnsupportedTimes = false
         }
 
-        /// Puts a stored schedule on the grids this pump accepts.
         /// Drops an entry if no slot remains.
         static func mapping(
             for entries: [BasalProfileEntry],

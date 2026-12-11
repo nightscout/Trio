@@ -85,7 +85,7 @@ extension BasalProfileEditor {
 
         var unsupportedRatesWarning: some View {
             Text(
-                "Some of these rates are above your maximum basal rate, or your pump cannot use them. Trio shows the nearest rate your pump can use. Check each one before you save."
+                "Trio changed some of these values to the nearest value your pump can use."
             )
             .bold()
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +96,7 @@ extension BasalProfileEditor {
 
         var unsupportedTimesWarning: some View {
             Text(
-                "Your pump cannot start a rate at some of these times. Trio shows the nearest time your pump can use. Check each one before you save."
+                "Trio changed some of these times to the nearest time your pump can use."
             )
             .bold()
             .frame(maxWidth: .infinity, alignment: .leading)

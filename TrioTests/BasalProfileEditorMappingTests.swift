@@ -120,7 +120,6 @@ import Testing
         let onHourly = BasalProfileEditor.StateModel.mapping(for: stored, rateValues: rates, timeValues: hourly)
         #expect(times(onHourly, hourly) == [0, 25200, 64800])
 
-        // What the user saved on the hourly pump: 07:00 now runs at 1.2 U/h.
         var edited = back(onHourly, hourly)
         edited[1] = entry(minutes: 420, rate: 1.2)
 

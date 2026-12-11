@@ -13,8 +13,6 @@ extension TrioPumpCapabilities {
     func pumpCommandProgress() async -> PumpCommandProgress? { nil }
 }
 
-/// In exchanges rather than in percent: the total is unknown until the pump
-/// answers.
 struct PumpCommandProgress: Equatable {
     let startedAt: Date
     let steps: Int
