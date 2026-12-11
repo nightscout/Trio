@@ -27,10 +27,8 @@ struct ForecastChart: View {
     }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 8) {
             forecastChartLabels
-                .padding(.bottom, 8)
-
             forecastChart
         }
     }
@@ -45,7 +43,7 @@ struct ForecastChart: View {
                 Image(systemName: "syringe.fill")
                 Text(state.iob.formattedIOB() + String(localized: " U", comment: "Insulin unit"))
             }
-            .font(.footnote)
+            .font(.subheadline)
             .foregroundStyle(.blue)
             .padding(8)
             .background {
@@ -62,7 +60,7 @@ struct ForecastChart: View {
                 Image(systemName: "fork.knife")
                 Text(cobText)
             }
-            .font(.footnote)
+            .font(.subheadline)
             .foregroundStyle(.orange)
             .padding(8)
             .background {
@@ -83,15 +81,12 @@ struct ForecastChart: View {
                 } else if let lastDetermination = state.determination.first, let eventualBG = lastDetermination.eventualBG {
                     eventualGlucoseBadge(for: Int(truncating: eventualBG))
                 } else {
-                    Text("---")
-                        .font(.footnote)
+                    (Text("---") + Text(" \(state.units.rawValue)").foregroundColor(.secondary))
+                        .font(.subheadline)
                         .foregroundStyle(.primary)
-                    Text("\(state.units.rawValue)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                 }
             }
-            .font(.footnote)
+            .font(.subheadline)
             .foregroundStyle(.primary)
             .padding(8)
             .background {
@@ -102,14 +97,10 @@ struct ForecastChart: View {
     }
 
     @ViewBuilder private func eventualGlucoseBadge(for eventualBG: Int) -> some View {
-        HStack {
-            Text(eventualBG.formatted(for: state.units))
-                .font(.footnote)
-                .foregroundStyle(.primary)
-            Text("\(state.units.rawValue)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
+        // one Text with a single space: an HStack put its default spacing between value and unit
+        (Text(eventualBG.formatted(for: state.units)) + Text(" \(state.units.rawValue)").foregroundColor(.secondary))
+            .font(.subheadline)
+            .foregroundStyle(.primary)
     }
 
     private var maxGlucoseMgDl: Decimal {
@@ -386,7 +377,7 @@ struct ForecastChart: View {
         AxisMarks(values: .stride(by: .hour, count: 2)) { _ in
             AxisGridLine(stroke: .init(lineWidth: 0.5, dash: [2, 3]))
             AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow)), anchor: .top)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(Color.secondary)
         }
     }
@@ -397,7 +388,7 @@ struct ForecastChart: View {
             // clear tick keeps the labels' distance from the plot without drawing a square in front of them,
             // as in the Home chart
             AxisTick(length: 3, stroke: .init(lineWidth: 3)).foregroundStyle(Color.clear)
-            AxisValueLabel().font(.caption2).foregroundStyle(Color.secondary)
+            AxisValueLabel().font(.caption).foregroundStyle(Color.secondary)
         }
     }
 }

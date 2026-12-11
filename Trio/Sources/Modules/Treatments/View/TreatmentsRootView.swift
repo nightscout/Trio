@@ -23,6 +23,8 @@ extension Treatments {
         @State private var autofocus: Bool = true
         @State private var calculatorDetent = PresentationDetent.large
         @State private var pushed: Bool = false
+        /// While the note is being typed, it takes the whole Time / Note row.
+        @State private var isEditingNote = false
         @State private var debounce: DispatchWorkItem?
         @State private var showFatProteinOrderBanner = false
 
@@ -103,6 +105,9 @@ extension Treatments {
                     )
                     .focused($focusedField, equals: .fat)
                 }
+                // tapping anywhere on the half, label included, focuses its field
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .fat }
 
                 Divider().foregroundStyle(.primary).fontWeight(.bold).frame(width: 10)
 
@@ -120,6 +125,8 @@ extension Treatments {
                     )
                     .focused($focusedField, equals: .protein)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .protein }
             }
         }
 
@@ -145,14 +152,25 @@ extension Treatments {
             )
         }
 
-        /// "Remind Me to Eat" row: a checkbox that reveals preset buttons (the values configured
-        /// in settings) on the left and a minutes wheel for fine control on the right.
+        /// "External Insulin" and "Remind Me to Eat" checkboxes in one row; the reminder checkbox reveals
+        /// preset buttons (the values configured in settings) on the left and a minutes wheel for fine control on the right.
         /// The checkbox starts unchecked every time the calculator opens.
         @ViewBuilder private func mealTimeReminderRow() -> some View {
-            HStack {
-                Text("Remind Me to Eat")
-                Spacer()
-                Toggle("", isOn: remindMeToEatBinding).toggleStyle(CheckboxToggleStyle())
+            let remindToggle = Toggle(isOn: remindMeToEatBinding) { Text("Remind Me to Eat") }
+                .toggleStyle(CheckboxToggleStyle())
+
+            // Both checkboxes share one row; with long translations or large text they stack instead.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    externalInsulinToggle
+                    Spacer(minLength: 12)
+                    remindToggle
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    externalInsulinToggle
+                    remindToggle
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onChange(of: state.mealTimeReminderMinutes) {
                 // Ask for the alarm permission only when the user actually arms a reminder.
@@ -217,6 +235,73 @@ extension Treatments {
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         }
 
+        /// Time and note share one row. The note starts compact next to the time; while it is being typed it
+        /// takes the whole row, and the time comes back when editing ends.
+        @ViewBuilder private func timeAndNoteRow() -> some View {
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.and.pencil")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    TextFieldWithToolBarString(
+                        text: $state.note,
+                        placeholder: String(localized: "Note..."),
+                        textAlignment: .left,
+                        maxLength: 25,
+                        onEditingChanged: { editing in
+                            withAnimation(.snappy) { isEditingNote = editing }
+                        }
+                    )
+                }
+
+                if !isEditingNote {
+                    Divider().frame(height: 22)
+
+                    timeControls
+                        .fixedSize()
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+        }
+
+        @ViewBuilder private var timeControls: some View {
+            HStack(spacing: 6) {
+                Image(systemName: "clock")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+
+                if !pushed {
+                    Button {
+                        pushed = true
+                    } label: { Text("Now") }.buttonStyle(.borderless).foregroundColor(.secondary)
+                } else {
+                    Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
+                    label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
+                        .accessibilityLabel(Text("15 minutes earlier"))
+
+                    DatePicker(
+                        "Time",
+                        selection: $state.date,
+                        displayedComponents: [.hourAndMinute]
+                    ).controlSize(.mini)
+                        .labelsHidden()
+                        .onChange(of: state.date) { _, _ in
+                            // Trigger simulation when date changes to update forecasts for backdated carbs
+                            Task {
+                                // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
+                                await state.updateForecasts()
+                                state.insulinCalculated = await state.calculateInsulin()
+                            }
+                        }
+                    Button {
+                        state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
+                    }
+                    label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
+                        .accessibilityLabel(Text("15 minutes later"))
+                }
+            }
+        }
+
         @ViewBuilder private func carbsTextField() -> some View {
             HStack {
                 Text("Carbs")
@@ -236,6 +321,9 @@ extension Treatments {
                     handleDebouncedInput()
                 }
             }
+            // tapping anywhere on the row, label included, focuses the field
+            .contentShape(Rectangle())
+            .onTapGesture { focusedField = .carbs }
         }
 
         /// Determines the next field to focus on based on the current focused field.
@@ -320,7 +408,7 @@ extension Treatments {
                             Text("Reduced Bolus")
                         }
                         .toggleStyle(RadioButtonToggleStyle())
-                        .font(.footnote)
+                        .font(.subheadline)
                         .onChange(of: state.useFattyMealCorrectionFactor) {
                             Task {
                                 state.insulinCalculated = await state.calculateInsulin()
@@ -335,7 +423,7 @@ extension Treatments {
                             Text("Super Bolus")
                         }
                         .toggleStyle(RadioButtonToggleStyle())
-                        .font(.footnote)
+                        .font(.subheadline)
                         .onChange(of: state.useSuperBolus) {
                             Task {
                                 state.insulinCalculated = await state.calculateInsulin()
@@ -364,7 +452,8 @@ extension Treatments {
                 Button {
                     state.amount = state.insulinCalculated
                 } label: {
-                    HStack {
+                    // " U" carries its own space; HStack spacing on top of it doubled the gap
+                    HStack(spacing: 0) {
                         Text(state.insulinCalculated.formatted(.insulin))
 
                         Text(
@@ -406,17 +495,21 @@ extension Treatments {
                         }
                     }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { focusedField = .bolus }
             .id(FocusedField.bolus)
 
             if state.mealTimeReminderEnabled {
                 mealTimeReminderRow()
+            } else {
+                externalInsulinToggle
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
 
-            HStack {
-                Text("External Insulin")
-                Spacer()
-                Toggle("", isOn: $state.externalInsulin).toggleStyle(CheckboxToggleStyle())
-            }
+        private var externalInsulinToggle: some View {
+            Toggle(isOn: $state.externalInsulin) { Text("External Insulin") }
+                .toggleStyle(CheckboxToggleStyle())
         }
 
         var body: some View {
@@ -459,56 +552,7 @@ extension Treatments {
                                     }
                                 }
 
-                                // Time
-                                HStack {
-                                    // Semi-hacky workaround to make sure the List renders the horizontal divider properly between the `Time` and `Note` rows within the Section
-                                    HStack {
-                                        Text("")
-                                        Image(systemName: "clock").padding(.leading, -7)
-                                    }
-
-                                    Spacer()
-                                    if !pushed {
-                                        Button {
-                                            pushed = true
-                                        } label: { Text("Now") }.buttonStyle(.borderless).foregroundColor(.secondary)
-                                            .padding(.trailing, 5)
-                                    } else {
-                                        Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
-                                        label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
-                                            .accessibilityLabel(Text("15 minutes earlier"))
-
-                                        DatePicker(
-                                            "Time",
-                                            selection: $state.date,
-                                            displayedComponents: [.hourAndMinute]
-                                        ).controlSize(.mini)
-                                            .labelsHidden()
-                                            .onChange(of: state.date) { _, _ in
-                                                // Trigger simulation when date changes to update forecasts for backdated carbs
-                                                Task {
-                                                    // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
-                                                    await state.updateForecasts()
-                                                    state.insulinCalculated = await state.calculateInsulin()
-                                                }
-                                            }
-                                        Button {
-                                            state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
-                                        }
-                                        label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
-                                            .accessibilityLabel(Text("15 minutes later"))
-                                    }
-                                }
-
-                                // Notes
-                                HStack {
-                                    Image(systemName: "square.and.pencil")
-                                    TextFieldWithToolBarString(
-                                        text: $state.note,
-                                        placeholder: String(localized: "Note..."),
-                                        maxLength: 25
-                                    )
-                                }
+                                timeAndNoteRow()
                             }.listRowBackground(Color.chart)
 
                             Section {
