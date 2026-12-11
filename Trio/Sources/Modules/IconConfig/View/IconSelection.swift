@@ -1,52 +1,108 @@
-
 import SwiftUI
 
 struct IconSelection: View {
     @EnvironmentObject var model: Icons
 
+    /// Four columns on an iPhone, fewer with large text.
+    @ScaledMetric(relativeTo: .caption) private var columnWidth: CGFloat = 72
+
     var body: some View {
-        let columns = Array(repeating: GridItem(.adaptive(minimum: 114, maximum: 1024), spacing: 0), count: 3)
-
-        VStack {
-            HStack {
-                Text("Trio Icon")
-                    .font(.title)
-                IconImage(icon: model.appIcon)
-                    .frame(maxHeight: 114)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                // Before iOS 26 the system draws no glass icons, so Liquid Glass is one of the icons in the grid.
+                if #available(iOS 26.0, *) {
+                    liquidGlassCard
+                    iconGrid(title: Text("Classic"), icons: Icon_.allCases.filter { $0 != .liqglass })
+                } else {
+                    iconGrid(title: Text("Icons"), icons: Icon_.allCases)
+                }
             }
+            .padding()
+        }
+        .navigationTitle("App Icon")
+        .navigationBarTitleDisplayMode(.automatic)
+    }
 
-            Divider()
+    private var liquidGlassCard: some View {
+        let isSelected = model.appIcon == .liqglass
 
-            ScrollView {
-                LazyVGrid(columns: columns) {
-                    ForEach(Icon_.allCases) { icon in
-                        Button {
-                            model.setAlternateAppIcon(icon: icon)
-                        } label: {
-                            IconImage(icon: icon)
-                        }
-                        .accessibilityLabel(Text(iconDisplayName(icon)))
-                        .accessibilityAddTraits(model.appIcon == icon ? [.isButton, .isSelected] : .isButton)
+        return Button {
+            model.setAlternateAppIcon(icon: .liqglass)
+        } label: {
+            HStack(spacing: 16) {
+                IconImage(icon: .liqglass, isSelected: isSelected)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(Icon_.liqglass.name).font(.headline)
+                        Text(verbatim: "iOS 26").font(.caption).foregroundStyle(.secondary)
                     }
+                    Text("Adapts to your Home Screen look: Default, Dark, Tinted and Clear.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.chart, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.primary.opacity(0.12))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(Icon_.liqglass.name))
+        .accessibilityHint(Text("Adapts to your Home Screen look: Default, Dark, Tinted and Clear."))
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    private func iconGrid(title: Text, icons: [Icon_]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title
+                .font(.footnote)
+                .textCase(.uppercase)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: columnWidth), spacing: 8, alignment: .top)], spacing: 20) {
+                ForEach(icons) { icon in
+                    let isSelected = model.appIcon == icon
+
+                    Button {
+                        model.setAlternateAppIcon(icon: icon)
+                    } label: {
+                        VStack(spacing: 8) {
+                            IconImage(icon: icon, isSelected: isSelected)
+                            VStack(spacing: 2) {
+                                Text(icon.name)
+                                    .font(.caption)
+                                    .fontWeight(isSelected ? .semibold : .regular)
+                                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                                // only in the grid before iOS 26
+                                if icon == .liqglass {
+                                    Text("Static before iOS 26")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(icon.name))
+                    .accessibilityHint(icon == .liqglass ? Text("Static before iOS 26") : Text(verbatim: ""))
+                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
             }
         }
     }
-
-    /// Splits the internal asset id (e.g. "trioColorBG") into spoken words so VoiceOver
-    /// announces a readable icon name instead of a run-together identifier.
-    private func iconDisplayName(_ icon: Icon_) -> String {
-        var result = ""
-        for character in icon.rawValue {
-            if character.isUppercase, !result.isEmpty { result.append(" ") }
-            result.append(character)
-        }
-        return result.prefix(1).capitalized + result.dropFirst()
-    }
 }
 
-struct IconSelectionRootView_Previews: PreviewProvider {
-    static var previews: some View {
+#Preview {
+    NavigationStack {
         IconSelection()
             .environmentObject(Icons())
     }

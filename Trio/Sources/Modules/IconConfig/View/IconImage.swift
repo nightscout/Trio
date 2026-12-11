@@ -1,29 +1,39 @@
-
 import SwiftUI
 
+/// An icon preview at Home Screen size, with a ring and a checkmark while it is the current icon.
 struct IconImage: View {
-    var icon: Icon_
+    let icon: Icon_
+    let isSelected: Bool
 
     var body: some View {
-        Label {
-            Text(icon.rawValue)
-        } icon: {
-            icon.image
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(minHeight: 57, maxHeight: 1024)
-                .cornerRadius(10)
-                .shadow(radius: 10)
-                .padding()
-        }
-        .labelStyle(.iconOnly)
-        .accessibilityHidden(true)
+        icon.image
+            .resizable()
+            .scaledToFit()
+            .frame(width: 64, height: 64)
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
+                        .strokeBorder(Color.blue, lineWidth: 2.5)
+                        .padding(-5)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 20))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Color.white, Color.blue)
+                        .background(Circle().fill(Color(.systemBackground)).padding(-2))
+                        .offset(x: 6, y: 6)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
-struct IconImage_Previews: PreviewProvider {
-    static var previews: some View {
-        IconImage(icon: Icon_.primary)
-            .previewInterfaceOrientation(.portrait)
+#Preview {
+    HStack(spacing: 30) {
+        IconImage(icon: .primary, isSelected: true)
+        IconImage(icon: .liqglass, isSelected: false)
     }
 }
