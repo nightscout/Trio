@@ -95,7 +95,7 @@ extension Treatments {
         @ViewBuilder private func proteinAndFat() -> some View {
             HStack {
                 HStack {
-                    Text("Fat")
+                    Text("Fat").font(.body)
                     TextFieldWithToolBar(
                         text: $state.fat,
                         placeholder: "0",
@@ -115,7 +115,7 @@ extension Treatments {
                 Divider().foregroundStyle(.primary).fontWeight(.bold).frame(width: 10)
 
                 HStack {
-                    Text("Protein")
+                    Text("Protein").font(.body)
                     TextFieldWithToolBar(
                         text: $state.protein,
                         placeholder: "0",
@@ -131,7 +131,7 @@ extension Treatments {
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = .protein }
             }
-            // same size as the carbs row
+            // amount and unit as in the carbs row; the labels stay body
             .font(.title3)
         }
 
@@ -384,7 +384,7 @@ extension Treatments {
 
         @ViewBuilder private func carbsTextField() -> some View {
             HStack {
-                Text("Carbs")
+                Text("Carbs").font(.body)
                 Spacer()
                 TextFieldWithToolBar(
                     text: $state.carbs,
@@ -401,7 +401,7 @@ extension Treatments {
                     handleDebouncedInput()
                 }
             }
-            // label, amount and unit 3 pt above body (title3 is 20 pt at the default size), scaling together
+            // amount and unit 3 pt above body (title3 is 20 pt at the default size); the label stays body
             .font(.title3)
             // tapping anywhere on the row, label included, focuses the field
             .contentShape(Rectangle())
