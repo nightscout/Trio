@@ -300,40 +300,79 @@ extension Treatments {
 
         private static let noteMaxLength = 25
 
+        /// A time other than the screen's opening time: the entry is backdated (or set ahead).
+        /// Same test as the state model and the popup use.
+        private var isCustomTime: Bool { abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0 }
+
+        /// The time element: "Now" until tapped, then −15 / time / +15. A time other than now tints the clock
+        /// and puts a reset button at the end; reset goes back to the opening time and folds the element to "Now".
+        /// Tapping the clock while the time is still now folds it back as well.
         @ViewBuilder private var timeControls: some View {
             HStack(spacing: 6) {
-                Image(systemName: "clock")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                Button {
+                    if !isCustomTime { withAnimation(.snappy) { pushed.toggle() } }
+                } label: {
+                    Image(systemName: "clock")
+                        .foregroundStyle(isCustomTime ? Color.blue : Color.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("Time"))
 
-                if !pushed {
+                if !pushed, !isCustomTime {
                     Button {
-                        pushed = true
-                    } label: { Text("Now") }.buttonStyle(.borderless).foregroundColor(.secondary)
+                        withAnimation(.snappy) { pushed = true }
+                    } label: { Text("Now") }
+                        .buttonStyle(.borderless)
+                        .foregroundColor(.secondary)
+                        .transition(.opacity)
                 } else {
-                    Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
-                    label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
-                        .accessibilityLabel(Text("15 minutes earlier"))
+                    HStack(spacing: 4) {
+                        Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
+                        label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
+                            .accessibilityLabel(Text("15 minutes earlier"))
 
-                    DatePicker(
-                        "Time",
-                        selection: $state.date,
-                        displayedComponents: [.hourAndMinute]
-                    ).controlSize(.mini)
-                        .labelsHidden()
-                        .onChange(of: state.date) { _, _ in
-                            // Trigger simulation when date changes to update forecasts for backdated carbs
-                            Task {
-                                // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
-                                await state.updateForecasts()
-                                state.insulinCalculated = await state.calculateInsulin()
-                            }
+                        DatePicker(
+                            "Time",
+                            selection: $state.date,
+                            displayedComponents: [.hourAndMinute]
+                        ).controlSize(.mini)
+                            .labelsHidden()
+
+                        Button {
+                            state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
                         }
-                    Button {
-                        state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
+                        label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
+                            .accessibilityLabel(Text("15 minutes later"))
                     }
-                    label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
-                        .accessibilityLabel(Text("15 minutes later"))
+                    .transition(.opacity)
+
+                    if isCustomTime {
+                        // its own control after the steppers, so it can't be hit while stepping
+                        Divider().frame(height: 20)
+                        Button {
+                            withAnimation(.snappy) {
+                                state.date = state.defaultDate
+                                pushed = false
+                            }
+                        } label: {
+                            Image(systemName: "arrow.uturn.backward.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Text("Now"))
+                        .transition(.scale.combined(with: .opacity))
+                    }
+                }
+            }
+            .animation(.snappy, value: isCustomTime)
+            // On the whole element rather than the picker: reset removes the picker in the same change.
+            // Trigger simulation when date changes to update forecasts for backdated carbs.
+            .onChange(of: state.date) { _, _ in
+                Task {
+                    // `updateForecasts()` updates `simulatedDetermination` on the main thread, whose cob value
+                    // feeds the bolus calc manager
+                    await state.updateForecasts()
+                    state.insulinCalculated = await state.calculateInsulin()
                 }
             }
         }
