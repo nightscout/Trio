@@ -2,6 +2,13 @@
 
 Third-party material bundled with Trio, and the terms it is used under.
 
+## xDrip4iOS app icon
+
+The xDrip4iOS icon in CGM Settings is the unmodified
+[xDrip4iOS app icon preview](https://github.com/JohanDegraeve/xdripswift/blob/7.0.0/xDrip/Resources/Assets.xcassets/AppIconPreview.imageset/AppIconPreview%403x.png)
+from xDrip4iOS 7.0.0. The source project is released under the
+[GNU General Public License v3.0](https://github.com/JohanDegraeve/xdripswift/blob/7.0.0/LICENSE).
+
 ## Alarm and alert sounds
 
 The themed alarm sets (`acoustic_*.caf`, `electronic_*.caf`) and the one-off

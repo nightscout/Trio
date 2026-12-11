@@ -5,6 +5,13 @@ struct NightscoutStatus: JSON {
     let openaps: OpenAPSStatus
     let pump: NSPumpStatus
     let uploader: Uploader
+    var watchBattery: WatchBattery? = nil
+}
+
+struct WatchBattery: JSON {
+    let battery: Int
+    let isCharging: Bool
+    let timestamp: Date
 }
 
 struct OpenAPSStatus: JSON {

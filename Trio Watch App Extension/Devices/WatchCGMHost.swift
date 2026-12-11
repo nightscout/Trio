@@ -248,7 +248,10 @@ extension WatchCGMHost: CGMManagerDelegate {
     }
 
     private func noteLink(afterLog message: String) {
-        guard let cgmManager, let linkIsUp = type(of: cgmManager).watchLinkIsUp(afterLog: message) else { return }
+        guard let cgmManager else { return }
+        // a kit without status callbacks (G6) shows a phase change only through its log lines
+        defer { updateStatus() }
+        guard let linkIsUp = type(of: cgmManager).watchLinkIsUp(afterLog: message) else { return }
         isTalkingToSensor = linkIsUp
     }
 

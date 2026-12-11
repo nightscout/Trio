@@ -67,7 +67,7 @@ import Testing
                 "pumpSN: 0A1B2C3D adv 3d2c1b0a",
                 "pumpSN: <pump-serial-1> adv <pump-serial-2>"
             ),
-            ("DexG6Transmitter", ["transmitterID": "8GSYN1"], "Transmitter 8GSYN1 found", "Transmitter <cgm-serial-1> found"),
+            ("G6SensorKit", ["transmitterID": "8GSYN1"], "Transmitter 8GSYN1 found", "Transmitter <cgm-serial-1> found"),
             (
                 "G7CGMManager",
                 ["sensorID": "DXCMS1", "previousSensor": ["sensorID": "DXCMS0", "pairingCode": "1234"]],
@@ -143,7 +143,7 @@ import Testing
             "BG 123 mg/dL, delta -4, IOB 1.25, lot 1357924680",
             "2026-10-18T12:00:00.000Z 2026-10-18 14:00:00.000 +0200",
             "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
-            "com.randallknutson.DanaKit DexG6Transmitter G7CGMManager",
+            "com.randallknutson.DanaKit G6SensorKit G7CGMManager",
             "Transmitter paired",
             "TID search started"
         ]
@@ -151,7 +151,7 @@ import Testing
         let redactor = Self.redactor {
             $0.add(rawState: ["podState": ["lotNo": 135_792_468, "address": 0x1F0E_89F0]], pluginIdentifier: "Omni")
             $0.add(rawState: ["pairingKey": Data([0xC8, 0x6E, 0x2A, 0x4B, 0x9D, 0x0F])], pluginIdentifier: "Dana")
-            $0.add(rawState: ["transmitterID": "8GSYN1"], pluginIdentifier: "DexG6Transmitter")
+            $0.add(rawState: ["transmitterID": "8GSYN1"], pluginIdentifier: "G6SensorKit")
             $0.add("abc", .device)
         }
         #expect(redactor.redact(input) == input)

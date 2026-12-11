@@ -6,6 +6,7 @@ import MedtrumKit
 import MinimedKit
 import ObjectiveC
 import OmnipodKit
+import TandemKit
 import Testing
 @testable import Trio
 import UIKit
@@ -13,14 +14,13 @@ import UIKit
 @Suite("Device Catalog Tests") struct DeviceCatalogTests {
     /// Persisted `pluginIdentifier` per CGM manager type; LoopKit only exposes it per instance.
     private static let cgmPluginIdentifiers = [
-        "LibreTransmitterManagerV3": "LibreTransmitterManagerV3",
-        "LibreLoopCGMManager": "LibreLoopCGMManager",
-        "G5CGMManager": "DexG5Transmitter",
-        "G6CGMManager": "DexG6Transmitter",
-        "G7CGMManager": "G7CGMManager",
-        "AccuChekCgmManager": "AccuChek",
-        "EversenseCGMManager": "EversenseKit",
-        "SyaiCGMManager": "SyaiCGMManager"
+        "LibreTransmitter.LibreTransmitterManagerV3": "LibreTransmitterManagerV3",
+        "LibreLoop.LibreLoopCGMManager": "LibreLoopCGMManager",
+        "G6SensorKit.G6CGMManager": "G6SensorKit",
+        "G7SensorKit.G7CGMManager": "G7CGMManager",
+        "AccuChekKit.AccuChekCgmManager": "AccuChek",
+        "EversenseKit.EversenseCGMManager": "EversenseKit",
+        "SyaiKit.SyaiCGMManager": "SyaiCGMManager"
     ]
 
     // MARK: - Integrity
@@ -40,6 +40,7 @@ import UIKit
             "MinimedPumpManager": "Minimed500",
             "MedtrumPumpManager": "Medtrum",
             "DanaKitPumpManager": "Dana",
+            "TandemPumpManager": "TandemPumpManager",
             "MockPumpManager": "MockPumpManager"
         ]
         for entry in DeviceCatalog.pumps {
@@ -83,7 +84,7 @@ import UIKit
         for entry in DeviceCatalog.cgms {
             if entry.managerType != nil {
                 #expect(entry.cgmType == .plugin, "\(entry.name) is manager-backed so it must persist as .plugin")
-                #expect(entry.id == entry.managerType.flatMap { Self.cgmPluginIdentifiers[String(describing: $0)] })
+                #expect(entry.id == entry.managerType.flatMap { Self.cgmPluginIdentifiers[String(reflecting: $0)] })
             } else {
                 #expect(entry.cgmType.rawValue == entry.id, "\(entry.name) id must be its CGMType raw value")
             }
@@ -134,9 +135,9 @@ import UIKit
         #expect(omnipod?.supportedModelsLine == "Classic, DASH, 5")
         #expect(omnipod?.hintLine == "Omnipod (Classic, DASH, 5)")
 
-        let g5 = DeviceCatalog.cgms.first { $0.name == "Dexcom G5" }
-        #expect(g5?.supportedModelsLine == nil, "An empty model list must collapse the row to one line")
-        #expect(g5?.hintLine == "Dexcom G5")
+        let g6 = DeviceCatalog.cgms.first { $0.name == "Dexcom G6 / ONE" }
+        #expect(g6?.supportedModelsLine == nil, "An empty model list must collapse the row to one line")
+        #expect(g6?.hintLine == "Dexcom G6 / ONE")
     }
 
     // MARK: - Guards against the catalog drifting from its consumers
@@ -155,8 +156,7 @@ import UIKit
 
         // Vendored but deliberately not offered in Trio.
         let excludedCGMs: Set<String> = [
-            "DexShareClient", // Dexcom Share: no longer offered
-            "G6SensorKit" // native G6 transport, not wired up in Trio
+            "DexShareClient" // Dexcom Share: no longer offered
         ]
 
         let missingPumps = declared.pumps.subtracting(DeviceCatalog.pumps.map(\.id))
@@ -240,11 +240,10 @@ import UIKit
                 DeviceCatalog.pumps.filter { $0.icon == .none }.map(\.name)
         )
         // Libre 1/2/2+: LibreTransmitterUI ships no asset catalog. Libre 3: LibreLoopUI ships only onboarding
-        // steps. G5: CGMBLEKitUI ships only "g6". xDrip4iOS never had artwork.
+        // steps. xDrip4iOS never had artwork.
         #expect(gapNames == [
             "FreeStyle Libre 1 / 2 / 2+",
-            "FreeStyle Libre 3 / 3+ (Beta)",
-            "Dexcom G5",
+            "FreeStyle Libre 3 / 3+",
             "xDrip4iOS"
         ])
     }
@@ -274,7 +273,9 @@ import UIKit
             "MiniMed": BasalRateCapability(minimum: 0.05, maximum: 35, step: 0.05),
             // Dana delivers in 0.01 steps; Trio previously offered 0.05.
             "Dana": BasalRateCapability(minimum: 0.01, maximum: 3, step: 0.01),
-            "Medtrum Nano": BasalRateCapability(minimum: 0.05, maximum: 30, step: 0.05)
+            "Medtrum Nano": BasalRateCapability(minimum: 0.05, maximum: 30, step: 0.05),
+            // Mobi declares 0 plus 0.1-15.0; 0 is dropped, so the picker starts at 0.1.
+            "Tandem Mobi (Beta)": BasalRateCapability(minimum: 0.1, maximum: 15, step: 0.01)
         ]
         for (name, capability) in expected {
             let entry = DeviceCatalog.pumps.first { $0.name == name }
@@ -289,7 +290,9 @@ import UIKit
             "Omnipod": OmniPumpManager.onboardingSupportedBasalRates,
             "MiniMed": MinimedPumpManager.onboardingSupportedBasalRates,
             "Dana": DanaKitPumpManager.onboardingSupportedBasalRates,
-            "Medtrum Nano": MedtrumPumpManager.onboardingSupportedBasalRates
+            "Medtrum Nano": MedtrumPumpManager.onboardingSupportedBasalRates,
+            // Tandem's grid declares 0 alongside 0.1-15.0; the picker drops it, so check what it keeps.
+            "Tandem Mobi (Beta)": TandemPumpManager.onboardingSupportedBasalRates.filter { $0 > 0 }
         ]
         for (name, grid) in grids {
             #expect(BasalRateCapability.isUniform(grid), "\(name) onboarding grid is not evenly spaced")
@@ -309,7 +312,14 @@ import UIKit
 
     @Test("Only tubed pumps report a rewind") func testRewindReporting() {
         // rewindResetsAutosens is only meaningful for pumps with a reservoir to rewind.
-        let expected = ["Omnipod": false, "MiniMed": true, "Dana": true, "Medtrum Nano": false]
+        // Mobi is tubed: TandemKit reports a cartridge change as a `.rewind` pump event.
+        let expected = [
+            "Omnipod": false,
+            "MiniMed": true,
+            "Dana": true,
+            "Medtrum Nano": false,
+            "Tandem Mobi (Beta)": true
+        ]
         for (name, reports) in expected {
             let entry = DeviceCatalog.pumps.first { $0.name == name }
             #expect(entry?.reportsRewindEvents == reports, "\(name) rewind behaviour changed")
