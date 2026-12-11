@@ -316,6 +316,8 @@ extension Treatments {
                     timeControls
                         .fixedSize()
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { timeControlsWidth = $0 }
+                        // the time picker reaches into the row's own margins, so opening it doesn't make the row taller
+                        .padding(.vertical, -7)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
