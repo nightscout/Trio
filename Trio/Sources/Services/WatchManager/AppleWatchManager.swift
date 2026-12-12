@@ -275,6 +275,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 // as LoopKit/Loop#2545's WatchDataManager does
                 let sharingCGM = self.fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing
                 watchState.watchReadsSensor = sharingCGM?.isConfigurationSharingEnabled ?? false
+                watchState.phoneOwnReadingAt = self.fetchGlucoseManager.newestOwnCGMReading
                 if let cgm = sharingCGM, cgm.isConfigurationSharingEnabled {
                     // without the export's time, so an unchanged sensor leaves the watch state unchanged
                     let export = cgm.exportConfiguration()
@@ -650,6 +651,9 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         dictionary[WatchMessageKeys.watchBatteryToNightscout] = state.watchBatteryToNightscout
         dictionary[WatchMessageKeys.watchSensorConfiguration] = state.watchSensorConfiguration
         dictionary[WatchMessageKeys.watchReadsSensor] = state.watchReadsSensor
+        if let own = state.phoneOwnReadingAt {
+            dictionary[WatchMessageKeys.phoneOwnReadingAt] = own.timeIntervalSince1970
+        }
         dictionary[WatchMessageKeys.watchNightscout] = state.watchNightscout?.dictionary ?? [String: String]()
         dictionary[WatchMessageKeys.glucoseRangeLow] = NSDecimalNumber(decimal: state.glucoseRangeLow).doubleValue
         dictionary[WatchMessageKeys.glucoseRangeHigh] = NSDecimalNumber(decimal: state.glucoseRangeHigh).doubleValue
@@ -827,6 +831,11 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 return
             }
 
+            if let readings = message[WatchMessageKeys.watchReadings] as? [[Any]] {
+                self.receiveWatchReadings(readings, sensor: message[WatchMessageKeys.watchReadingsSensor] as? String)
+                return
+            }
+
             if let snoozeMinutes = message[WatchMessageKeys.snoozeDuration] as? Int {
                 info(.watch, "Watch requested alert snooze for \(snoozeMinutes) min")
                 await self.notificationsManager.applySnooze(for: TimeInterval(snoozeMinutes * 60))
@@ -961,6 +970,13 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             WatchLogIngest.legacyRecords(from: logs).forEach(TrioLogger.sink.accept)
         }
 
+        if let readings = userInfo[WatchMessageKeys.watchReadings] as? [[Any]] {
+            let sensor = userInfo[WatchMessageKeys.watchReadingsSensor] as? String
+            Task { @MainActor [weak self] in
+                self?.receiveWatchReadings(readings, sensor: sensor)
+            }
+        }
+
         if let snoozeMinutes = userInfo[WatchMessageKeys.snoozeDuration] as? Int {
             info(.watch, "Watch requested alert snooze for \(snoozeMinutes) min")
             Task { @MainActor [weak self] in
@@ -968,6 +984,67 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 await self.notificationsManager.applySnooze(for: TimeInterval(snoozeMinutes * 60))
             }
         }
+    }
+
+    /// Readings the watch read itself that this phone's CGM missed; taken only from the phone's current sensor.
+    @MainActor private func receiveWatchReadings(_ raw: [[Any]], sensor: String?) {
+        guard let cgm = fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing, cgm.isConfigurationSharingEnabled else {
+            info(.watch, "\(raw.count) reading(s) from the watch left out: the CGM no longer shares with the watch")
+            return
+        }
+        let export = cgm.exportConfiguration().state
+        // through the Dexcom app, its Direct to Watch may hold the G7's one watch slot (see `readsThroughDexcomApp`)
+        guard !Self.readsThroughDexcomApp(export) else {
+            info(.watch, "\(raw.count) reading(s) from the watch left out: the phone reads the G7 through the Dexcom app")
+            return
+        }
+        let phoneSensor = export["sensorID"] as? String
+        guard Self.isPhoneSensor(sensor, phoneSensor: phoneSensor) else {
+            info(.watch, "\(raw.count) reading(s) from the watch left out: not from the phone's current sensor")
+            return
+        }
+        let now = Date()
+        let readings = Self.watchReadings(from: raw, now: now)
+        guard let newest = readings.last else { return }
+        let age = Int(now.timeIntervalSince(newest.dateString) / 60)
+        info(.watch, "\(readings.count) reading(s) from the watch's own sensor link, newest \(age) min old")
+        fetchGlucoseManager.newGlucoseFromWatch(readings)
+    }
+
+    /// The phone's G7 reads through the Dexcom app (eavesdropping). Dexcom's Direct to Watch is set up from that app, and
+    /// a G7 pairs with only one watch, the slot Trio's watch reader uses too; Trio can't tell whether it is on, so the
+    /// watch's readings aren't taken then (dnzxy's review). Paired by Trio itself, the Dexcom app isn't connected.
+    static func readsThroughDexcomApp(_ exportState: [String: Any]) -> Bool {
+        exportState["sessionMode"] as? String == "eavesdropping"
+    }
+
+    /// After a sensor change the watch may still read the old sensor until it has the new export.
+    static func isPhoneSensor(_ sensor: String?, phoneSensor: String?) -> Bool {
+        guard let sensor, let phoneSensor else { return false }
+        return sensor == phoneSensor
+    }
+
+    /// The watch's [seconds, mg/dL, direction] entries as readings, oldest first; implausible values and times dropped.
+    static func watchReadings(from raw: [[Any]], now: Date) -> [BloodGlucose] {
+        raw.compactMap { entry in
+            guard entry.count >= 2,
+                  let seconds = (entry[0] as? NSNumber)?.doubleValue,
+                  let value = (entry[1] as? NSNumber)?.intValue,
+                  (39 ... 400).contains(value)
+            else { return nil }
+            let date = Date(timeIntervalSince1970: seconds)
+            guard date <= now.addingTimeInterval(60), date > now.addingTimeInterval(-24 * 60 * 60) else { return nil }
+            let direction = (entry.count > 2 ? entry[2] as? String : nil).flatMap(BloodGlucose.Direction.init(rawValue:))
+            return BloodGlucose(
+                sgv: value,
+                direction: direction,
+                date: Decimal(Int64(seconds * 1000)),
+                dateString: date,
+                unfiltered: Decimal(value),
+                glucose: value,
+                type: "sgv"
+            )
+        }.sorted { $0.dateString < $1.dateString }
     }
 
     func session(_: WCSession, didReceive file: WCSessionFile) {

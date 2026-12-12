@@ -12,6 +12,10 @@ protocol FetchGlucoseManager: SourceInfoProvider {
     func deleteGlucoseSource() async
     func removeCalibrations()
     func newGlucoseFromCgmManager(newGlucose: [BloodGlucose])
+    /// Readings the watch read itself (Read on Apple Watch) that this phone's CGM missed.
+    func newGlucoseFromWatch(_ readings: [BloodGlucose])
+    /// When the phone's own CGM last delivered a current reading, stored or not.
+    var newestOwnCGMReading: Date? { get }
     /// Notes to Nightscout a sensor state without reliable glucose, once per
     /// state; see `CGMSensorStateLog`. Call on every reading.
     func reportCGMSensorObservation(_ observation: CGMSensorObservation)
@@ -109,6 +113,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             }
             .sink { glucose in
                 debug(.cgm, "Glucose source returned \(glucose.count) readings")
+                self.noteOwnCGMReadings(glucose)
                 Publishers.CombineLatest(
                     Just(glucose),
                     Just(self.glucoseStorage.syncDate())
@@ -144,6 +149,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     /// Combine pipeline CGM managers can send backfill glucose readings, which come
     /// right after a new glucose reading, typically.
     func newGlucoseFromCgmManager(newGlucose: [BloodGlucose]) {
+        noteOwnCGMReadings(newGlucose)
         glucoseStoreAndHeartLock.wait()
         let syncDate = glucoseStorage.syncDate()
         Task {
@@ -157,6 +163,83 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             }
             glucoseStoreAndHeartLock.signal()
         }
+    }
+
+    private let ownCGMReadingLock = NSLock()
+    private var _newestOwnCGMReading: Date?
+    var newestOwnCGMReading: Date? {
+        ownCGMReadingLock.lock()
+        defer { ownCGMReadingLock.unlock() }
+        return _newestOwnCGMReading
+    }
+
+    /// Only a reading still current on arrival shows the phone reads the sensor itself; a late backfill doesn't.
+    private static let ownReadingCurrentWithin: TimeInterval = 2.5 * 60
+    private func noteOwnCGMReadings(_ glucose: [BloodGlucose]) {
+        let now = Date()
+        guard let newest = glucose
+            .filter({ $0.sgv != nil && now.timeIntervalSince($0.dateString) <= Self.ownReadingCurrentWithin })
+            .map(\.dateString).max()
+        else { return }
+        ownCGMReadingLock.lock()
+        defer { ownCGMReadingLock.unlock() }
+        if newest > (_newestOwnCGMReading ?? .distantPast) { _newestOwnCGMReading = newest }
+    }
+
+    /// A watch reading at most this old on arrival is stored as the CGM's newest and starts a loop.
+    static let watchReadingFreshFor: TimeInterval = 5 * 60 + 30
+
+    /// Stored the CGM's way on `processQueue`; a reading past `watchReadingFreshFor` only backfills, without a loop.
+    func newGlucoseFromWatch(_ readings: [BloodGlucose]) {
+        processQueue.async { [weak self] in
+            guard let self else { return }
+            self.glucoseStoreAndHeartLock.wait()
+            let syncDate = self.glucoseStorage.syncDate()
+            let calibrated = self.overcalibrate(entries: readings.filter { $0.sgv != nil })
+            let (fresh, late) = Self.splitWatchReadings(calibrated, syncDate: syncDate, now: Date())
+            Task {
+                if late.isNotEmpty {
+                    info(.cgm, "Backfilling \(late.count) reading(s) from the watch; too late for a loop")
+                    do {
+                        try await self.glucoseStorage.backfillGlucose(late)
+                    } catch {
+                        warning(.cgm, "Backfilling glucose from the watch failed", error: error)
+                    }
+                }
+                if fresh.isNotEmpty {
+                    info(.cgm, "\(fresh.count) current reading(s) from the watch, stored as the CGM's")
+                    do {
+                        try await self.glucoseStoreAndHeartDecision(syncDate: syncDate, glucose: fresh, calibrate: false)
+                    } catch {
+                        warning(.cgm, "Storing glucose from the watch failed", error: error)
+                    }
+                }
+                self.glucoseStoreAndHeartLock.signal()
+            }
+        }
+    }
+
+    /// Returns once glucose already handed to `newGlucoseFromWatch` or `newGlucoseFromCgmManager` is stored.
+    func glucoseStoreSettled() async {
+        await withCheckedContinuation { continuation in
+            processQueue.async {
+                self.glucoseStoreAndHeartLock.wait()
+                self.glucoseStoreAndHeartLock.signal()
+                continuation.resume()
+            }
+        }
+    }
+
+    /// `fresh`: newer than the newest stored reading and current on arrival; `late`: the rest, history only.
+    static func splitWatchReadings(
+        _ readings: [BloodGlucose],
+        syncDate: Date,
+        now: Date
+    ) -> (fresh: [BloodGlucose], late: [BloodGlucose]) {
+        let isFresh = { (reading: BloodGlucose) in
+            reading.dateString > syncDate && now.timeIntervalSince(reading.dateString) <= watchReadingFreshFor
+        }
+        return (readings.filter(isFresh), readings.filter { !isFresh($0) })
     }
 
     let cgmDisplayState = CurrentValueSubject<CgmDisplayState?, Never>(nil)
@@ -308,9 +391,10 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         return Manager.init(rawState: rawState)
     }
 
-    private func glucoseStoreAndHeartDecision(syncDate: Date, glucose: [BloodGlucose]) async throws {
+    private func glucoseStoreAndHeartDecision(syncDate: Date, glucose: [BloodGlucose], calibrate: Bool = true) async throws {
         // calibration add if required only for sensor
-        let newGlucose = overcalibrate(entries: glucose.filter { $0.sgv != nil })
+        let sensorGlucose = glucose.filter { $0.sgv != nil }
+        let newGlucose = calibrate ? overcalibrate(entries: sensorGlucose) : sensorGlucose
 
         var filteredByDate: [BloodGlucose] = []
         var filtered: [BloodGlucose] = []
