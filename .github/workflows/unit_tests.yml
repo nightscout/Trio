@@ -35,6 +35,9 @@ jobs:
       - name: Run algorithm tests
         run: time swift test --package-path AlgorithmPackage
 
+      - name: Run glucose smoothing tests
+        run: time swift test --package-path GlucoseSmoothing
+
       - name: Save cache
         # PRs read the dev cache but never write it — avoids churning the
         # 10 GB per-repo cache limit. dev pushes refresh the shared baseline.

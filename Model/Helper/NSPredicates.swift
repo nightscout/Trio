@@ -10,6 +10,11 @@ extension Date {
         Calendar.current.date(byAdding: .minute, value: -1440, to: Date())!
     }
 
+    /// 34 hours ago: the period AndroidAPS smooths (24 h + 10 h maximum DIA).
+    static var thirtyFourHoursAgo: Date {
+        Date().addingTimeInterval(-34 * 3600)
+    }
+
     static var oneDayAgo: Date {
         Calendar.current.date(byAdding: .day, value: -1, to: Date())!
     }
@@ -59,8 +64,9 @@ extension NSPredicate {
     /// GlucoseStored rows from a sensor, excluding manual entries.
     static let cgmGlucose = NSPredicate(format: "isManual == NO")
 
-    static var predicateForOneDayAgoInMinutes: NSPredicate {
-        let date = Date.oneDayAgoInMinutes
+    /// The glucose smoothing fetch window.
+    static var predicateForThirtyFourHoursAgo: NSPredicate {
+        let date = Date.thirtyFourHoursAgo
         return NSPredicate(format: "date >= %@", date as NSDate)
     }
 
