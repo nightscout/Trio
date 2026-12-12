@@ -136,6 +136,7 @@ extension Home {
         var isOverrideCancelled: Bool = false
         var preprocessedData: [(id: UUID, forecast: Forecast, forecastValue: ForecastValue)] = []
         var pumpStatusHighlightMessage: String?
+        var pumpStatusHighlightState: DeviceStatusHighlightState?
         var pumpStatusBadgeImage: UIImage?
         var pumpStatusBadgeColor: Color?
         var tidepoolLoginRequired = false
@@ -833,12 +834,13 @@ extension Home {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 if let statusHighlight = self.provider.deviceManager.pumpManager?.pumpStatusHighlight,
-                   statusHighlight.state == .warning || statusHighlight.state == .critical, !didDeactivate
+                   [.warning, .critical, .busy].contains(statusHighlight.state), !didDeactivate
                 {
-                    pumpStatusHighlightMessage = (statusHighlight.state == .warning ? "⚠️\n" : "‼️\n") + statusHighlight
-                        .localizedMessage
+                    pumpStatusHighlightMessage = statusHighlight.localizedMessage
+                    pumpStatusHighlightState = statusHighlight.state
                 } else {
                     pumpStatusHighlightMessage = nil
+                    pumpStatusHighlightState = nil
                 }
             }
         }
