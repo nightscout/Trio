@@ -564,15 +564,16 @@ extension BaseFetchGlucoseManager {
         }
         debug(
             .cgm,
-            "Smoothing (ukf feeds oref): raw=\(data.last.map { Int($0.glucose) } ?? 0) " +
+            "Smoothing in mg/dL (ukf feeds oref): raw=\(data.last.map { Int($0.glucose) } ?? 0) " +
                 "exponential=\(describe(exponential)) ukf=\(describe(ukf.values)) " +
-                "ukfWindow=\(ukf.windowCount) learnedR=\(String(format: "%.1f", ukf.learnedR))" +
+                "ukfWindow=\(ukf.windowCount) points learnedR=\(String(format: "%.1f", ukf.learnedR)) (mg/dL)²" +
                 (ukf.didReset ? " ukfLearningReset" : "")
         )
     }
 
     /// UKF values aligned with `data` (oldest-first): nil for rows before the newest gap of 12 min or
-    /// more, floored raw while fewer than 4 readings follow that gap (as the exponential smoother does).
+    /// more or the newest 38, floored raw while fewer than 4 readings follow it (as the exponential
+    /// smoother does).
     private static func ukfSmoothed(_ data: [GlucoseStored])
         -> (values: [Decimal?], windowCount: Int, learnedR: Double, didReset: Bool)
     {
@@ -600,7 +601,7 @@ extension BaseFetchGlucoseManager {
             return (values, 0, sharedSmoother.persistedState.learnedR, false)
         }
         let cutoff = oldest - 2 * 60000
-        let rows = data.indices.filter { (timestamps[$0] ?? .min) >= cutoff }
+        let rows = data.indices.filter { (timestamps[$0] ?? .min) >= cutoff && data[$0].glucose > 38 }
 
         // Count stored readings, as the exponential smoother does, not merged points.
         guard rows.count >= 4 else {

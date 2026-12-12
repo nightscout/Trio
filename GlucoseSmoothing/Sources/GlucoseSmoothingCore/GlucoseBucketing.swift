@@ -6,20 +6,22 @@ public enum GlucoseBucketing {
 
     /// Readings after the newest gap of 12 min or more (rounded, as the exponential smoother counts
     /// it), with readings 2 min or less apart averaged into one point. Gaps are never filled, so the
-    /// filter restarts after a gap and a close backfill pair cannot split a segment. Error readings
-    /// (38 or below) are never merged, so the filter still sees them.
+    /// filter restarts after a gap and a close backfill pair cannot split a segment. The window also
+    /// stops at the newest error reading (38 or below) and leaves it out, as the exponential smoother
+    /// does at a 38: kept in, the UKF would start the next stretch from 38.
     public static func recentWindow(_ bg: [InMemoryGlucoseValue]) -> [InMemoryGlucoseValue] {
         var out: [InMemoryGlucoseValue] = []
         var merged = 1.0
         var groupOldest: Int64 = 0 // the gap is measured from the oldest reading of a merged point
         for reading in bg {
+            if reading.value <= 38 { break }
             guard let last = out.last else {
                 out.append(reading)
                 groupOldest = reading.timestamp
                 continue
             }
             let minutes = Double(last.timestamp - reading.timestamp) / msMin
-            if minutes <= 2, reading.value > 38, last.value > 38 {
+            if minutes <= 2 {
                 merged += 1
                 out[out.count - 1].value = last.value + (reading.value - last.value) / merged
                 groupOldest = reading.timestamp

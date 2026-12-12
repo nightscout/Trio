@@ -256,11 +256,28 @@ import Testing
         }
 
         #expect(stored.last == .some(nil), "oref must read the raw 38, its CGM error value, not a smoothed 39.")
-        #expect(stored.dropLast().allSatisfy { $0 != nil }, "The readings before it are still smoothed.")
+        #expect(stored.dropLast().allSatisfy { $0 == nil }, "The readings before it keep what was stored, as with exponential.")
     }
 
     @Test(
-        "UKF: a 38 is left unsmoothed in a short window too, and a 39 stored by an earlier build is cleared"
+        "UKF: readings after a 38 do not start from 38"
+    ) func testUkfRestartsAfter38(
+    ) async throws {
+        let values: [Int16] = [150, 150, 150, 150, 150, 150, 38, 150, 150, 150, 150]
+        await createGlucoseSequence(values: values, interval: 5 * 60, isManual: false)
+
+        let ascending = try await fetchAndSortGlucose()
+        let stored: [Decimal?] = await testContext.perform {
+            BaseFetchGlucoseManager.applySmoothingAndStore(glucoseReadings: ascending)
+            return ascending.map { $0.smoothedGlucose?.decimalValue }
+        }
+
+        // Kept in the window, the 38 started the filter low: 131 on the second reading after it.
+        #expect(stored.suffix(4).allSatisfy { $0 == 150 }, "got \(stored.suffix(4))")
+    }
+
+    @Test(
+        "UKF: a 39 stored for a 38 by an earlier build is cleared"
     ) func testUkf38ShortWindowAndStale(
     ) async throws {
         await createGlucoseSequence(values: [100, 105, 38], interval: 5 * 60, isManual: false)
@@ -273,7 +290,6 @@ import Testing
         }
 
         #expect(stored.last == .some(nil))
-        #expect(stored.dropLast().allSatisfy { $0 != nil })
     }
 
     @Test("UKF: smooths a contiguous window and differs from exponential") func testUkfWritesItsOwnValues(

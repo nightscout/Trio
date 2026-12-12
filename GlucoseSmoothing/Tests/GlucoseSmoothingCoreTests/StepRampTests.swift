@@ -77,6 +77,11 @@ import Testing
         (
             "Gap 30 min, rise of +2 mg/dL/min goes on after it to 220",
             trace(start: 100, minutes: 240) { min(100 + 2 * $0, 220) }.filter { !($0.0 > 120 && $0.0 < 150) }
+        ),
+        ("Single 38 at 125 min in flat 150", trace(start: 150) { _ in 150 }.map { $0.0 == 125 ? ($0.0, 38) : $0 }),
+        (
+            "Single 38 at 125 min in a +2 mg/dL/min rise",
+            trace(start: 100, minutes: 240) { min(100 + 2 * $0, 220) }.map { $0.0 == 125 ? ($0.0, 38) : $0 }
         )
     ]
 

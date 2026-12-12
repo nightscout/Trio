@@ -56,9 +56,10 @@ import Testing
         #expect(GlucoseBucketing.recentWindow(s).count == 2)
     }
 
-    @Test("Error readings are not merged") func errorReadingsAreNotMerged() throws {
+    @Test("The window stops at the newest error reading and leaves it out") func windowStopsAtErrorReading() throws {
         let s = series([(0, 100), (5, 38), (6, 101)])
-        #expect(GlucoseBucketing.recentWindow(s).map(\.value) == [101, 38, 100])
+        #expect(GlucoseBucketing.recentWindow(s).map(\.value) == [101])
+        #expect(GlucoseBucketing.recentWindow(series([(0, 100), (5, 38)])).isEmpty)
     }
 
     // The 10:12 reading arrived a minute after 10:11; it used to split a segment and spike to raw.
