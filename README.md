@@ -86,8 +86,17 @@ Instructions in **greater detail**:
 
 ## Please understand that Trio is:
 
-- an open-source system developed by enthusiasts and for use at your own risk
-- not CE or FDA approved for therapy.
+Trio is not an approved medical device. It has not been cleared or approved by the FDA, carries no CE mark, and has not been reviewed by any other regulator.
+
+Trio is shared as source code that you build and run yourself. The choice to use it, and the risk and liability that come with it, are yours.
+
+- **Insulin needs care.** Wrong settings, hardware problems, lost connections, or software bugs can lead to too much or too little insulin. That can cause severe lows or diabetic ketoacidosis (DKA), and can be life-threatening. Always keep a way to check your glucose and give insulin manually, and know how to go back to manual therapy.
+- **Not medical advice.** Talk with your diabetes care team before changing therapy settings, and keep them in the loop.
+- **No warranty.** Trio is provided "as is", and the people who build it are not liable for harm arising from its use. See the AGPL-3.0 license for details.
+
+### No affiliation or endorsement
+
+Trio works with pumps, CGMs, and services through open source drivers written by the community. It is not affiliated with or endorsed by the companies behind those devices and services, including Dexcom, Medtronic (MiniMed), Insulet (Omnipod), Abbott (FreeStyle Libre), Roche (Accu-Chek), Senseonics (Eversense), SOOIL (Dana), Medtrum (Nano), Syai, Tandem (Mobi), Garmin, Apple, Tidepool, and the makers of RileyLink, OrangeLink, MiaoMiao, and Bubble devices. Their names and trademarks belong to them and are used here only to say which hardware a driver supports. Using Trio may void a device's warranty, and these companies cannot help with Trio questions.
 
 ## Documentation
 
@@ -103,3 +112,18 @@ Instructions in **greater detail**:
 - [Looped Facebook Group](https://m.facebook.com/groups/TheLoopedGroup/)
 
 For questions or contributions, please join our [Discord server](https://discord.triodocs.org).
+
+## License
+
+Trio is licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. The full text is in [`LICENSE.txt`](LICENSE.txt). Copyright, the retained MIT notice from Trio's FreeAPS X heritage, and third-party terms are in [`NOTICE.md`](NOTICE.md).
+
+In short, and without replacing the license itself:
+
+- You may use, study, modify, and share Trio.
+- If you distribute Trio or a modified version, you must release your source under the same license and keep the copyright and license notices intact.
+- If you run a modified version as a network service that other people interact with, AGPL section 13 requires you to offer those users the corresponding source of your version.
+- There is no warranty. See [Please understand that Trio is](#please-understand-that-trio-is).
+
+Releases published before this license change remain available under the MIT license; everything from this point on is AGPL-3.0-or-later.
+
+The pump drivers, CGM drivers, service integrations, and algorithm packages that Trio builds against are separate projects included as git submodules, each under its own license (mostly MIT, BSD 2-Clause for TidepoolService). They are not covered by Trio's license. Bundled alarm sounds and voice alerts are covered by [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md).
