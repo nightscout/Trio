@@ -55,12 +55,22 @@ extension History.RootView {
                     .accessibilityHidden(true)
                 Text(bolus.isSMB ? "SMB" : item.type ?? "Bolus")
                 Text(
-                    (Formatter.decimalFormatterWithThreeFractionDigits.string(from: amount) ?? "0") +
+                    amount.decimalValue.formatted(.insulin) +
                         String(localized: " U", comment: "Insulin unit")
                 )
                 .foregroundColor(.secondary)
                 if bolus.isExternal {
                     Text(String(localized: "External", comment: "External Insulin")).foregroundColor(.secondary)
+                }
+                if bolus.isProgrammedByPumpUI {
+                    Image(systemName: "keyboard.onehanded.left")
+                        .foregroundColor(.secondary)
+                        .accessibilityLabel(
+                            String(
+                                localized: "Programmed on pump",
+                                comment: "Accessibility label for bolus programmed on the pump itself"
+                            )
+                        )
                 }
             } else if let tempBasal = item.tempBasal, let rate = tempBasal.rate {
                 Image(systemName: "circle.fill").foregroundColor(Color.insulin.opacity(0.4))
@@ -77,12 +87,14 @@ extension History.RootView {
                 )
                 .accessibilityHidden(true)
                 Text(
-                    (Formatter.decimalFormatterWithThreeFractionDigits.string(from: rate) ?? "0") +
+                    rate.decimalValue.formatted(.insulin) +
                         String(localized: " U/hr", comment: "Unit insulin per hour")
                 )
                 .foregroundColor(.secondary)
                 if tempBasal.duration > 0 {
-                    Text("\(tempBasal.duration.string) min").foregroundColor(.secondary)
+                    let duration = Duration.seconds(Int(tempBasal.duration) * 60)
+                    Text(duration.formattedTimeSpan()).foregroundColor(.secondary)
+                        .accessibilityLabel(duration.formattedSpokenTimeSpan())
                 }
             } else {
                 Image(systemName: "circle.fill").foregroundColor(Color.loopGray)
@@ -90,7 +102,7 @@ extension History.RootView {
                 Text(item.type ?? "Pump Event")
             }
             Spacer()
-            Text(Formatter.dateFormatter.string(from: item.timestamp ?? Date())).moveDisabled(true)
+            Text(item.timestamp ?? Date(), format: .timeOfDay).moveDisabled(true)
         }
         .contextMenu {
             if item.bolus != nil {

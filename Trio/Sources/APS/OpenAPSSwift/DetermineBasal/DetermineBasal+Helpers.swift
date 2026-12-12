@@ -147,7 +147,7 @@ extension DeterminationGenerator {
             ratio = autosens.ratio
         }
 
-        if let autosens = autosens {
+        if autosens != nil {
             // Increase the dynamic ratio when using a low temp target
             if profile.temptargetSet == true, targetGlucose < normalTarget, let dynamicIsfResult = dynamicIsfResult,
                currentGlucose >= targetGlucose
@@ -198,9 +198,15 @@ extension DeterminationGenerator {
         let lastTempAge = Int((currentTime.timeIntervalSince(lastTempDate) / 60).rounded()) // in minutes
 //        let tempModulus = Int(lastTempAge + currentTemp.duration) % 30 // only used in JS as output; will leave it here for now
 
-        if let lastTempRate = lastTemp.rate, currentTemp.rate != lastTempRate, lastTempAge > 10, currentTemp.duration > 0 {
+        // JS compared these as two numbers parsed from the same pump value, so they matched; as
+        // `Decimal`s they can differ in binary error alone (0.56999999999999998976 vs 0.5700000000000001)
+        let currentTempRate = TempBasalFunctions.roundRate(currentTemp.rate)
+        if let lastTempRate = lastTemp.rate.map(TempBasalFunctions.roundRate),
+           currentTempRate != lastTempRate,
+           lastTempAge > 10, currentTemp.duration > 0
+        {
             // Rates don't match and temp is old: cancel temp
-            return "Warning: currenttemp rate \(currentTemp.rate) != lastTemp rate \(lastTempRate) from pumphistory; canceling temp"
+            return "Warning: currenttemp rate \(currentTempRate) != lastTemp rate \(lastTempRate) from pumphistory; canceling temp"
         }
         if currentTemp.duration > 0 {
             let lastTempEnded = Decimal(lastTempAge) - lastTempDuration
