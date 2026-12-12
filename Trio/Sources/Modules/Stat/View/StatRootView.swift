@@ -58,15 +58,6 @@ extension Stat {
             // Dense charts and stat grids shatter at accessibility sizes; cap tighter than the global bound.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .onAppear(perform: configureView)
-            .onChange(of: state.selectedGlucoseChartType) { _, newValue in
-                // the by-day charts need more than one day
-                guard newValue == .percentileByDay || newValue == .distributionByDay else { return }
-                let isSingleDay = state.selectedIntervalForGlucoseStats == .day
-                    || (state.selectedIntervalForGlucoseStats == .custom && state.selectedStatsRangeDayCount == 1)
-                if isSingleDay {
-                    state.selectedIntervalForGlucoseStats = .week
-                }
-            }
             .sheet(isPresented: $showDayPickerSheet) {
                 dayPickerSheet
             }
@@ -445,8 +436,10 @@ extension Stat {
                         let interval: Stat.StateModel.StatsTimeInterval = {
                             switch state.selectedIntervalForGlucoseStats {
                             case .custom:
-                                // a picked range draws at the granularity nearest its length
-                                return state.selectedStatsRangeInterval
+                                // A picked range draws at the granularity nearest its length, but
+                                // never a day: one bar per day at a one-day spacing hangs the app.
+                                let interval = state.selectedStatsRangeInterval
+                                return interval == .day ? .week : interval
                             case .month,
                                  .total:
                                 return Stat.StateModel.StatsTimeInterval(
