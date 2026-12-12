@@ -73,6 +73,7 @@ struct ChartSelectionRow: View {
     let currentGlucoseTarget: Decimal
     let glucoseColorScheme: GlucoseColorScheme
     let isSmoothingEnabled: Bool
+    var isInTreatments = false
 
     private var pointMarkColor: Color {
         selectionMarkColor(
@@ -100,20 +101,25 @@ struct ChartSelectionRow: View {
             row(font: .callout)
             row(font: .subheadline)
             row(font: .footnote)
+            // large text on a narrow iPhone
+            row(font: .footnote, spacing: 8).dynamicTypeSize(.large)
+            row(font: .caption2, spacing: 8).dynamicTypeSize(.large)
         }
         // Scrubbing changes these several times a second; animating them smears the digits.
         .animation(nil, value: selectedGlucose.date)
         .padding(.horizontal, 12)
-        .padding(.vertical, 5)
-        .glassPanel(tint: pointMarkColor, tintOpacity: 0.10, strokeOpacity: 0.25)
+        .padding(.vertical, isInTreatments ? 0 : 5)
+        // in Treatments it lies over the pills and takes their height
+        .frame(maxHeight: isInTreatments ? .infinity : nil)
+        .modifier(SelectionRowBackground(tint: pointMarkColor, isGlass: !isInTreatments))
     }
 
     /// Fixed spacing rather than `Spacer`s, so the row hugs its content: with no determination
     /// it shrinks to time and glucose instead of stretching the slot around them. The items
     /// are the plain strings — wide enough apart that a value growing a digit can't run into
     /// its neighbour's glyph, and no reserved width behind them.
-    @ViewBuilder private func row(font: Font) -> some View {
-        HStack(spacing: 12) {
+    @ViewBuilder private func row(font: Font, spacing: CGFloat = 12) -> some View {
+        HStack(spacing: spacing) {
             item(icon: "clock", tint: .secondary, value: Text(timeString))
 
             glucoseGroup
@@ -186,5 +192,18 @@ struct ChartSelectionRow: View {
             value
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+private struct SelectionRowBackground: ViewModifier {
+    let tint: Color
+    let isGlass: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if isGlass {
+            content.glassPanel(tint: tint, tintOpacity: 0.10, strokeOpacity: 0.25)
+        } else {
+            content.background(tint.opacity(0.2), in: RoundedRectangle(cornerRadius: 10))
+        }
     }
 }

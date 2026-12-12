@@ -128,6 +128,7 @@ extension Treatments {
         /// since Home.StateModel sorts the opposite way under the same property name.
         var latestGlucose: GlucoseStored? { glucoseFromPersistence.first }
         var determination: [OrefDetermination] = []
+        var chartDeterminations: [OrefDetermination] = []
         var preprocessedData: [(id: UUID, forecast: Forecast, forecastValue: ForecastValue)] = []
         var predictionsForChart: Predictions?
         var simulatedDetermination: Determination?
@@ -938,7 +939,21 @@ extension Treatments.StateModel {
         }
     }
 
+    @MainActor private func refreshChartDeterminations() {
+        let request = NSFetchRequest<OrefDetermination>(entityName: "OrefDetermination")
+        request.sortDescriptors = [NSSortDescriptor(keyPath: \OrefDetermination.deliverAt, ascending: false)]
+        request.predicate = NSPredicate.determinationsForCobIobCharts(since: Date(timeIntervalSinceNow: -(4 * 60 + 10) * 60))
+        do {
+            chartDeterminations = try viewContext.fetch(request)
+        } catch {
+            warning(.bolus, "Fetching determinations for the forecast chart failed", error: error)
+        }
+    }
+
     @MainActor private func updateDeterminationFromController() {
+        // before the guard: the chart's history is worth reading even when the loop is stale
+        refreshChartDeterminations()
+
         guard let objects = determinationController.fetchedObjects,
               let mostRecentDetermination = objects.first else { return }
 

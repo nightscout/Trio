@@ -10,10 +10,12 @@ extension Treatments {
             case carbs
             case fat
             case protein
+            case note
             case bolus
         }
 
         @FocusState private var focusedField: FocusedField?
+        @ScaledMetric(relativeTo: .body) private var nutrientInputSize: CGFloat = 19
 
         let resolver: Resolver
 
@@ -23,6 +25,10 @@ extension Treatments {
         @State private var autofocus: Bool = true
         @State private var calculatorDetent = PresentationDetent.large
         @State private var pushed: Bool = false
+        @State private var noteExpanded = false
+        @State private var noteRowWidth: CGFloat = 0
+        @State private var timeControlsWidth: CGFloat = 0
+        @ScaledMetric(relativeTo: .body) private var noteMinWidth: CGFloat = 140
         @State private var debounce: DispatchWorkItem?
         @State private var showFatProteinOrderBanner = false
 
@@ -38,6 +44,7 @@ extension Treatments {
         }
 
         @Environment(\.colorScheme) var colorScheme
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @Environment(AppState.self) var appState
 
         private var formatter: NumberFormatter {
@@ -90,7 +97,7 @@ extension Treatments {
         @ViewBuilder private func proteinAndFat() -> some View {
             HStack {
                 HStack {
-                    Text("Fat")
+                    Text("Fat").font(.body)
                     TextFieldWithToolBar(
                         text: $state.fat,
                         placeholder: "0",
@@ -103,11 +110,13 @@ extension Treatments {
                     )
                     .focused($focusedField, equals: .fat)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .fat }
 
                 Divider().foregroundStyle(.primary).fontWeight(.bold).frame(width: 10)
 
                 HStack {
-                    Text("Protein")
+                    Text("Protein").font(.body)
                     TextFieldWithToolBar(
                         text: $state.protein,
                         placeholder: "0",
@@ -120,7 +129,10 @@ extension Treatments {
                     )
                     .focused($focusedField, equals: .protein)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .protein }
             }
+            .font(.system(size: nutrientInputSize))
         }
 
         private var reminderMinutesBinding: Binding<Int> {
@@ -145,14 +157,26 @@ extension Treatments {
             )
         }
 
-        /// "Remind Me to Eat" row: a checkbox that reveals preset buttons (the values configured
-        /// in settings) on the left and a minutes wheel for fine control on the right.
         /// The checkbox starts unchecked every time the calculator opens.
         @ViewBuilder private func mealTimeReminderRow() -> some View {
-            HStack {
-                Text("Remind Me to Eat")
-                Spacer()
-                Toggle("", isOn: remindMeToEatBinding).toggleStyle(CheckboxToggleStyle())
+            let remindToggle = Toggle(isOn: remindMeToEatBinding) { Text("Remind Me to Eat") }
+                .toggleStyle(CheckboxToggleStyle())
+
+            // subheadline in one row: at body size both labels need ~330 pt, a 6.1" iPhone row has ~321 pt
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    externalInsulinToggle
+                    Spacer(minLength: 8)
+                    Divider().frame(height: 22)
+                    Spacer(minLength: 8)
+                    remindToggle
+                }
+                .font(.subheadline)
+                VStack(alignment: .leading, spacing: 12) {
+                    externalInsulinToggle
+                    remindToggle
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onChange(of: state.mealTimeReminderMinutes) {
                 // Ask for the alarm permission only when the user actually arms a reminder.
@@ -217,9 +241,145 @@ extension Treatments {
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         }
 
+        @ViewBuilder private func timeAndNoteRow() -> some View {
+            // AnyLayout keeps the note field's identity, so switching layouts doesn't end an edit
+            let stacked = noteRowWidth > 0 && noteMinWidth + 21 + timeControlsWidth > noteRowWidth
+            let layout = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.and.pencil")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    // a SwiftUI field, not TextFieldWithToolBarString, so the note joins the focus navigation
+                    TextField(String(localized: "Note..."), text: $state.note)
+                        .focused($focusedField, equals: .note)
+                        .onChange(of: state.note) { _, note in
+                            if note.count > Self.noteMaxLength { state.note = String(note.prefix(Self.noteMaxLength)) }
+                        }
+                        .toolbar {
+                            if focusedField == .note {
+                                ToolbarItemGroup(placement: .keyboard) {
+                                    Button { state.note = "" } label: { Image(systemName: "trash") }
+                                        .accessibilityLabel(Text("Clear"))
+                                    Button { focusedField = previousField(from: .note) } label: {
+                                        Image(systemName: "chevron.up")
+                                    }
+                                    .accessibilityLabel(Text("Previous field"))
+                                    Button { focusedField = nextField(from: .note) } label: {
+                                        Image(systemName: "chevron.down")
+                                    }
+                                    .accessibilityLabel(Text("Next field"))
+                                    Spacer()
+                                    Button { focusedField = nil } label: {
+                                        Image(systemName: "keyboard.chevron.compact.down")
+                                    }
+                                    .accessibilityLabel(Text("Dismiss keyboard"))
+                                }
+                            }
+                        }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .note }
+
+                if stacked {
+                    Divider()
+                    timeControls
+                        .fixedSize()
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { timeControlsWidth = $0 }
+                } else if !noteExpanded {
+                    Divider().frame(height: 22)
+
+                    timeControls
+                        .fixedSize()
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { timeControlsWidth = $0 }
+                        // the time picker reaches into the row's own margins, so opening it doesn't make the row taller
+                        .padding(.vertical, -7)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { noteRowWidth = $0 }
+            .animation(.snappy, value: stacked)
+            .onChange(of: focusedField) { _, field in
+                let expanded = field == .note
+                if expanded != noteExpanded {
+                    withAnimation(.snappy) { noteExpanded = expanded }
+                }
+            }
+        }
+
+        private static let noteMaxLength = 25
+
+        private var isCustomTime: Bool { abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0 }
+
+        @ViewBuilder private var timeControls: some View {
+            HStack(spacing: 6) {
+                if !pushed, !isCustomTime {
+                    Button {
+                        withAnimation(.snappy) { pushed = true }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock")
+                            Text("Now")
+                        }
+                        .foregroundStyle(Color.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("Time"))
+                    .accessibilityValue(Text("Now"))
+                    .transition(.opacity)
+                } else {
+                    Button {
+                        withAnimation(.snappy) {
+                            state.date = state.defaultDate
+                            pushed = false
+                        }
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward.circle.fill")
+                            .foregroundStyle(Color.blue)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("Now"))
+                    .transition(.scale.combined(with: .opacity))
+
+                    HStack(spacing: 4) {
+                        Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
+                        label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
+                            .accessibilityLabel(Text("15 minutes earlier"))
+
+                        DatePicker(
+                            "Time",
+                            selection: $state.date,
+                            displayedComponents: [.hourAndMinute]
+                        ).controlSize(.mini)
+                            .labelsHidden()
+
+                        Button {
+                            state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
+                        }
+                        label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
+                            .accessibilityLabel(Text("15 minutes later"))
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.snappy, value: isCustomTime)
+            // On the whole element rather than the picker: reset removes the picker in the same change.
+            // Trigger simulation when date changes to update forecasts for backdated carbs.
+            .onChange(of: state.date) { _, _ in
+                Task {
+                    // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
+                    await state.updateForecasts()
+                    state.insulinCalculated = await state.calculateInsulin()
+                }
+            }
+        }
+
         @ViewBuilder private func carbsTextField() -> some View {
             HStack {
-                Text("Carbs")
+                Text("Carbs").font(.body)
                 Spacer()
                 TextFieldWithToolBar(
                     text: $state.carbs,
@@ -236,6 +396,9 @@ extension Treatments {
                     handleDebouncedInput()
                 }
             }
+            .font(.system(size: nutrientInputSize))
+            .contentShape(Rectangle())
+            .onTapGesture { focusedField = .carbs }
         }
 
         /// Determines the next field to focus on based on the current focused field.
@@ -247,9 +410,11 @@ extension Treatments {
             case .fat:
                 return .protein
             case .protein:
-                return .bolus
+                return .note
             case .carbs:
-                return showFPU ? .fat : .bolus
+                return showFPU ? .fat : .note
+            case .note:
+                return .bolus
             case .bolus:
                 return .carbs
             }
@@ -266,8 +431,10 @@ extension Treatments {
                 return .fat
             case .carbs:
                 return .bolus
-            case .bolus:
+            case .note:
                 return showFPU ? .protein : .carbs
+            case .bolus:
+                return .note
             }
         }
 
@@ -320,7 +487,7 @@ extension Treatments {
                             Text("Reduced Bolus")
                         }
                         .toggleStyle(RadioButtonToggleStyle())
-                        .font(.footnote)
+                        .font(.subheadline)
                         .onChange(of: state.useFattyMealCorrectionFactor) {
                             Task {
                                 state.insulinCalculated = await state.calculateInsulin()
@@ -335,7 +502,7 @@ extension Treatments {
                             Text("Super Bolus")
                         }
                         .toggleStyle(RadioButtonToggleStyle())
-                        .font(.footnote)
+                        .font(.subheadline)
                         .onChange(of: state.useSuperBolus) {
                             Task {
                                 state.insulinCalculated = await state.calculateInsulin()
@@ -348,75 +515,121 @@ extension Treatments {
                 }
             }
 
-            HStack {
-                HStack {
-                    Text("Recommendation")
-                    Button(action: {
-                        state.showInfo.toggle()
-                    }, label: {
-                        Image(systemName: "info.circle")
-                    })
-                        .foregroundStyle(.blue)
-                        .buttonStyle(PlainButtonStyle())
-                        .accessibilityLabel(Text("About the recommendation"))
-                }
-                Spacer()
-                Button {
-                    state.amount = state.insulinCalculated
-                } label: {
-                    HStack {
-                        Text(state.insulinCalculated.formatted(.insulin))
+            HStack(spacing: 10) {
+                Button(action: {
+                    state.showInfo.toggle()
+                }, label: {
+                    Image(systemName: "info.circle")
+                        .font(.body)
+                })
+                    .foregroundStyle(.blue)
+                    .buttonStyle(PlainButtonStyle())
+                    .accessibilityLabel(Text("About the recommendation"))
 
-                        Text(
-                            String(
-                                localized:
-                                " U",
-                                comment: "Unit in number of units delivered (keep the space character!)"
-                            )
-                        ).foregroundColor(.secondary)
-                    }
+                let tiles = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+                tiles {
+                    recommendationTile
+                    bolusTile
                 }
-                .disabled(state.insulinCalculated == 0 || state.amount == state.insulinCalculated)
-                .buttonStyle(.bordered).padding(.trailing, -10)
-                .accessibilityLabel(Text(
-                    "Use recommended bolus, "
-                        + state.insulinCalculated.formatted(.insulin)
-                        + " " + String(localized: "units", comment: "Insulin units, spoken")
-                ))
-                .accessibilityHint(Text("Copies the recommended amount into the bolus field"))
-            }
-
-            HStack {
-                Text("Bolus")
-                Spacer()
-                TextFieldWithToolBar(
-                    text: $state.amount,
-                    placeholder: "0",
-                    textColor: colorScheme == .dark ? .white : .blue,
-                    maxLength: 5,
-                    numberFormatter: formatter,
-                    showArrows: true,
-                    previousTextField: { focusedField = previousField(from: .bolus) },
-                    nextTextField: { focusedField = nextField(from: .bolus) },
-                    unitsText: String(localized: "U", comment: "Units for bolus amount")
-                ).focused($focusedField, equals: .bolus)
-                    .onChange(of: state.amount) {
-                        Task {
-                            await state.updateForecasts()
-                        }
-                    }
             }
             .id(FocusedField.bolus)
 
             if state.mealTimeReminderEnabled {
                 mealTimeReminderRow()
+            } else {
+                externalInsulinToggle
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
 
-            HStack {
-                Text("External Insulin")
-                Spacer()
-                Toggle("", isOn: $state.externalInsulin).toggleStyle(CheckboxToggleStyle())
+        private var canUseRecommendation: Bool {
+            state.insulinCalculated != 0 && state.amount != state.insulinCalculated
+        }
+
+        private var recommendationTile: some View {
+            Button {
+                state.amount = state.insulinCalculated
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Recommendation")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(state.insulinCalculated.formatted(.insulin))
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(canUseRecommendation ? .primary : .secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        Text(String(localized: "U", comment: "Units for bolus amount"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(canUseRecommendation ? Color.blue : Color.secondary)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .disabled(!canUseRecommendation)
+            .accessibilityLabel(Text(
+                "Use recommended bolus, "
+                    + state.insulinCalculated.formatted(.insulin)
+                    + " " + String(localized: "units", comment: "Insulin units, spoken")
+            ))
+            .accessibilityHint(Text("Copies the recommended amount into the bolus field"))
+        }
+
+        private var bolusTile: some View {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Bolus")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    TextFieldWithToolBar(
+                        text: $state.amount,
+                        placeholder: "0",
+                        textColor: colorScheme == .dark ? .white : .blue,
+                        textAlignment: .leading,
+                        maxLength: 5,
+                        numberFormatter: formatter,
+                        showArrows: true,
+                        previousTextField: { focusedField = previousField(from: .bolus) },
+                        nextTextField: { focusedField = nextField(from: .bolus) }
+                    )
+                    .font(.title3.weight(.semibold))
+                    .focused($focusedField, equals: .bolus)
+                    .onChange(of: state.amount) {
+                        Task {
+                            await state.updateForecasts()
+                        }
+                    }
+                    Text(String(localized: "U", comment: "Units for bolus amount"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .contentShape(Rectangle())
+            .onTapGesture { focusedField = .bolus }
+        }
+
+        private var externalInsulinToggle: some View {
+            Toggle(isOn: $state.externalInsulin) { Text("External Insulin") }
+                .toggleStyle(CheckboxToggleStyle())
         }
 
         var body: some View {
@@ -426,7 +639,8 @@ extension Treatments {
                         List {
                             Section {
                                 ForecastChart(state: state)
-                                    .padding(.vertical)
+                                    // fixed insets: iOS 26 grew the default row insets, which doubled the space around the chart
+                                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                             }.listRowBackground(Color.chart)
 
                             Section {
@@ -456,56 +670,8 @@ extension Treatments {
                                     }
                                 }
 
-                                // Time
-                                HStack {
-                                    // Semi-hacky workaround to make sure the List renders the horizontal divider properly between the `Time` and `Note` rows within the Section
-                                    HStack {
-                                        Text("")
-                                        Image(systemName: "clock").padding(.leading, -7)
-                                    }
-
-                                    Spacer()
-                                    if !pushed {
-                                        Button {
-                                            pushed = true
-                                        } label: { Text("Now") }.buttonStyle(.borderless).foregroundColor(.secondary)
-                                            .padding(.trailing, 5)
-                                    } else {
-                                        Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
-                                        label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
-                                            .accessibilityLabel(Text("15 minutes earlier"))
-
-                                        DatePicker(
-                                            "Time",
-                                            selection: $state.date,
-                                            displayedComponents: [.hourAndMinute]
-                                        ).controlSize(.mini)
-                                            .labelsHidden()
-                                            .onChange(of: state.date) { _, _ in
-                                                // Trigger simulation when date changes to update forecasts for backdated carbs
-                                                Task {
-                                                    // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
-                                                    await state.updateForecasts()
-                                                    state.insulinCalculated = await state.calculateInsulin()
-                                                }
-                                            }
-                                        Button {
-                                            state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
-                                        }
-                                        label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
-                                            .accessibilityLabel(Text("15 minutes later"))
-                                    }
-                                }
-
-                                // Notes
-                                HStack {
-                                    Image(systemName: "square.and.pencil")
-                                    TextFieldWithToolBarString(
-                                        text: $state.note,
-                                        placeholder: String(localized: "Note..."),
-                                        maxLength: 25
-                                    )
-                                }
+                                timeAndNoteRow()
+                                    .id(FocusedField.note)
                             }.listRowBackground(Color.chart)
 
                             Section {
@@ -515,8 +681,7 @@ extension Treatments {
                             treatmentButton
                         }
                         .listSectionSpacing(sectionSpacing)
-                        // iOS's default on iPhone; iPhone Duo defaults to 0, which put the first row under the sheet's bar
-                        .contentMargins(.top, 35, for: .scrollContent)
+                        .contentMargins(.top, 8, for: .scrollContent)
                         .onChange(of: focusedField) { _, newValue in
                             scrollFocusedFieldIntoView(newValue, proxy: proxy)
                         }
@@ -543,9 +708,8 @@ extension Treatments {
                     CustomProgressView(text: progressText.displayName)
                 }
             }
-            .padding(.top)
-            .ignoresSafeArea(edges: .top)
-            .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme))
+            // The list keeps its safe area: ignoring it put the first row under the navigation bar.
+            .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme).ignoresSafeArea())
             .blur(radius: state.showInfo ? 3 : 0)
             .navigationTitle("Treatments")
             .navigationBarTitleDisplayMode(.inline)
@@ -669,8 +833,9 @@ extension Treatments {
                         }
                         .font(.headline)
                         .foregroundStyle(Color.white)
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: 35)
+                        .frame(minHeight: 50)
                     }
                     .disabled(disableTaskButton)
                     .listRowBackground(treatmentButtonBackground)
