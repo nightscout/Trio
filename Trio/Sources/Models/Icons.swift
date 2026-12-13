@@ -5,6 +5,7 @@ enum Icon_: String, CaseIterable, Identifiable {
     case trioBlack
     case liqglass
     case liqglassRainbow
+    case gummyClusters
     case trioWhiteShadow
     case trioColorBG
     case trioWhite
@@ -22,6 +23,7 @@ enum Icon_: String, CaseIterable, Identifiable {
         case .trioBlack: String(localized: "Black", comment: "App icon name")
         case .liqglass: String(localized: "Liquid Glass", comment: "App icon name")
         case .liqglassRainbow: String(localized: "Liquid Glass Rainbow", comment: "App icon name")
+        case .gummyClusters: String(localized: "Gummy Clusters", comment: "App icon name")
         case .trioWhiteShadow: String(localized: "White Shadow", comment: "App icon name")
         case .trioColorBG: String(localized: "Color", comment: "App icon name")
         case .trioWhite: String(localized: "White", comment: "App icon name")
@@ -37,11 +39,15 @@ enum Icon_: String, CaseIterable, Identifiable {
     /// Clear). The picker tags its family as dynamic.
     var supportsDynamic: Bool {
         switch self {
-        case .liqglass,
+        case .gummyClusters,
+             .liqglass,
              .liqglassRainbow: true
         default: false
         }
     }
+
+    /// Made for a release of Trio. The picker tags its family as a release icon.
+    var isReleaseIcon: Bool { self == .gummyClusters }
 
     /// The style within its family, e.g. "Shadow" for White Shadow.
     var variantName: String {
@@ -55,7 +61,8 @@ enum Icon_: String, CaseIterable, Identifiable {
         case .trio3D: String(localized: "3D", comment: "App icon style")
         case .catWithPodWhite: String(localized: "White", comment: "App icon style")
         case .liqglassRainbow: String(localized: "Rainbow", comment: "App icon style")
-        case .trioColorBG,
+        case .gummyClusters,
+             .trioColorBG,
              .wilford: name
         }
     }
@@ -72,6 +79,7 @@ enum Icon_: String, CaseIterable, Identifiable {
 /// Icons of one design in different styles: the picker shows each family as one row and its styles to choose from.
 enum IconFamily: CaseIterable, Identifiable {
     case liquidGlass
+    case gummyClusters
     case dark
     case light
     case color
@@ -83,6 +91,7 @@ enum IconFamily: CaseIterable, Identifiable {
     var name: String {
         switch self {
         case .liquidGlass: String(localized: "Liquid Glass", comment: "App icon family")
+        case .gummyClusters: String(localized: "Gummy Clusters", comment: "App icon family")
         case .dark: String(localized: "Trio Dark", comment: "App icon family")
         case .light: String(localized: "Trio Light", comment: "App icon family")
         case .color: String(localized: "Trio Color", comment: "App icon family")
@@ -95,6 +104,7 @@ enum IconFamily: CaseIterable, Identifiable {
     var icons: [Icon_] {
         switch self {
         case .liquidGlass: [.liqglass, .liqglassRainbow]
+        case .gummyClusters: [.gummyClusters]
         case .dark: [.trioBlack, .trioCircledNoBackground, .trio3D]
         case .light: [.trioWhite, .trioWhiteShadow]
         case .color: [.trioColorBG]
@@ -104,6 +114,7 @@ enum IconFamily: CaseIterable, Identifiable {
     }
 
     var supportsDynamic: Bool { icons.contains(where: \.supportsDynamic) }
+    var isReleaseIcon: Bool { icons.contains(where: \.isReleaseIcon) }
 }
 
 @MainActor final class Icons: ObservableObject {

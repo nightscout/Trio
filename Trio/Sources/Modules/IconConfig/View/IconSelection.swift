@@ -48,8 +48,11 @@ private struct IconFamilyRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(family.name).foregroundStyle(.primary)
+                            if family.isReleaseIcon {
+                                Tag(text: "Release")
+                            }
                             if family.supportsDynamic {
-                                DynamicTag()
+                                Tag(text: "Dynamic")
                             }
                         }
                         if hasStyles {
@@ -71,7 +74,11 @@ private struct IconFamilyRow: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                family.supportsDynamic ? Text("\(family.name), dynamic") : Text(family.name)
+                Text(
+                    [family.name, family.isReleaseIcon ? String(localized: "release icon") : nil,
+                     family.supportsDynamic ? String(localized: "dynamic") : nil]
+                        .compactMap { $0 }.joined(separator: ", ")
+                )
             )
             .accessibilityValue(hasStyles ? Text(selectedIcon?.variantName ?? "") : Text(""))
             .accessibilityHint(hasStyles ? (isExpanded ? Text("Hides the styles") : Text("Shows the styles")) : Text(""))
@@ -116,10 +123,12 @@ private struct IconFamilyRow: View {
     }
 }
 
-/// Marks a family that has an icon in the dynamic format; the list's footer explains it.
-private struct DynamicTag: View {
+/// Marks a family: "Dynamic" for the dynamic format (the list's footer explains it), "Release" for a release icon.
+private struct Tag: View {
+    let text: LocalizedStringKey
+
     var body: some View {
-        Text("Dynamic")
+        Text(text)
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
