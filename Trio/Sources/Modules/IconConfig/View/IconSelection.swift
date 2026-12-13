@@ -1,103 +1,129 @@
 import SwiftUI
 
 struct IconSelection: View {
-    @EnvironmentObject var model: Icons
-
-    /// Four columns on an iPhone, fewer with large text.
-    @ScaledMetric(relativeTo: .caption) private var columnWidth: CGFloat = 72
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                // Before iOS 26 the system draws no glass icons, so Liquid Glass is one of the icons in the grid.
-                if #available(iOS 26.0, *) {
-                    liquidGlassCard
-                    iconGrid(title: Text("Classic"), icons: Icon_.allCases.filter { $0 != .liqglass })
-                } else {
-                    iconGrid(title: Text("Icons"), icons: Icon_.allCases)
+        List {
+            Section {
+                ForEach(IconFamily.allCases) { IconFamilyRow(family: $0) }
+            } footer: {
+                if IconFamily.allCases.contains(where: \.supportsDynamic) {
+                    Text(
+                        "Dynamic icons adapt to your Home Screen look from iOS 26: Default, Dark, Tinted and Clear. Before iOS 26 they stay as shown."
+                    )
                 }
             }
-            .padding()
+            .listRowBackground(Color.chart)
         }
         .navigationTitle("App Icon")
         .navigationBarTitleDisplayMode(.automatic)
     }
+}
 
-    private var liquidGlassCard: some View {
-        let isSelected = model.appIcon == .liqglass
+/// One family of icons: a tap opens or closes it, and a tap on one of its styles sets the icon. A family of a single
+/// icon sets it right away. The family of the current icon is marked, and open from the start.
+private struct IconFamilyRow: View {
+    let family: IconFamily
+    @EnvironmentObject private var model: Icons
+    @State private var isExpanded = false
+    @State private var didOpenCurrent = false
 
-        return Button {
-            model.setAlternateAppIcon(icon: .liqglass)
-        } label: {
-            HStack(spacing: 16) {
-                IconImage(icon: .liqglass, isSelected: isSelected)
+    private var icons: [Icon_] { family.icons }
+    private var selectedIcon: Icon_? { icons.first { $0 == model.appIcon } }
+    private var hasStyles: Bool { icons.count > 1 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(Icon_.liqglass.name).font(.headline)
-                        Text(verbatim: "iOS 26").font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text("Adapts to your Home Screen look: Default, Dark, Tinted and Clear.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                if hasStyles {
+                    isExpanded.toggle()
+                } else {
+                    model.setAlternateAppIcon(icon: icons[0])
                 }
-                .multilineTextAlignment(.leading)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: selectedIcon != nil ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(Color.tabBar)
+                        .frame(width: 20)
+                    IconImage(icon: selectedIcon ?? icons[0], isSelected: false, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(family.name).foregroundStyle(.primary)
+                            if family.supportsDynamic {
+                                DynamicTag()
+                            }
+                        }
+                        if hasStyles {
+                            Text(selectedIcon?.variantName ?? String(localized: "\(icons.count) styles"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if hasStyles {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    }
+                }
+                .contentShape(Rectangle())
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.chart, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.primary.opacity(0.12))
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                family.supportsDynamic ? Text("\(family.name), dynamic") : Text(family.name)
+            )
+            .accessibilityValue(hasStyles ? Text(selectedIcon?.variantName ?? "") : Text(""))
+            .accessibilityHint(hasStyles ? (isExpanded ? Text("Hides the styles") : Text("Shows the styles")) : Text(""))
+            .accessibilityAddTraits(selectedIcon != nil ? [.isButton, .isSelected] : .isButton)
+
+            if hasStyles, isExpanded {
+                styles
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(Icon_.liqglass.name))
-        .accessibilityHint(Text("Adapts to your Home Screen look: Default, Dark, Tinted and Clear."))
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .animation(.easeInOut(duration: 0.15), value: isExpanded)
+        .onAppear {
+            guard !didOpenCurrent else { return }
+            didOpenCurrent = true
+            isExpanded = selectedIcon != nil
+        }
     }
 
-    private func iconGrid(title: Text, icons: [Icon_]) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            title
-                .font(.footnote)
-                .textCase(.uppercase)
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
+    private var styles: some View {
+        HStack(alignment: .top, spacing: 20) {
+            ForEach(icons) { icon in
+                let isSelected = icon == model.appIcon
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: columnWidth), spacing: 8, alignment: .top)], spacing: 20) {
-                ForEach(icons) { icon in
-                    let isSelected = model.appIcon == icon
-
-                    Button {
-                        model.setAlternateAppIcon(icon: icon)
-                    } label: {
-                        VStack(spacing: 8) {
-                            IconImage(icon: icon, isSelected: isSelected)
-                            VStack(spacing: 2) {
-                                Text(icon.name)
-                                    .font(.caption)
-                                    .fontWeight(isSelected ? .semibold : .regular)
-                                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                                // only in the grid before iOS 26
-                                if icon == .liqglass {
-                                    Text("Static before iOS 26")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
+                Button {
+                    model.setAlternateAppIcon(icon: icon)
+                } label: {
+                    VStack(spacing: 8) {
+                        IconImage(icon: icon, isSelected: isSelected, size: 52)
+                        Text(icon.variantName)
+                            .font(.caption)
+                            .fontWeight(isSelected ? .semibold : .regular)
+                            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(icon.name))
-                    .accessibilityHint(icon == .liqglass ? Text("Static before iOS 26") : Text(verbatim: ""))
-                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(icon.name))
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             }
         }
+        .padding(.leading, 32)
+        .padding(.vertical, 4)
+    }
+}
+
+/// Marks a family that has an icon in the dynamic format; the list's footer explains it.
+private struct DynamicTag: View {
+    var body: some View {
+        Text("Dynamic")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.tabBar.opacity(0.2), in: Capsule())
     }
 }
 
