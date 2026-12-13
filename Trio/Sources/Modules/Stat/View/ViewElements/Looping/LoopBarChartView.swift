@@ -20,8 +20,10 @@ struct LoopBarChartView: View {
     var body: some View {
         VStack(spacing: 20) {
             Chart(statsData, id: \.category) { data in
+                // the axis ends at 100 % and Charts doesn't clip, so a longer bar would run off the card;
+                // the annotation still shows the real count
                 BarMark(
-                    x: .value("Percentage", data.percentage),
+                    x: .value("Percentage", min(data.percentage, 100)),
                     y: .value("Category", data.category.displayName)
                 )
                 .cornerRadius(5)
