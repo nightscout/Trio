@@ -575,6 +575,7 @@ extension Home {
             broadcaster.register(BasalProfileObserver.self, observer: self)
             broadcaster.register(BGTargetsObserver.self, observer: self)
             broadcaster.register(PumpReservoirObserver.self, observer: self)
+            broadcaster.register(PumpStatusHighlightObserver.self, observer: self)
             broadcaster.register(PumpDeactivatedObserver.self, observer: self)
             broadcaster.register(SnoozeObserver.self, observer: self)
 
@@ -1031,6 +1032,7 @@ extension Home.StateModel:
     BasalProfileObserver,
     BGTargetsObserver,
     PumpReservoirObserver,
+    PumpStatusHighlightObserver,
     PumpDeactivatedObserver,
     SnoozeObserver,
     TherapyProfilesObserver
@@ -1117,6 +1119,11 @@ extension Home.StateModel:
         Task {
             await setupGlucoseTargets()
         }
+    }
+
+    func pumpStatusHighlightDidChange() {
+        displayPumpStatusHighlightMessage()
+        displayPumpStatusBadge()
     }
 
     func pumpReservoirDidChange(_: Decimal?) {

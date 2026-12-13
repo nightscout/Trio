@@ -458,6 +458,9 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         // Before any of the pump-specific branches below, which return early.
         storeBatteryStatus(status)
         pumpStatusStorage.storePumpStatus(status)
+        broadcaster.notify(PumpStatusHighlightObserver.self, on: processQueue) {
+            $0.pumpStatusHighlightDidChange()
+        }
 
         switch status.bolusState {
         case .initiating:
@@ -713,6 +716,12 @@ extension PumpManager {
 
 protocol PumpReservoirObserver {
     func pumpReservoirDidChange(_ reservoir: Decimal?)
+}
+
+/// The status highlight is derived from the pump manager, so a long read that
+/// changes nothing else still has to be shown.
+protocol PumpStatusHighlightObserver {
+    func pumpStatusHighlightDidChange()
 }
 
 protocol PumpDeactivatedObserver {
