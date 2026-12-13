@@ -4,6 +4,7 @@ import UIKit
 enum Icon_: String, CaseIterable, Identifiable {
     case trioBlack
     case liqglass
+    case liqglassRainbow
     case trioWhiteShadow
     case trioColorBG
     case trioWhite
@@ -20,6 +21,7 @@ enum Icon_: String, CaseIterable, Identifiable {
         switch self {
         case .trioBlack: String(localized: "Black", comment: "App icon name")
         case .liqglass: String(localized: "Liquid Glass", comment: "App icon name")
+        case .liqglassRainbow: String(localized: "Liquid Glass Rainbow", comment: "App icon name")
         case .trioWhiteShadow: String(localized: "White Shadow", comment: "App icon name")
         case .trioColorBG: String(localized: "Color", comment: "App icon name")
         case .trioWhite: String(localized: "White", comment: "App icon name")
@@ -35,7 +37,8 @@ enum Icon_: String, CaseIterable, Identifiable {
     /// Clear). The picker tags its family as dynamic.
     var supportsDynamic: Bool {
         switch self {
-        case .liqglass: true
+        case .liqglass,
+             .liqglassRainbow: true
         default: false
         }
     }
@@ -44,14 +47,15 @@ enum Icon_: String, CaseIterable, Identifiable {
     var variantName: String {
         switch self {
         case .catWithPod,
+             .liqglass,
              .trioBlack,
              .trioWhite: String(localized: "Standard", comment: "App icon style")
         case .trioWhiteShadow: String(localized: "Shadow", comment: "App icon style")
         case .trioCircledNoBackground: String(localized: "Circle", comment: "App icon style")
         case .trio3D: String(localized: "3D", comment: "App icon style")
         case .catWithPodWhite: String(localized: "White", comment: "App icon style")
-        case .liqglass,
-             .trioColorBG,
+        case .liqglassRainbow: String(localized: "Rainbow", comment: "App icon style")
+        case .trioColorBG,
              .wilford: name
         }
     }
@@ -90,7 +94,7 @@ enum IconFamily: CaseIterable, Identifiable {
     /// Its styles, in the order the picker shows them.
     var icons: [Icon_] {
         switch self {
-        case .liquidGlass: [.liqglass]
+        case .liquidGlass: [.liqglass, .liqglassRainbow]
         case .dark: [.trioBlack, .trioCircledNoBackground, .trio3D]
         case .light: [.trioWhite, .trioWhiteShadow]
         case .color: [.trioColorBG]
