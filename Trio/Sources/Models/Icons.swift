@@ -28,8 +28,8 @@ enum Icon_: String, CaseIterable, Identifiable {
         case .trioCircledNoBackground: String(localized: "Circle", comment: "App icon name")
         case .trio3D: String(localized: "3D", comment: "App icon name")
         case .wilford: String(localized: "Diabeetus", comment: "App icon name")
-        case .catWithPod: String(localized: "Cat & Pod", comment: "App icon name")
-        case .catWithPodWhite: String(localized: "Cat & Pod White", comment: "App icon name")
+        case .catWithPod: String(localized: "Cat with Pod", comment: "App icon name")
+        case .catWithPodWhite: String(localized: "Cat with Pod White", comment: "App icon name")
         }
     }
 
@@ -86,7 +86,7 @@ enum IconFamily: CaseIterable, Identifiable {
         case .dark: String(localized: "Trio Dark", comment: "App icon family")
         case .light: String(localized: "Trio Light", comment: "App icon family")
         case .color: String(localized: "Trio Color", comment: "App icon family")
-        case .catWithPod: String(localized: "Cat & Pod", comment: "App icon family")
+        case .catWithPod: String(localized: "Cat with Pod", comment: "App icon family")
         case .diabeetus: String(localized: "Diabeetus", comment: "App icon family")
         }
     }
