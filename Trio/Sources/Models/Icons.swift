@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 enum Icon_: String, CaseIterable, Identifiable {
-    case primary = "trioBlack"
+    case trioBlack
     case liqglass
     case trioWhiteShadow
     case trioColorBG
@@ -18,7 +18,7 @@ enum Icon_: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .primary: String(localized: "Black", comment: "App icon name")
+        case .trioBlack: String(localized: "Black", comment: "App icon name")
         case .liqglass: String(localized: "Liquid Glass", comment: "App icon name")
         case .trioWhiteShadow: String(localized: "White Shadow", comment: "App icon name")
         case .trioColorBG: String(localized: "Color", comment: "App icon name")
@@ -30,6 +30,14 @@ enum Icon_: String, CaseIterable, Identifiable {
         case .catWithPodWhite: String(localized: "Cat & Pod White", comment: "App icon name")
         }
     }
+
+    /// The icon chosen at build time with APP_ICON (CFBundlePrimaryIcon). The system shows it when no alternate icon
+    /// is set, so it can be any of the icons, not only trioBlack.
+    static let primary: Icon_ = {
+        let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+        let name = (icons?["CFBundlePrimaryIcon"] as? [String: Any])?["CFBundleIconName"] as? String
+        return name.flatMap(Icon_.init(rawValue:)) ?? .trioBlack
+    }()
 }
 
 @MainActor final class Icons: ObservableObject {
