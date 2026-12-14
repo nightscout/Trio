@@ -341,10 +341,13 @@ struct StatExportMenuView: View {
             formatter.dateFormat = "yyyyMMdd_HHmmss"
             let fileName = "Trio-Statistics-\(formatter.string(from: Date()))"
 
+            let charts = orderedSelectedCharts
             var pages: [AnyView] = []
-            for item in orderedSelectedCharts {
+            for (index, item) in charts.enumerated() {
                 pages.append(await buildPage(
                     for: item,
+                    pageNumber: index + 1,
+                    pageCount: charts.count,
                     widenedInterval: widenedInterval,
                     trimmedReportName: trimmedReportName,
                     reportMetadata: reportMetadata,
@@ -368,6 +371,8 @@ struct StatExportMenuView: View {
     /// Builds one PDF page for a report item.
     @MainActor private func buildPage(
         for chartType: ReportChartType,
+        pageNumber: Int,
+        pageCount: Int,
         widenedInterval: Stat.StateModel.StatsTimeIntervalWithToday,
         trimmedReportName: String,
         reportMetadata: Stat.StateModel.ReportMetadata,
@@ -388,6 +393,9 @@ struct StatExportMenuView: View {
                 generatedAt: Date(),
                 reportMetadata: reportMetadata,
                 showsDateRange: chartType.usesDateRange,
+                showsMetadata: pageNumber == 1,
+                pageNumber: pageNumber,
+                pageCount: pageCount,
                 content: content
             )
         }
