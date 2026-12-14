@@ -341,13 +341,13 @@ struct StatExportMenuView: View {
             formatter.dateFormat = "yyyyMMdd_HHmmss"
             let fileName = "Trio-Statistics-\(formatter.string(from: Date()))"
 
-            let charts = orderedSelectedCharts
+            let reportPages = plannedPages()
             var pages: [AnyView] = []
-            for (index, item) in charts.enumerated() {
+            for (index, item) in reportPages.enumerated() {
                 pages.append(await buildPage(
                     for: item,
                     pageNumber: index + 1,
-                    pageCount: charts.count,
+                    pageCount: reportPages.count,
                     widenedInterval: widenedInterval,
                     trimmedReportName: trimmedReportName,
                     reportMetadata: reportMetadata,
@@ -368,9 +368,25 @@ struct StatExportMenuView: View {
         }
     }
 
+    private enum ReportPage {
+        case chart(ReportChartType)
+        case therapySettings([ReportChartType])
+    }
+
+    private func plannedPages() -> [ReportPage] {
+        let charts = orderedSelectedCharts
+        let therapy = charts.filter { $0.category == .therapySettings }
+        let combinesTherapy = therapy.count > 1 && therapy.allSatisfy { chart in
+            guard let schedule = chart.therapySchedule else { return false }
+            return TherapySchedulePDFContent.fitsCompact(state.prepareTherapyScheduleExportData(for: schedule))
+        }
+        guard combinesTherapy else { return charts.map { .chart($0) } }
+        return charts.filter { $0.category != .therapySettings }.map { .chart($0) } + [.therapySettings(therapy)]
+    }
+
     /// Builds one PDF page for a report item.
     @MainActor private func buildPage(
-        for chartType: ReportChartType,
+        for item: ReportPage,
         pageNumber: Int,
         pageCount: Int,
         widenedInterval: Stat.StateModel.StatsTimeIntervalWithToday,
@@ -379,8 +395,17 @@ struct StatExportMenuView: View {
         periodStart: Date,
         periodEnd: Date
     ) async -> AnyView {
+        let chartType: ReportChartType
+        let chartTypeDisplayName: String
+        switch item {
+        case let .chart(chart):
+            chartType = chart
+            chartTypeDisplayName = chart.displayName
+        case let .therapySettings(charts):
+            chartType = charts[0]
+            chartTypeDisplayName = ListFormatter.localizedString(byJoining: charts.map(\.displayName))
+        }
         let dataTypeDisplayName = chartType.category.displayName
-        let chartTypeDisplayName = chartType.displayName
 
         func page(@ViewBuilder content: () -> some View) -> some View {
             StatPDFPage(
@@ -398,6 +423,13 @@ struct StatExportMenuView: View {
                 pageCount: pageCount,
                 content: content
             )
+        }
+
+        if case let .therapySettings(charts) = item {
+            let schedules = charts.compactMap { chart in
+                chart.therapySchedule.map { (title: chart.displayName, data: state.prepareTherapyScheduleExportData(for: $0)) }
+            }
+            return AnyView(page { TherapySettingsPDFContent(schedules: schedules) })
         }
 
         switch chartType {
@@ -489,20 +521,11 @@ struct StatExportMenuView: View {
                 )
             })
 
-        case .therapyBasalRates:
-            let data = state.prepareTherapyScheduleExportData(for: .basalRates)
-            return AnyView(page { TherapySchedulePDFContent(data: data) })
-
-        case .therapyGlucoseTargets:
-            let data = state.prepareTherapyScheduleExportData(for: .glucoseTargets)
-            return AnyView(page { TherapySchedulePDFContent(data: data) })
-
-        case .therapyCarbRatios:
-            let data = state.prepareTherapyScheduleExportData(for: .carbRatios)
-            return AnyView(page { TherapySchedulePDFContent(data: data) })
-
-        case .therapyInsulinSensitivities:
-            let data = state.prepareTherapyScheduleExportData(for: .insulinSensitivities)
+        case .therapyBasalRates,
+             .therapyCarbRatios,
+             .therapyGlucoseTargets,
+             .therapyInsulinSensitivities:
+            let data = state.prepareTherapyScheduleExportData(for: chartType.therapySchedule ?? .basalRates)
             return AnyView(page { TherapySchedulePDFContent(data: data) })
         }
     }

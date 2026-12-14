@@ -67,6 +67,16 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
         self == .glucosePercentileByDay || self == .glucoseDistributionByDay
     }
 
+    var therapySchedule: Stat.StateModel.TherapySchedule? {
+        switch self {
+        case .therapyBasalRates: return .basalRates
+        case .therapyGlucoseTargets: return .glucoseTargets
+        case .therapyCarbRatios: return .carbRatios
+        case .therapyInsulinSensitivities: return .insulinSensitivities
+        default: return nil
+        }
+    }
+
     /// False for therapy settings, which show the current schedule.
     var usesDateRange: Bool {
         category != .therapySettings
