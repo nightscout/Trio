@@ -156,8 +156,8 @@ extension Stat.StateModel {
     /// GRI for the export range, using the same calculator as the on-screen chart.
     func prepareGRIExportData(for interval: StatsTimeIntervalWithToday) async -> GRIExportData {
         let ids = await fetchGlucose(for: interval)
-        let glucose = await resolveGlucose(ids: ids)
-        let result = GRICalculator.calculate(glucoseValues: glucose.map { Int($0.glucose) })
+        let values = await MainActor.run { resolveGlucose(ids: ids).map { Int($0.glucose) } }
+        let result = GRICalculator.calculate(glucoseValues: values)
 
         return GRIExportData(result: result)
     }
