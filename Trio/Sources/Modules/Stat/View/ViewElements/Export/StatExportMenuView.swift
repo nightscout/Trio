@@ -191,7 +191,7 @@ struct StatExportMenuView: View {
     private var rangeSection: some View {
         Section(header: Text("Range")) {
             Picker("Range", selection: $selectedRange) {
-                ForEach(Stat.StateModel.StatsTimeInterval.allCases) { interval in
+                ForEach(Stat.StateModel.StatsTimeInterval.allCases.filter { $0 != .twoWeeks }) { interval in
                     Text(interval.displayName).tag(interval)
                 }
             }
@@ -539,6 +539,8 @@ extension Stat.StateModel.StatsTimeInterval {
             return String(localized: "Daily")
         case .week:
             return String(localized: "Weekly")
+        case .twoWeeks:
+            return String(localized: "2-Week")
         case .month:
             return String(localized: "Monthly")
         case .total:
@@ -554,6 +556,8 @@ extension Stat.StateModel.StatsTimeInterval {
             return Date.oneDayAgo
         case .week:
             return Date.oneWeekAgo
+        case .twoWeeks:
+            return Date.twoWeeksAgo
         case .month:
             return Date.oneMonthAgo
         case .total:

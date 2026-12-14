@@ -94,6 +94,8 @@ extension Stat.StateModel {
             startDate = Calendar.current.startOfDay(for: now)
         case .week:
             startDate = now.addingTimeInterval(-7.days.timeInterval)
+        case .twoWeeks:
+            startDate = now.addingTimeInterval(-14.days.timeInterval)
         case .month:
             startDate = now.addingTimeInterval(-30.days.timeInterval)
         case .total:
@@ -170,6 +172,8 @@ extension Stat.StateModel {
             startDate = Calendar.current.startOfDay(for: now)
         case .week:
             startDate = now.addingTimeInterval(-7.days.timeInterval)
+        case .twoWeeks:
+            startDate = now.addingTimeInterval(-14.days.timeInterval)
         case .month:
             startDate = now.addingTimeInterval(-30.days.timeInterval)
         case .total:

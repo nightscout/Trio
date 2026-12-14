@@ -42,6 +42,10 @@ extension Date {
         Calendar.current.date(byAdding: .day, value: -7, to: Date())!
     }
 
+    static var twoWeeksAgo: Date {
+        Calendar.current.date(byAdding: .day, value: -14, to: Date())!
+    }
+
     static var oneMonthAgo: Date {
         Calendar.current.date(byAdding: .month, value: -1, to: Date())!
     }
