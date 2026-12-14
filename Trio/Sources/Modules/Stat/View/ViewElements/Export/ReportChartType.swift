@@ -18,13 +18,15 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
     case therapyGlucoseTargets
     case therapyCarbRatios
     case therapyInsulinSensitivities
+    case therapyAlgorithmSettings
 
     /// Therapy settings in export menu order.
     static let therapySettings: [Self] = [
         .therapyBasalRates,
         .therapyGlucoseTargets,
         .therapyCarbRatios,
-        .therapyInsulinSensitivities
+        .therapyInsulinSensitivities,
+        .therapyAlgorithmSettings
     ]
 
     var id: String { rawValue }
@@ -102,7 +104,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
             return .looping
         case .mealsTotalMeals:
             return .meals
-        case .therapyBasalRates,
+        case .therapyAlgorithmSettings,
+             .therapyBasalRates,
              .therapyCarbRatios,
              .therapyGlucoseTargets,
              .therapyInsulinSensitivities:
@@ -143,6 +146,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
             return String(localized: "Carb Ratios")
         case .therapyInsulinSensitivities:
             return String(localized: "Insulin Sensitivities")
+        case .therapyAlgorithmSettings:
+            return String(localized: "Algorithm Settings")
         }
     }
 }

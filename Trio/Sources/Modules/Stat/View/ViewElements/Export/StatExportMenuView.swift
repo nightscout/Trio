@@ -381,7 +381,7 @@ struct StatExportMenuView: View {
         let charts = orderedSelectedCharts
         let therapy = charts.filter { $0.category == .therapySettings }
         let combinesTherapy = therapy.count > 1 && therapy.allSatisfy { chart in
-            guard let schedule = chart.therapySchedule else { return false }
+            guard let schedule = chart.therapySchedule else { return true }
             return TherapySchedulePDFContent.fitsCompact(state.prepareTherapyScheduleExportData(for: schedule))
         }
         let pages = charts.flatMap { chart -> [ReportPage] in
@@ -463,7 +463,8 @@ struct StatExportMenuView: View {
             let schedules = charts.compactMap { chart in
                 chart.therapySchedule.map { (title: chart.displayName, data: state.prepareTherapyScheduleExportData(for: $0)) }
             }
-            return AnyView(page { TherapySettingsPDFContent(schedules: schedules) })
+            let algorithmSettings = charts.contains(.therapyAlgorithmSettings) ? state.prepareAlgorithmSettingsExportData() : nil
+            return AnyView(page { TherapySettingsPDFContent(schedules: schedules, algorithmSettings: algorithmSettings) })
         }
 
         switch chartType {
@@ -569,6 +570,10 @@ struct StatExportMenuView: View {
                     useFPUconversion: data.useFPUconversion
                 )
             })
+
+        case .therapyAlgorithmSettings:
+            let groups = state.prepareAlgorithmSettingsExportData()
+            return AnyView(page { AlgorithmSettingsPDFContent(groups: groups) })
 
         case .therapyBasalRates,
              .therapyCarbRatios,

@@ -4,6 +4,7 @@ import SwiftUI
 struct TherapySchedulePDFContent: View {
     let data: Stat.StateModel.TherapyScheduleExportData
     var compact: Bool = false
+    var dense: Bool = false
 
     /// Longer tables are split into two columns.
     private static let regularRowsPerColumn = 16
@@ -11,6 +12,10 @@ struct TherapySchedulePDFContent: View {
 
     static func fitsCompact(_ data: Stat.StateModel.TherapyScheduleExportData) -> Bool {
         data.entries.count <= compactRowsPerColumn * 2
+    }
+
+    private var tableFont: Font {
+        dense ? .system(size: 8) : compact ? .caption2 : .caption
     }
 
     private var rowsPerColumn: Int {
@@ -26,7 +31,7 @@ struct TherapySchedulePDFContent: View {
         } else {
             VStack(alignment: .leading, spacing: compact ? 8 : 16) {
                 chart
-                    .frame(height: compact ? 110 : 220)
+                    .frame(height: compact ? (dense ? 70 : 110) : 220)
 
                 Divider()
 
@@ -99,11 +104,11 @@ struct TherapySchedulePDFContent: View {
                 tableColumn(columns[index])
             }
         }
-        .font(compact ? .caption2 : .caption)
+        .font(tableFont)
     }
 
     private func tableColumn(_ entries: [TherapyProfileChart.Entry]) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: compact ? 12 : 24, verticalSpacing: compact ? 2 : 4) {
+        Grid(alignment: .leading, horizontalSpacing: compact ? 12 : 24, verticalSpacing: dense ? 1 : compact ? 2 : 4) {
             GridRow {
                 Text("Start").fontWeight(.semibold)
                 Text(data.unit.displayName).fontWeight(.semibold)
@@ -130,7 +135,7 @@ struct TherapySchedulePDFContent: View {
                 .monospacedDigit()
             Text("U/day")
         }
-        .font(compact ? .caption2 : .caption)
+        .font(tableFont)
         .frame(maxWidth: 240)
     }
 
@@ -162,8 +167,20 @@ struct TherapySchedulePDFContent: View {
 
 struct TherapySettingsPDFContent: View {
     let schedules: [(title: String, data: Stat.StateModel.TherapyScheduleExportData)]
+    var algorithmSettings: [Stat.StateModel.AlgorithmSettingsGroup]?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if !schedules.isEmpty {
+                scheduleGrid
+            }
+            if let algorithmSettings {
+                AlgorithmSettingsPDFContent(groups: algorithmSettings)
+            }
+        }
+    }
+
+    private var scheduleGrid: some View {
         Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 20) {
             ForEach(Array(stride(from: 0, to: schedules.count, by: 2)), id: \.self) { start in
                 GridRow(alignment: .top) {
@@ -183,7 +200,11 @@ struct TherapySettingsPDFContent: View {
             Text(schedules[index].title)
                 .font(.subheadline)
                 .fontWeight(.semibold)
-            TherapySchedulePDFContent(data: schedules[index].data, compact: true)
+            TherapySchedulePDFContent(
+                data: schedules[index].data,
+                compact: true,
+                dense: algorithmSettings != nil
+            )
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
