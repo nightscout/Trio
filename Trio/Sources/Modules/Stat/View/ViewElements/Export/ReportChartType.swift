@@ -3,6 +3,7 @@ import Foundation
 /// Every chart type that can be exported to PDF, across all Statistics categories.
 /// Used by the report builder and saved presets.
 enum ReportChartType: String, Codable, CaseIterable, Identifiable {
+    case summary
     case glucoseDistributionByTime
     case glucosePercentileByTime
     case glucosePercentileByDay
@@ -85,6 +86,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
 
     var category: ReportCategory {
         switch self {
+        case .summary:
+            return .summary
         case .glucoseDailyProfiles,
              .glucoseDistributionByDay,
              .glucoseDistributionByTime,
@@ -110,6 +113,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
     /// Same localized names as the Statistics chart pickers and settings screens.
     var displayName: String {
         switch self {
+        case .summary:
+            return String(localized: "One-Page Overview")
         case .glucoseDistributionByTime:
             return Stat.StateModel.GlucoseChartType.distributionByTime.displayName
         case .glucosePercentileByTime:
@@ -144,6 +149,7 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
 
 /// Export menu groups: the Statistics data types plus therapy settings.
 enum ReportCategory: Hashable, Identifiable {
+    case summary
     case glucose
     case meals
     case insulin
@@ -151,7 +157,7 @@ enum ReportCategory: Hashable, Identifiable {
     case therapySettings
 
     /// Export menu order, which is also the PDF page order.
-    static let exportOrder: [Self] = [.glucose, .meals, .insulin, .looping, .therapySettings]
+    static let exportOrder: [Self] = [.summary, .glucose, .meals, .insulin, .looping, .therapySettings]
 
     var id: Self { self }
 
@@ -159,6 +165,8 @@ enum ReportCategory: Hashable, Identifiable {
     /// its charts report.
     var displayName: String {
         switch self {
+        case .summary:
+            return String(localized: "Summary")
         case .glucose:
             return Stat.StateModel.StatisticViewType.glucose.displayName
         case .meals:

@@ -226,6 +226,138 @@ extension Stat.StateModel {
         }
     }
 
+    struct GlucoseRangePercentages {
+        let veryLow: Double
+        let low: Double
+        let target: Double
+        let high: Double
+        let veryHigh: Double
+        let tight: Double
+
+        init(values: [Int], tightLow: Int, tightHigh: Int) {
+            let count = Double(max(values.count, 1))
+            func share(_ predicate: (Int) -> Bool) -> Double { Double(values.filter(predicate).count) / count }
+            veryLow = share { $0 < 54 }
+            low = share { $0 >= 54 && $0 < 70 }
+            target = share { $0 >= 70 && $0 <= 180 }
+            high = share { $0 > 180 && $0 <= 250 }
+            veryHigh = share { $0 > 250 }
+            tight = share { $0 >= tightLow && $0 <= tightHigh }
+        }
+    }
+
+    struct HourlyBolus: Identifiable {
+        let hour: Int
+        let manual: Double
+        let smb: Double
+        var id: Int { hour }
+    }
+
+    struct SummaryExportData {
+        let glucose: [GlucoseStored]
+        let hourlyStats: [HourlyStats]
+        let ranges: GlucoseRangePercentages
+        let cgmActive: Double?
+        let loopActive: Double?
+        let averageTDD: Double?
+        let manualBolusPerDay: Double
+        let smbPerDay: Double
+        let externalBolusPerDay: Double
+        let manualBolusCountPerDay: Double
+        let bolusByHour: [HourlyBolus]
+        let basal: TherapyScheduleExportData
+        let insulinSensitivities: TherapyScheduleExportData
+        let carbRatios: TherapyScheduleExportData
+        let glucoseTargets: TherapyScheduleExportData
+    }
+
+    static func slotCoverage(of dates: [Date], from start: Date, to end: Date, slot: TimeInterval = 5 * 60) -> Double? {
+        let total = Int((end.timeIntervalSince(start) / slot).rounded(.up))
+        guard total > 0 else { return nil }
+        let filled = Set(dates.map { Int($0.timeIntervalSince(start) / slot) }.filter { $0 >= 0 && $0 < total })
+        return Double(filled.count) / Double(total)
+    }
+
+    func prepareSummaryExportData(for interval: StatsTimeInterval) async -> SummaryExportData {
+        let widened = StatsTimeIntervalWithToday(rawValue: interval.rawValue) ?? .month
+        let start = interval.periodStart
+        let end = Date()
+        let days = max(end.timeIntervalSince(start) / 86400, 1)
+        let calendar = Calendar.current
+
+        let ids = await fetchGlucose(for: widened)
+        let hourlyStats = await Self.computeHourlyStats(from: ids)
+        let glucose = await resolveGlucose(ids: ids)
+        let (values, readingDates) = await MainActor.run {
+            (glucose.map { Int($0.glucose) }, glucose.compactMap(\.date))
+        }
+
+        var loopDates: [Date] = []
+        do {
+            let (allLoopIds, failedLoopIds) = try await fetchLoopStatRecords(for: widened)
+            let failed = Set(failedLoopIds)
+            loopDates = await MainActor.run {
+                resolveLoopStatRecords(ids: allLoopIds.filter { !failed.contains($0) }).compactMap(\.start)
+            }
+        } catch {
+            debugPrint("\(DebuggingIdentifiers.failed) \(#function) error while fetching loop records: \(error)")
+        }
+
+        let bolusContext = CoreDataStack.shared.newTaskContext()
+        bolusContext.name = "StatStateModel.prepareSummaryExportData"
+        let bolusResults = try? await CoreDataStack.shared.fetchEntitiesAsync(
+            ofType: BolusStored.self,
+            onContext: bolusContext,
+            predicate: NSPredicate(format: "pumpEvent.timestamp >= %@", start as NSDate),
+            key: "pumpEvent.timestamp",
+            ascending: true,
+            batchSize: 100
+        )
+        let boluses: [(date: Date, amount: Double, isSMB: Bool, isExternal: Bool)] = await bolusContext.perform {
+            (bolusResults as? [BolusStored] ?? []).compactMap { bolus in
+                guard let date = bolus.pumpEvent?.timestamp else { return nil }
+                return (date, bolus.amount?.doubleValue ?? 0, bolus.isSMB, bolus.isExternal)
+            }
+        }
+        let manual = boluses.filter { !$0.isSMB && !$0.isExternal }
+        let smb = boluses.filter(\.isSMB)
+        let bolusByHour = (0 ..< 24).map { hour in
+            HourlyBolus(
+                hour: hour,
+                manual: manual.filter { calendar.component(.hour, from: $0.date) == hour }.map(\.amount).reduce(0, +) / days,
+                smb: smb.filter { calendar.component(.hour, from: $0.date) == hour }.map(\.amount).reduce(0, +) / days
+            )
+        }
+
+        let firstFullDay = calendar.startOfDay(for: start)
+        let today = calendar.startOfDay(for: end)
+        let tddAmounts = await MainActor.run {
+            dailyTDDStats.filter { $0.date > firstFullDay && $0.date < today && $0.amount > 0 }.map(\.amount)
+        }
+
+        return SummaryExportData(
+            glucose: glucose,
+            hourlyStats: hourlyStats,
+            ranges: GlucoseRangePercentages(
+                values: values,
+                tightLow: timeInRangeType.bottomThreshold,
+                tightHigh: timeInRangeType.topThreshold
+            ),
+            cgmActive: Self.slotCoverage(of: readingDates, from: start, to: end),
+            loopActive: Self.slotCoverage(of: loopDates, from: start, to: end),
+            averageTDD: tddAmounts.isEmpty ? nil : tddAmounts.reduce(0, +) / Double(tddAmounts.count),
+            manualBolusPerDay: manual.map(\.amount).reduce(0, +) / days,
+            smbPerDay: smb.map(\.amount).reduce(0, +) / days,
+            externalBolusPerDay: boluses.filter(\.isExternal).map(\.amount).reduce(0, +) / days,
+            manualBolusCountPerDay: Double(manual.count) / days,
+            bolusByHour: bolusByHour,
+            basal: prepareTherapyScheduleExportData(for: .basalRates),
+            insulinSensitivities: prepareTherapyScheduleExportData(for: .insulinSensitivities),
+            carbRatios: prepareTherapyScheduleExportData(for: .carbRatios),
+            glucoseTargets: prepareTherapyScheduleExportData(for: .glucoseTargets)
+        )
+    }
+
     /// One `Date` per calendar day from `start` through `end`, inclusive.
     private static func dayArray(from start: Date, to end: Date) -> [Date] {
         let calendar = Calendar.current

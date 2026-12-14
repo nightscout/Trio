@@ -306,6 +306,8 @@ struct StatExportMenuView: View {
     /// for ones not exportable yet.
     private func chartOptions(for category: ReportCategory) -> [(title: String, chart: ReportChartType?)] {
         switch category {
+        case .summary:
+            return [(ReportChartType.summary.displayName, .summary)]
         case .glucose:
             return Stat.StateModel.GlucoseChartType.allCases.map { ($0.displayName, ReportChartType($0)) }
                 + [(ReportChartType.glucoseDailyProfiles.displayName, .glucoseDailyProfiles)]
@@ -465,6 +467,18 @@ struct StatExportMenuView: View {
         }
 
         switch chartType {
+        case .summary:
+            let data = await state.prepareSummaryExportData(for: selectedRange)
+            return AnyView(page {
+                SummaryPDFContent(
+                    data: data,
+                    units: state.units,
+                    eA1cDisplayUnit: state.eA1cDisplayUnit,
+                    timeInRangeType: state.timeInRangeType,
+                    highLimit: state.highLimit
+                )
+            })
+
         case .glucoseDistributionByTime:
             let data = await state.prepareGlucoseDistributionExportData(for: widenedInterval)
             return AnyView(page {
