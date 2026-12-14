@@ -8,6 +8,7 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
     case glucosePercentileByDay
     case glucoseDistributionByDay
     case glucoseGlycemiaRiskIndex
+    case glucoseDailyProfiles
     case insulinTotalDailyDose
     case insulinBolusDistribution
     case loopingPerformance
@@ -64,7 +65,7 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
     /// Charts with one entry per day. Disabled for the single-day range, as on the
     /// Statistics screen (`StatRootView.intervalOptions`).
     var isPerDay: Bool {
-        self == .glucosePercentileByDay || self == .glucoseDistributionByDay
+        self == .glucosePercentileByDay || self == .glucoseDistributionByDay || self == .glucoseDailyProfiles
     }
 
     var therapySchedule: Stat.StateModel.TherapySchedule? {
@@ -84,7 +85,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
 
     var category: ReportCategory {
         switch self {
-        case .glucoseDistributionByDay,
+        case .glucoseDailyProfiles,
+             .glucoseDistributionByDay,
              .glucoseDistributionByTime,
              .glucoseGlycemiaRiskIndex,
              .glucosePercentileByDay,
@@ -118,6 +120,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
             return Stat.StateModel.GlucoseChartType.distributionByDay.displayName
         case .glucoseGlycemiaRiskIndex:
             return Stat.StateModel.GlucoseChartType.glycemiaRiskIndex.displayName
+        case .glucoseDailyProfiles:
+            return String(localized: "Daily Glucose Profiles")
         case .insulinTotalDailyDose:
             return Stat.StateModel.InsulinChartType.totalDailyDose.displayName
         case .insulinBolusDistribution:

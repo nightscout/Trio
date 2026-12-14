@@ -308,6 +308,7 @@ struct StatExportMenuView: View {
         switch category {
         case .glucose:
             return Stat.StateModel.GlucoseChartType.allCases.map { ($0.displayName, ReportChartType($0)) }
+                + [(ReportChartType.glucoseDailyProfiles.displayName, .glucoseDailyProfiles)]
         case .insulin:
             return Stat.StateModel.InsulinChartType.allCases.map { ($0.displayName, ReportChartType($0)) }
         case .looping:
@@ -370,6 +371,7 @@ struct StatExportMenuView: View {
 
     private enum ReportPage {
         case chart(ReportChartType)
+        case dailyGlucoseProfiles(weeks: [[Date]])
         case therapySettings([ReportChartType])
     }
 
@@ -380,8 +382,21 @@ struct StatExportMenuView: View {
             guard let schedule = chart.therapySchedule else { return false }
             return TherapySchedulePDFContent.fitsCompact(state.prepareTherapyScheduleExportData(for: schedule))
         }
-        guard combinesTherapy else { return charts.map { .chart($0) } }
-        return charts.filter { $0.category != .therapySettings }.map { .chart($0) } + [.therapySettings(therapy)]
+        let pages = charts.flatMap { chart -> [ReportPage] in
+            guard chart == .glucoseDailyProfiles else { return [.chart(chart)] }
+            let weeks = DailyGlucoseProfilesPDFChart.weeks(from: selectedRange.periodStart, to: Date())
+            return stride(from: 0, to: weeks.count, by: DailyGlucoseProfilesPDFChart.weeksPerPage).map { start in
+                .dailyGlucoseProfiles(weeks: Array(weeks[
+                    start ..<
+                        min(start + DailyGlucoseProfilesPDFChart.weeksPerPage, weeks.count)
+                ]))
+            }
+        }
+        guard combinesTherapy else { return pages }
+        return pages.filter {
+            if case let .chart(chart) = $0 { return chart.category != .therapySettings }
+            return true
+        } + [.therapySettings(therapy)]
     }
 
     /// Builds one PDF page for a report item.
@@ -401,6 +416,9 @@ struct StatExportMenuView: View {
         case let .chart(chart):
             chartType = chart
             chartTypeDisplayName = chart.displayName
+        case .dailyGlucoseProfiles:
+            chartType = .glucoseDailyProfiles
+            chartTypeDisplayName = chartType.displayName
         case let .therapySettings(charts):
             chartType = charts[0]
             chartTypeDisplayName = ListFormatter.localizedString(byJoining: charts.map(\.displayName))
@@ -423,6 +441,20 @@ struct StatExportMenuView: View {
                 pageCount: pageCount,
                 content: content
             )
+        }
+
+        if case let .dailyGlucoseProfiles(weeks) = item {
+            let profiles = await state.prepareDailyGlucoseProfilesExportData(for: selectedRange)
+            return AnyView(page {
+                DailyGlucoseProfilesPDFChart(
+                    weeks: weeks,
+                    profiles: profiles,
+                    periodStart: periodStart,
+                    periodEnd: periodEnd,
+                    units: state.units,
+                    timeInRangeType: state.timeInRangeType
+                )
+            })
         }
 
         if case let .therapySettings(charts) = item {
@@ -482,6 +514,9 @@ struct StatExportMenuView: View {
                     selectedInterval: selectedRange
                 )
             })
+
+        case .glucoseDailyProfiles:
+            return AnyView(page { EmptyView() })
 
         case .glucoseGlycemiaRiskIndex:
             let data = await state.prepareGRIExportData(for: widenedInterval)

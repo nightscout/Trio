@@ -93,6 +93,61 @@ extension Stat.StateModel {
         return GlucoseDistributionByDayExportData(dailyStats: dailyStats)
     }
 
+    struct DailyGlucosePoint: Identifiable {
+        let secondsOfDay: Double
+        let value: Double
+        var id: Double { secondsOfDay }
+    }
+
+    struct DailyGlucoseProfile {
+        let segments: [[DailyGlucosePoint]]
+    }
+
+    func prepareDailyGlucoseProfilesExportData(for interval: StatsTimeInterval) async -> [Date: DailyGlucoseProfile] {
+        let widened = StatsTimeIntervalWithToday(rawValue: interval.rawValue) ?? .month
+        let ids = await fetchGlucose(for: widened)
+        let readings = await MainActor.run {
+            resolveGlucose(ids: ids).compactMap { reading -> (date: Date, value: Double)? in
+                guard let date = reading.date else { return nil }
+                return (date, Double(reading.glucose))
+            }
+        }
+        return Self.dailyProfiles(from: readings)
+    }
+
+    static func dailyProfiles(
+        from readings: [(date: Date, value: Double)],
+        calendar: Calendar = .current
+    ) -> [Date: DailyGlucoseProfile] {
+        let bucket: Double = 5 * 60
+        let maxGap: Double = 20 * 60
+
+        return Dictionary(grouping: readings) { calendar.startOfDay(for: $0.date) }
+            .mapValues { dayReadings in
+                guard let dayStart = dayReadings.first.map({ calendar.startOfDay(for: $0.date) }) else {
+                    return DailyGlucoseProfile(segments: [])
+                }
+                let buckets = Dictionary(grouping: dayReadings) { floor($0.date.timeIntervalSince(dayStart) / bucket) }
+                let points = buckets.map { key, values in
+                    DailyGlucosePoint(
+                        secondsOfDay: key * bucket + bucket / 2,
+                        value: values.map(\.value).reduce(0, +) / Double(values.count)
+                    )
+                }
+                .sorted { $0.secondsOfDay < $1.secondsOfDay }
+
+                var segments: [[DailyGlucosePoint]] = []
+                for point in points {
+                    if let last = segments.last?.last, point.secondsOfDay - last.secondsOfDay <= maxGap {
+                        segments[segments.count - 1].append(point)
+                    } else {
+                        segments.append([point])
+                    }
+                }
+                return DailyGlucoseProfile(segments: segments)
+            }
+    }
+
     /// Glycemia Risk Index PDF data.
     struct GRIExportData {
         let result: GRICalculator.Result?
