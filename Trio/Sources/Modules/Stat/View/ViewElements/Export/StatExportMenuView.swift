@@ -9,7 +9,7 @@ struct StatExportMenuView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppState.self) private var appState
 
-    @State private var selectedRange: Stat.StateModel.StatsTimeInterval = .month
+    @State private var selectedRange: Stat.StateModel.StatsTimeInterval = .twoWeeks
 
     /// Last patient name used, to prefill the export prompt.
     @State private var patientName: String = ""
@@ -187,11 +187,11 @@ struct StatExportMenuView: View {
 
     // MARK: - Range
 
-    /// Same D / W / M / 3 M picker as the Statistics screen.
+    /// Same range picker as the Statistics screen.
     private var rangeSection: some View {
         Section(header: Text("Range")) {
             Picker("Range", selection: $selectedRange) {
-                ForEach(Stat.StateModel.StatsTimeInterval.allCases.filter { $0 != .twoWeeks }) { interval in
+                ForEach(Stat.StateModel.StatsTimeInterval.allCases) { interval in
                     Text(interval.displayName).tag(interval)
                 }
             }
