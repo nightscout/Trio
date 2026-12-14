@@ -842,7 +842,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vytvářejte události s hodnotami glykémie, aby bylo možné je zobrazit na Apple Watch a v systému CarPlay."
+            "value" : "Vytváření událostí s hodnotami glykémie, aby je bylo možné zobrazit na Apple Watch a v systému CarPlay"
           }
         },
         "da" : {
@@ -1117,8 +1117,8 @@
         },
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Camera is used to scan the code on your Dexcom sensor packaging."
+            "state" : "translated",
+            "value" : "Fotoaparát slouží k naskenování kódu na obalu senzoru Dexcom."
           }
         },
         "da" : {
@@ -1129,8 +1129,8 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Camera is used to scan the code on your Dexcom sensor packaging."
+            "state" : "translated",
+            "value" : "Die Kamera wird verwendet, um den Code auf der Dexcom-Sensorverpackung zu scannen."
           }
         },
         "en" : {
@@ -1183,8 +1183,8 @@
         },
         "pl" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Camera is used to scan the code on your Dexcom sensor packaging."
+            "state" : "translated",
+            "value" : "Aparat służy do zeskanowania kodu znajdującego się na opakowaniu sensora Dexcom."
           }
         },
         "pt-PT" : {
@@ -1231,14 +1231,14 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Camera is used to scan the code on your Dexcom sensor packaging."
+            "state" : "translated",
+            "value" : "相机用于扫描您的 Dexcom 传感器包装上的代码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Camera is used to scan the code on your Dexcom sensor packaging."
+            "state" : "translated",
+            "value" : "相機用於掃描 Dexcom 感測器包裝上的代碼。"
           }
         }
       }
@@ -1393,7 +1393,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro autorizovaný přístup k bolusu"
+            "value" : "Pro ověření oprávnění k podání bolusu"
           }
         },
         "da" : {
