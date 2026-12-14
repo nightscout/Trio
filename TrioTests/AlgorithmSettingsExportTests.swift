@@ -4,7 +4,10 @@ import Testing
 @testable import Trio
 
 @Suite("Algorithm settings export") struct AlgorithmSettingsExportTests {
-    private func groups(_ configure: (inout Preferences) -> Void = { _ in }, dia: Decimal = 10) -> [Stat.StateModel.AlgorithmSettingsGroup] {
+    private func groups(
+        dia: Decimal = 10,
+        _ configure: (inout Preferences) -> Void = { _ in }
+    ) -> [Stat.StateModel.AlgorithmSettingsGroup] {
         var preferences = Preferences()
         configure(&preferences)
         return Stat.StateModel.algorithmSettingsGroups(preferences: preferences, insulinActionCurve: dia, units: .mgdL)
@@ -28,14 +31,20 @@ import Testing
     }
 
     @Test("Dynamic ISF shows the factor for the selected formula") func dynamic() {
-        let sigmoid = groups { $0.useNewFormula = true; $0.sigmoid = true }
+        let sigmoid = groups {
+            $0.useNewFormula = true
+            $0.sigmoid = true
+        }
         #expect(labels(sigmoid, at: 2).contains("Sigmoid Adjustment Factor"))
         let logarithmic = groups { $0.useNewFormula = true }
         #expect(labels(logarithmic, at: 2).contains("Adjustment Factor (AF)"))
     }
 
     @Test("Additionals list only settings changed from default") func additionals() throws {
-        let result = groups({ $0.smbDeliveryRatio = 0.6; $0.useCustomPeakTime = true }, dia: 8)
+        let result = groups(dia: 8) {
+            $0.smbDeliveryRatio = 0.6
+            $0.useCustomPeakTime = true
+        }
         let additionals = try #require(result.last)
         #expect(result.count == 5)
         #expect(additionals.rows.map(\.label) == ["Duration of Insulin Action", "Use Custom Peak Time", "SMB Delivery Ratio"])
