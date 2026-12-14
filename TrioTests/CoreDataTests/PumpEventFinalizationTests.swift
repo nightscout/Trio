@@ -172,6 +172,40 @@ import Testing
         #expect(abs(programmed - 5.0) < 0.0001, "Programmed amount must survive finalization")
     }
 
+    @Test("An interrupted bolus keeps the amount the pump reports, off the bolus increment")
+    func testInterruptedBolusKeepsItsOwnAmount() async throws {
+        let date = Date().addingTimeInterval(-5.minutes.timeInterval)
+
+        // A pump takes a bolus in whole increments but stops where the
+        // occlusion stopped it, so what it delivered is not on that grid.
+        try await storage.storePumpEvents(
+            [bolusEvent(date: date, units: 1.5, syncIdentifier: "bolus-cut", isMutable: true)],
+            replacePendingEvents: false
+        )
+        try await storage.storePumpEvents(
+            [bolusEvent(date: date, units: 1.5, deliveredUnits: 1.48, syncIdentifier: "bolus-cut", isMutable: false)],
+            replacePendingEvents: false
+        )
+
+        let row = try await fetchAllEvents().first
+        #expect(row?.bolus?.amount as? Decimal == 1.48, "The amount must be what the pump delivered")
+        #expect(row?.bolus?.programmedAmount as? Decimal == 1.5, "The programmed amount is what was asked for")
+    }
+
+    @Test("A bolus stored in one pass keeps the amount the pump reports")
+    func testFirstPassKeepsItsOwnAmount() async throws {
+        let date = Date().addingTimeInterval(-5.minutes.timeInterval)
+
+        try await storage.storePumpEvents(
+            [bolusEvent(date: date, units: 1.5, deliveredUnits: 1.48, syncIdentifier: "bolus-once", isMutable: false)],
+            replacePendingEvents: false
+        )
+
+        let row = try await fetchAllEvents().first
+        #expect(row?.bolus?.amount as? Decimal == 1.48, "The amount must be what the pump delivered")
+        #expect(row?.bolus?.programmedAmount as? Decimal == 1.5, "The programmed amount is what was asked for")
+    }
+
     @Test("Finalizing an uploaded bolus with changed delivery resets the NS upload flag") func testChangedFinalizationResetsNSFlag(
     ) async throws {
         let date = Date().addingTimeInterval(-5.minutes.timeInterval)

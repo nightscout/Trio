@@ -43,11 +43,6 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
     typealias PumpEvent = PumpEventStored.EventType
     typealias TempType = PumpEventStored.TempType
 
-    private func roundDose(_ dose: Double, toIncrement increment: Double) -> Decimal {
-        let roundedValue = (dose / increment).rounded() * increment
-        return Decimal(roundedValue)
-    }
-
     /// Dose-time snapshot of the active insulin model; never revised on finalization.
     private func applyInsulinSnapshot(to event: PumpEventStored, insulinType: InsulinType?) {
         let preferences = settings.preferences
@@ -146,14 +141,8 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                     }
                     let newBolusEntry = BolusStored(context: context)
                     newBolusEntry.pumpEvent = newPumpEvent
-                    newBolusEntry.amount = NSDecimalNumber(decimal: self.roundDose(
-                        dose.unitsInDeliverableIncrements,
-                        toIncrement: Double(self.settings.preferences.bolusIncrement)
-                    ))
-                    newBolusEntry.programmedAmount = NSDecimalNumber(decimal: self.roundDose(
-                        dose.programmedUnits,
-                        toIncrement: Double(self.settings.preferences.bolusIncrement)
-                    ))
+                    newBolusEntry.amount = NSDecimalNumber(decimal: Decimal(dose.unitsInDeliverableIncrements))
+                    newBolusEntry.programmedAmount = NSDecimalNumber(decimal: Decimal(dose.programmedUnits))
                     newBolusEntry.isExternal = dose.manuallyEntered
                     newBolusEntry.isProgrammedByPumpUI = dose.wasProgrammedByPumpUI
                     newBolusEntry.isSMB = dose.automatic ?? true
@@ -251,9 +240,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             guard let bolus = event.bolus else { return }
             let previousAmount = bolus.amount
             let previousProgrammedByPumpUI = bolus.isProgrammedByPumpUI
-            let finalAmount = dose.deliveredUnits.map {
-                self.roundDose($0, toIncrement: Double(settings.preferences.bolusIncrement))
-            }
+            let finalAmount = dose.deliveredUnits.map { Decimal($0) }
             if let finalAmount = finalAmount {
                 bolus.amount = finalAmount as NSDecimalNumber
             }
