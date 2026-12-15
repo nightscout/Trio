@@ -2,8 +2,35 @@ import CoreData
 import SwiftUI
 
 extension History.RootView {
+    /// CGM readings dated past the tolerance; these stall the loop until removed.
+    var futureGlucoseCount: Int {
+        let cutoff = Date().addingTimeInterval(History.StateModel.futureGlucoseTolerance)
+        return glucoseStored.filter { ($0.date ?? .distantPast) > cutoff }.count
+    }
+
     var glucoseList: some View {
         List {
+            if futureGlucoseCount > 0 {
+                Section {
+                    Button(role: .destructive) {
+                        showFutureGlucoseDeletion = true
+                    } label: {
+                        Label(
+                            String(
+                                localized: "Remove \(futureGlucoseCount) future-dated readings",
+                                comment: "Button to delete glucose readings dated in the future"
+                            ),
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                    }
+                } footer: {
+                    Text(
+                        "These readings have timestamps in the future and block new CGM data from being stored.",
+                        comment: "Explains why future-dated glucose readings should be removed"
+                    )
+                }
+            }
+
             HStack {
                 Text("Values")
                 Spacer()

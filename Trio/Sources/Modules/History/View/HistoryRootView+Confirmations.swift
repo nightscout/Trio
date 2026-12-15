@@ -34,6 +34,19 @@ extension History.RootView {
                     }
                 ]
             )
+            .glassActionSheet(
+                "Remove Future Readings?",
+                message: Text(
+                    "All glucose readings dated in the future are deleted here and in Nightscout and Apple Health.",
+                    comment: "Confirmation message for deleting future-dated glucose"
+                ),
+                isPresented: $showFutureGlucoseDeletion,
+                actions: [
+                    GlassSheetAction("Remove", role: .destructive) {
+                        state.invokeFutureGlucoseDeletionTask()
+                    }
+                ]
+            )
             .alert("Error", isPresented: $showErrorAlert) {
                 Button("OK", role: .cancel) {}
             } message: {

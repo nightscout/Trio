@@ -12,6 +12,7 @@ extension History {
         @State var showErrorAlert: Bool = false
         @State var errorMessage: String = ""
         @State var showFutureEntries: Bool = false // default to hide future entries
+        @State var showFutureGlucoseDeletion: Bool = false
         @State var showManualGlucose: Bool = false
         @State var isAmountUnconfirmed: Bool = true
         @State var showTreatmentTypeFilter = false

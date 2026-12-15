@@ -10,6 +10,39 @@ extension History.StateModel {
         }
     }
 
+    /// Readings dated further ahead than this are treated as corrupt (e.g. misparsed backfill).
+    static let futureGlucoseTolerance: TimeInterval = 5 * 60
+
+    /// Deletes every glucose reading dated in the future, including its Nightscout and Apple Health copies.
+    /// A future-dated reading blocks new CGM data, because the newest reading sets the sync date.
+    func invokeFutureGlucoseDeletionTask() {
+        Task {
+            let ids = await futureGlucoseObjectIDs()
+            for id in ids {
+                await deleteGlucose(id)
+            }
+            debug(.treatments, "Deleted \(ids.count) future-dated glucose readings")
+        }
+    }
+
+    private func futureGlucoseObjectIDs() async -> [NSManagedObjectID] {
+        let context = CoreDataStack.shared.newTaskContext()
+        context.name = "futureGlucose"
+        let cutoff = Date().addingTimeInterval(Self.futureGlucoseTolerance)
+
+        return await context.perform {
+            let request = NSFetchRequest<NSManagedObjectID>(entityName: "GlucoseStored")
+            request.resultType = .managedObjectIDResultType
+            request.predicate = NSPredicate(format: "date > %@", cutoff as NSDate)
+            do {
+                return try context.fetch(request)
+            } catch {
+                warning(.treatments, "Fetching future-dated glucose failed", error: error)
+                return []
+            }
+        }
+    }
+
     func deleteGlucose(_ treatmentObjectID: NSManagedObjectID) async {
         // Delete from Apple Health/Tidepool
         await deleteGlucoseFromServices(treatmentObjectID)
