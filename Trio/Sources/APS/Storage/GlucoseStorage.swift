@@ -357,7 +357,8 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         // Only CGM readings; a manual entry would filter out the next CGM reading
         fr.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             NSPredicate.predicateForOneDayAgo,
-            NSPredicate.cgmGlucose
+            NSPredicate.cgmGlucose,
+            NSPredicate.glucoseNotInFuture
         ])
         fr.propertiesToFetch = ["date"]
         fr.fetchLimit = 1
@@ -389,7 +390,8 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         // CGM plugins drop readings older than this, so manual entries must not count
         fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             NSPredicate.predicateForOneDayAgo,
-            NSPredicate.cgmGlucose
+            NSPredicate.cgmGlucose,
+            NSPredicate.glucoseNotInFuture
         ])
         fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \GlucoseStored.date, ascending: false)]
         fetchRequest.fetchLimit = 1
@@ -428,7 +430,10 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     }
 
     func fetchLatestGlucose(context: NSManagedObjectContext) throws -> GlucoseStored? {
-        let predicate = NSPredicate.predicateFor20MinAgo
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate.predicateFor20MinAgo,
+            NSPredicate.glucoseNotInFuture
+        ])
         return (try CoreDataStack.shared.fetchEntities(
             ofType: GlucoseStored.self,
             onContext: context,
@@ -451,7 +456,10 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         let results = try await CoreDataStack.shared.fetchEntitiesAsync(
             ofType: GlucoseStored.self,
             onContext: context,
-            predicate: NSPredicate(format: "date >= %@", cutoff as NSDate),
+            predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "date >= %@", cutoff as NSDate),
+                NSPredicate.glucoseNotInFuture
+            ]),
             key: "date",
             ascending: false,
             batchSize: 48

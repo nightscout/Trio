@@ -309,6 +309,9 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     }
 
     private func glucoseStoreAndHeartDecision(syncDate: Date, glucose: [BloodGlucose]) async throws {
+        // Every CGM reading enters here; drop future-dated ones before anything uses them
+        let glucose = glucose.droppingFutureReadings(source: "CGM")
+
         // calibration add if required only for sensor
         let newGlucose = overcalibrate(entries: glucose.filter { $0.sgv != nil })
 

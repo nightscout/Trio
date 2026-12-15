@@ -48,3 +48,15 @@ extension BloodGlucose.Direction {
         }
     }
 }
+
+extension Array where Element == BloodGlucose {
+    /// Drops readings dated in the future, e.g. from a misparsed CGM backfill.
+    /// A stored future reading would become the sync date and block all new CGM data.
+    func droppingFutureReadings(source: String) -> [BloodGlucose] {
+        let limit = Date.glucoseFutureLimit
+        let dropped = filter { $0.dateString > limit }
+        guard dropped.isNotEmpty else { return self }
+        warning(.cgm, "\(source): dropped \(dropped.count) future-dated glucose readings: \(dropped.map(\.dateString))")
+        return filter { $0.dateString <= limit }
+    }
+}

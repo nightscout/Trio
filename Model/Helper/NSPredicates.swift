@@ -22,6 +22,11 @@ extension Date {
         Calendar.current.date(byAdding: .minute, value: -30, to: Date())!
     }
 
+    /// Glucose dated after this is treated as corrupt. The 5-minute margin allows for clock drift.
+    static var glucoseFutureLimit: Date {
+        Date().addingTimeInterval(5 * 60)
+    }
+
     static var twentyMinutesAgo: Date {
         Calendar.current.date(byAdding: .minute, value: -20, to: Date())!
     }
@@ -58,6 +63,11 @@ extension NSPredicate {
 
     /// GlucoseStored rows from a sensor, excluding manual entries.
     static let cgmGlucose = NSPredicate(format: "isManual == NO")
+
+    /// Excludes GlucoseStored rows dated in the future, so a corrupt reading can't become the latest one.
+    static var glucoseNotInFuture: NSPredicate {
+        NSPredicate(format: "date <= %@", Date.glucoseFutureLimit as NSDate)
+    }
 
     static var predicateForOneDayAgoInMinutes: NSPredicate {
         let date = Date.oneDayAgoInMinutes
