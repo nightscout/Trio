@@ -59,6 +59,22 @@ final class CriticalAlertAlarmScheduler {
         #endif
     }
 
+    /// The text of the AlarmKit alarm for an alert: the alert's notification title and body, as
+    /// `TrioUserNotificationAlertScheduler` sends them. AlarmKit's alert has a title and no body, so
+    /// the title alone left the alarm saying only what kind of alert it is ("Pump Alarm") and not
+    /// what is wrong ("Occlusion"), which a device puts in the body.
+    nonisolated static func alarmTitle(for content: Alert.Content) -> String {
+        let title = content.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = content.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if body.isEmpty || body == title {
+            return content.title
+        }
+        if title.isEmpty {
+            return content.body
+        }
+        return "\(content.title)\n\(content.body)"
+    }
+
     /// AlarmKit fixed alarms ring at a future wall-clock moment; a now/past
     /// date schedules silently and never fires, so nudge it a couple seconds ahead.
     private static let immediateFireDelay: TimeInterval = 2
@@ -79,7 +95,7 @@ final class CriticalAlertAlarmScheduler {
             )
             let presentation = AlarmPresentation(
                 alert: AlarmPresentation.Alert(
-                    title: LocalizedStringResource(stringLiteral: alert.backgroundContent.title),
+                    title: LocalizedStringResource(stringLiteral: Self.alarmTitle(for: alert.backgroundContent)),
                     stopButton: stopButton
                 )
             )
