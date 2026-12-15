@@ -140,9 +140,7 @@ extension NightscoutConfig {
                 backfilling = true
             }
 
-            // Nightscout may still hold future-dated readings uploaded before they were rejected locally
             let glucose = await nightscoutManager.fetchGlucose(since: Date().addingTimeInterval(-1.days.timeInterval))
-                .droppingFutureReadings(source: "Nightscout backfill")
 
             if glucose.isNotEmpty {
                 do {

@@ -243,18 +243,28 @@ import Testing
         #expect(backfilled?.count == 1, "Backfilled CGM reading near a manual entry should be stored")
     }
 
-    @Test("Future-dated readings are dropped at ingest") func testDroppingFutureReadings() {
-        // Given a valid reading, one within clock-drift tolerance, and one years ahead as a misparsed backfill produces
+    @Test("Future-dated glucose is not stored") func testFutureGlucoseIsDropped() async throws {
+        // Given a valid reading, one within clock-drift tolerance, and two years ahead as a misparsed backfill produces
         let now = Date()
-        let readings = [
-            BloodGlucose(direction: .flat, date: 800, dateString: now, glucose: 121),
+        let future = now.addingTimeInterval(3 * 365 * 24 * 3600)
+        try await storage.storeGlucose([
+            BloodGlucose(direction: .flat, date: 800, dateString: now.addingTimeInterval(-60), glucose: 121),
             BloodGlucose(direction: .flat, date: 801, dateString: now.addingTimeInterval(60), glucose: 122),
-            BloodGlucose(direction: .flat, date: 802, dateString: now.addingTimeInterval(3 * 365 * 24 * 3600), glucose: 400)
-        ]
+            BloodGlucose(direction: .flat, date: 802, dateString: future, glucose: 400)
+        ])
+        try await storage.backfillGlucose([
+            BloodGlucose(direction: .flat, date: 803, dateString: future.addingTimeInterval(300), glucose: 400)
+        ])
 
-        // Then only the future-dated reading is dropped
-        let kept = readings.droppingFutureReadings(source: "test")
-        #expect(kept.map(\.glucose) == [121, 122])
+        // Then only the future-dated readings are dropped
+        let stored = try await coreDataStack.fetchEntitiesAsync(
+            ofType: GlucoseStored.self,
+            onContext: testContext,
+            predicate: NSPredicate(format: "glucose IN %@", [121, 122, 400]),
+            key: "date",
+            ascending: true
+        ) as? [GlucoseStored]
+        #expect(stored?.map(\.glucose) == [121, 122], "Future-dated readings should be dropped")
     }
 
     @Test("A stored future reading does not block new CGM data") func testStoredFutureGlucoseIsIgnored() async throws {
