@@ -4,23 +4,43 @@ import Testing
 @testable import Trio
 
 @Suite("Summary export") struct SummaryExportTests {
-    @Test("Range shares use consensus boundaries") func rangeBoundaries() {
-        let ranges = Stat.StateModel.GlucoseRangePercentages(
-            values: [53, 54, 69, 70, 140, 180, 181, 250, 251, 141],
-            tightLow: 70,
-            tightHigh: 140
+    private func consensusRanges(_ values: [Int]) -> GlucoseDailyDistributionStats {
+        let date = Date()
+        return GlucoseDailyDistributionStats.compute(
+            date: date,
+            readings: values.map { GlucoseReading(value: $0, date: date) },
+            lowLimit: 70,
+            highLimit: 180,
+            timeInRangeType: .timeInTightRange
         )
-        #expect(ranges.veryLow == 0.1)
-        #expect(ranges.low == 0.2)
-        #expect(ranges.target == 0.4)
-        #expect(ranges.high == 0.2)
-        #expect(ranges.veryHigh == 0.1)
-        #expect(ranges.tight == 0.2)
+    }
+
+    @Test("Range shares use consensus boundaries") func rangeBoundaries() {
+        let ranges = consensusRanges([53, 54, 69, 70, 140, 180, 181, 250, 251, 141])
+        #expect(abs(ranges.veryLowPct - 10) < 0.000001)
+        #expect(abs(ranges.lowPct - 20) < 0.000001)
+        #expect(abs(ranges.inRangePct - 40) < 0.000001)
+        #expect(abs(ranges.highPct - 20) < 0.000001)
+        #expect(abs(ranges.veryHighPct - 10) < 0.000001)
+        #expect(abs(ranges.inSmallRangePct - 20) < 0.000001)
+    }
+
+    @Test("Consensus low limit applies with extended tight range") func extendedTightRange() {
+        let date = Date()
+        let ranges = GlucoseDailyDistributionStats.compute(
+            date: date,
+            readings: [GlucoseReading(value: 65, date: date)],
+            lowLimit: 70,
+            highLimit: 180,
+            timeInRangeType: .timeInNormoglycemia
+        )
+        #expect(ranges.lowPct == 100)
+        #expect(ranges.inRangePct == 0)
+        #expect(ranges.inSmallRangePct == 100)
     }
 
     @Test("Empty readings give zero shares") func emptyRanges() {
-        let ranges = Stat.StateModel.GlucoseRangePercentages(values: [], tightLow: 70, tightHigh: 140)
-        #expect(ranges.target == 0)
+        #expect(consensusRanges([]).inRangePct == 0)
     }
 
     @Test("Coverage counts filled 5-minute slots once") func coverage() throws {

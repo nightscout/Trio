@@ -89,11 +89,11 @@ struct SummaryPDFContent: View {
 
     private var rangeBars: some View {
         let rows: [(String, Double, Color)] = [
-            ("> \(250.formatted(for: units))", data.ranges.veryHigh, Color.orange),
-            ("\(181.formatted(for: units))–\(250.formatted(for: units))", data.ranges.high, Color.yellow),
-            ("\(70.formatted(for: units))–\(180.formatted(for: units))", data.ranges.target, Color.green),
-            ("\(54.formatted(for: units))–\(69.formatted(for: units))", data.ranges.low, Color.red.opacity(0.7)),
-            ("< \(54.formatted(for: units))", data.ranges.veryLow, Color.red)
+            ("> \(250.formatted(for: units))", data.ranges.veryHighPct / 100, Color.orange),
+            ("\(181.formatted(for: units))–\(250.formatted(for: units))", data.ranges.highPct / 100, Color.yellow),
+            ("\(70.formatted(for: units))–\(180.formatted(for: units))", data.ranges.inRangePct / 100, Color.green),
+            ("\(54.formatted(for: units))–\(69.formatted(for: units))", data.ranges.lowPct / 100, Color.red.opacity(0.7)),
+            ("< \(54.formatted(for: units))", data.ranges.veryLowPct / 100, Color.red)
         ]
 
         return VStack(alignment: .leading, spacing: 3) {
@@ -103,7 +103,7 @@ struct SummaryPDFContent: View {
             Divider()
             rangeBar(
                 "\(timeInRangeType.bottomThreshold.formatted(for: units))–\(timeInRangeType.topThreshold.formatted(for: units))",
-                data.ranges.tight,
+                data.ranges.inSmallRangePct / 100,
                 Color.green.opacity(0.6)
             )
         }

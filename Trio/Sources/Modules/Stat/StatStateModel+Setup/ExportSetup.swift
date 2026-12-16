@@ -226,26 +226,6 @@ extension Stat.StateModel {
         }
     }
 
-    struct GlucoseRangePercentages {
-        let veryLow: Double
-        let low: Double
-        let target: Double
-        let high: Double
-        let veryHigh: Double
-        let tight: Double
-
-        init(values: [Int], tightLow: Int, tightHigh: Int) {
-            let count = Double(max(values.count, 1))
-            func share(_ predicate: (Int) -> Bool) -> Double { Double(values.filter(predicate).count) / count }
-            veryLow = share { $0 < 54 }
-            low = share { $0 >= 54 && $0 < 70 }
-            target = share { $0 >= 70 && $0 <= 180 }
-            high = share { $0 > 180 && $0 <= 250 }
-            veryHigh = share { $0 > 250 }
-            tight = share { $0 >= tightLow && $0 <= tightHigh }
-        }
-    }
-
     struct HourlyBolus: Identifiable {
         let hour: Int
         let manual: Double
@@ -256,7 +236,7 @@ extension Stat.StateModel {
     struct SummaryExportData {
         let glucose: [GlucoseStored]
         let hourlyStats: [HourlyStats]
-        let ranges: GlucoseRangePercentages
+        let ranges: GlucoseDailyDistributionStats
         let cgmActive: Double?
         let loopActive: Double?
         let averageTDD: Double?
@@ -288,8 +268,8 @@ extension Stat.StateModel {
         let ids = await fetchGlucose(for: widened)
         let hourlyStats = await Self.computeHourlyStats(from: ids)
         let glucose = await resolveGlucose(ids: ids)
-        let (values, readingDates) = await MainActor.run {
-            (glucose.map { Int($0.glucose) }, glucose.compactMap(\.date))
+        let readings = await MainActor.run {
+            glucose.compactMap { reading in reading.date.map { GlucoseReading(value: Int(reading.glucose), date: $0) } }
         }
 
         var loopDates: [Date] = []
@@ -321,12 +301,14 @@ extension Stat.StateModel {
         return SummaryExportData(
             glucose: glucose,
             hourlyStats: hourlyStats,
-            ranges: GlucoseRangePercentages(
-                values: values,
-                tightLow: timeInRangeType.bottomThreshold,
-                tightHigh: timeInRangeType.topThreshold
+            ranges: GlucoseDailyDistributionStats.compute(
+                date: start,
+                readings: readings,
+                lowLimit: 70,
+                highLimit: 180,
+                timeInRangeType: timeInRangeType
             ),
-            cgmActive: Self.slotCoverage(of: readingDates, from: start, to: end),
+            cgmActive: Self.slotCoverage(of: readings.map(\.date), from: start, to: end),
             loopActive: Self.slotCoverage(of: loopDates, from: start, to: end),
             averageTDD: tddAmounts.isEmpty ? nil : tddAmounts.reduce(0, +) / Double(tddAmounts.count),
             manualBolusPerDay: totals.manualBolus / days,
