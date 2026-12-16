@@ -303,30 +303,13 @@ extension Stat.StateModel {
             debugPrint("\(DebuggingIdentifiers.failed) \(#function) error while fetching loop records: \(error)")
         }
 
-        let bolusContext = CoreDataStack.shared.newTaskContext()
-        bolusContext.name = "StatStateModel.prepareSummaryExportData"
-        let bolusResults = try? await CoreDataStack.shared.fetchEntitiesAsync(
-            ofType: BolusStored.self,
-            onContext: bolusContext,
-            predicate: NSPredicate(format: "pumpEvent.timestamp >= %@", start as NSDate),
-            key: "pumpEvent.timestamp",
-            ascending: true,
-            batchSize: 100
-        )
-        let boluses: [(date: Date, amount: Double, isSMB: Bool, isExternal: Bool)] = await bolusContext.perform {
-            (bolusResults as? [BolusStored] ?? []).compactMap { bolus in
-                guard let date = bolus.pumpEvent?.timestamp else { return nil }
-                return (date, bolus.amount?.doubleValue ?? 0, bolus.isSMB, bolus.isExternal)
-            }
-        }
-        let manual = boluses.filter { !$0.isSMB && !$0.isExternal }
-        let smb = boluses.filter(\.isSMB)
+        let boluses = (try? await fetchBolusEntries(
+            predicate: NSPredicate(format: "pumpEvent.timestamp >= %@", start as NSDate)
+        )) ?? []
+        let totals = BolusStats(date: start, entries: boluses)
         let bolusByHour = (0 ..< 24).map { hour in
-            HourlyBolus(
-                hour: hour,
-                manual: manual.filter { calendar.component(.hour, from: $0.date) == hour }.map(\.amount).reduce(0, +) / days,
-                smb: smb.filter { calendar.component(.hour, from: $0.date) == hour }.map(\.amount).reduce(0, +) / days
-            )
+            let stats = BolusStats(date: start, entries: boluses.filter { calendar.component(.hour, from: $0.date) == hour })
+            return HourlyBolus(hour: hour, manual: stats.manualBolus / days, smb: stats.smb / days)
         }
 
         let firstFullDay = calendar.startOfDay(for: start)
@@ -346,10 +329,10 @@ extension Stat.StateModel {
             cgmActive: Self.slotCoverage(of: readingDates, from: start, to: end),
             loopActive: Self.slotCoverage(of: loopDates, from: start, to: end),
             averageTDD: tddAmounts.isEmpty ? nil : tddAmounts.reduce(0, +) / Double(tddAmounts.count),
-            manualBolusPerDay: manual.map(\.amount).reduce(0, +) / days,
-            smbPerDay: smb.map(\.amount).reduce(0, +) / days,
-            externalBolusPerDay: boluses.filter(\.isExternal).map(\.amount).reduce(0, +) / days,
-            manualBolusCountPerDay: Double(manual.count) / days,
+            manualBolusPerDay: totals.manualBolus / days,
+            smbPerDay: totals.smb / days,
+            externalBolusPerDay: totals.external / days,
+            manualBolusCountPerDay: Double(boluses.filter(\.isManual).count) / days,
             bolusByHour: bolusByHour,
             basal: prepareTherapyScheduleExportData(for: .basalRates),
             insulinSensitivities: prepareTherapyScheduleExportData(for: .insulinSensitivities),

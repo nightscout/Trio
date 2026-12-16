@@ -35,4 +35,17 @@ import Testing
         let start = Date()
         #expect(Stat.StateModel.slotCoverage(of: [start], from: start, to: start) == nil)
     }
+
+    @Test("Bolus split keeps manual, SMB and external apart") func bolusSplit() {
+        let date = Date()
+        let stats = BolusStats(date: date, entries: [
+            BolusEntry(date: date, amount: 2, isSMB: false, isExternal: false),
+            BolusEntry(date: date, amount: 0.5, isSMB: true, isExternal: false),
+            BolusEntry(date: date, amount: 0.3, isSMB: true, isExternal: false),
+            BolusEntry(date: date, amount: 1, isSMB: false, isExternal: true)
+        ])
+        #expect(stats.manualBolus == 2)
+        #expect(abs(stats.smb - 0.8) < 0.000001)
+        #expect(stats.external == 1)
+    }
 }
