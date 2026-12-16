@@ -144,7 +144,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\n\nKlepnutím na „Přidat“ pokračujte s vybraným množstvím."
+            "value" : "\n\nKlepnutím na „Přidat“ pokračuj s vybraným množstvím."
           }
         },
         "da" : {
@@ -282,7 +282,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\nMnožství překračuje váš limit pro maximální bolus! \nOpravdu chcete přidat "
+            "value" : "\nMnožství překračuje tvůj limit pro maximální bolus! \nOpravdu chceš přidat "
           }
         },
         "da" : {
@@ -420,7 +420,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\nNeplatné nastavení bazálu v Nightscoutu. \n\nImport byl přerušen. Zkontrolujte prosím nastavení bazálu ve svém profilu Nightscout!"
+            "value" : "\nNeplatné nastavení bazálu v Nightscoutu. \n\nImport byl přerušen. Zkontroluj prosím nastavení bazálu ve svém profilu Nightscout!"
           }
         },
         "da" : {
@@ -696,7 +696,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\nNyní si prosím důkladně zkontrolujte všechna nová nastavení: \n\n • DIA (Nastavení pumpy)\n • Bazální profil\n • Citlivost na inzulín\n • Sacharidové poměry\n • Cílové glykémie\n\n v Nastavení Trio -> Konfigurace.\n\nŠpatné nebo neplatné nastavení profilu by mohlo mít katastrofální následky."
+            "value" : "\nNyní si prosím důkladně zkontroluj všechna nová nastavení: \n\n • DIA (Nastavení pumpy)\n • Bazální profil\n • Citlivost na inzulín\n • Sacharidové poměry\n • Cílové glykémie\n\n v Nastavení Trio -> Konfigurace.\n\nŠpatné nebo neplatné nastavení profilu by mohlo mít katastrofální následky."
           }
         },
         "da" : {
@@ -834,7 +834,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\nNastavení byla importována, ale bazály se nepodařilo uložit do pumpy (nenalezena pumpa). Zkontrolujte nastavení bazálu a klepnutím na „Uložit do pumpy“ synchronizujte nové nastavení"
+            "value" : "\nNastavení byla importována, ale bazály se nepodařilo uložit do pumpy (nenalezena pumpa). Zkontroluj nastavení bazálu a klepnutím na „Uložit do pumpy“ synchronizuj nové nastavení"
           }
         },
         "da" : {
@@ -1230,7 +1230,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "  ◦ TBR vyšší než váš naplánovaný bazál zvýší IOB"
+            "value" : "  ◦ TBR vyšší než tvůj naplánovaný bazál zvýší IOB"
           }
         },
         "da" : {
@@ -1360,7 +1360,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "  ◦ TBR nižší než váš naplánovaný bazál sníží IOB"
+            "value" : "  ◦ TBR nižší než tvůj naplánovaný bazál sníží IOB"
           }
         },
         "da" : {
@@ -2024,7 +2024,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " Povolte aplikaci Trio zasílání oznámení. Mohou zahrnovat upozornění, zvuky a odznaky na ikoně."
+            "value" : " Povol aplikaci Trio zasílání oznámení. Mohou zahrnovat upozornění, zvuky a odznaky na ikoně."
           }
         },
         "da" : {
@@ -4141,7 +4141,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " J/h"
+            "value" : " j/h"
           }
         },
         "da" : {
@@ -5274,7 +5274,7 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "—"
           }
         },
@@ -10948,7 +10948,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inzulin %@"
+            "value" : "Inzulín %@"
           }
         },
         "da" : {
@@ -17798,7 +17798,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Vyšší číslo znamená, že jste citlivější (méně rezistentní) na inzulín"
+            "value" : "• Vyšší číslo znamená, že máš vyšší citlivost (nižší rezistenci) na inzulín"
           }
         },
         "da" : {
@@ -18058,7 +18058,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Nižší číslo znamená, že jste méně citliví (více rezistentní) na inzulín"
+            "value" : "• Nižší číslo znamená, že máš nižší citlivost (vyšší rezistenci) na inzulín"
           }
         },
         "da" : {
@@ -18318,7 +18318,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• ISF %1$@ %2$@/j znamená, že 1 j sníží vaši glykémii o %3$@ %4$@"
+            "value" : "• ISF %1$@ %2$@/j znamená, že 1 j sníží tvoji glykémii o %3$@ %4$@"
           }
         },
         "da" : {
@@ -20534,7 +20534,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Šířka písma: Vyberte si mezi standardním nebo rozšířeným rozestupem textu."
+            "value" : "• Šířka písma: Vyber si mezi standardním nebo rozšířeným rozestupem textu."
           }
         },
         "da" : {
@@ -24044,7 +24044,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Hlavní graf a graf léčby zobrazují světle šedou trendovou čáru pro vyhlazené hodnoty. Tečky glykémie vždy zobrazují vaše původní naměřené hodnoty z CGM."
+            "value" : "• Hlavní graf a graf léčby zobrazují světle šedou trendovou čáru pro vyhlazené hodnoty. Tečky glykémie vždy zobrazují tvoje původní naměřené hodnoty z CGM."
           }
         },
         "da" : {
@@ -26792,7 +26792,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 U a více"
+            "value" : "1 j a více"
           }
         },
         "da" : {
@@ -27319,7 +27319,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2. Přejděte dolů nebo do vyhledávacího pole v nastavení zadejte „Zdraví“ a vyberte aplikaci „Zdraví“."
+            "value" : "2. Přejdi dolů nebo do vyhledávacího pole v nastavení zadej „Zdraví“ a vyber aplikaci „Zdraví“."
           }
         },
         "da" : {
@@ -27711,7 +27711,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3. Klepněte na „Přístup k datům a zařízení“."
+            "value" : "3. Klepni na „Přístup k datům a zařízení“."
           }
         },
         "da" : {
@@ -27978,7 +27978,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4. V seznamu aplikací vyhledejte a vyberte „Trio“."
+            "value" : "4. V seznamu aplikací vyhledej a vyber „Trio“."
           }
         },
         "da" : {
@@ -28108,7 +28108,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "5. Ujistěte se, že je u požadovaných zdravotních metrik povolena možnost „Zápis dat“."
+            "value" : "5. Ujisti se, že je u požadovaných zdravotních metrik povolena možnost „Zápis dat“."
           }
         },
         "da" : {
@@ -32557,7 +32557,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil obsahuje bazální dávky, sacharidové poměry, citlivosti na inzulin a cílové glykémie. Trio vždy používá aktivní profil a úpravou terapeutických nastavení měníte aktivní profil."
+            "value" : "Profil obsahuje bazální dávky, sacharidové poměry, citlivosti na inzulín a cílové glykémie. Trio vždy používá aktivní profil a úpravou terapeutických nastavení měníte aktivní profil."
           }
         },
         "da" : {
@@ -32764,8 +32764,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "A profile named %@ already exists."
+            "state" : "translated",
+            "value" : "Профиль с именем %@ уже существует."
           }
         },
         "sv" : {
@@ -33944,8 +33944,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Above %@"
+            "state" : "translated",
+            "value" : "Выше %@"
           }
         },
         "sv" : {
@@ -34080,8 +34080,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Above %1$@ through %2$@"
+            "state" : "translated",
+            "value" : "От %1$@ до %2$@"
           }
         },
         "sv" : {
@@ -34342,8 +34342,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Acoustic"
+            "state" : "translated",
+            "value" : "Акустический"
           }
         },
         "sv" : {
@@ -34603,8 +34603,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Activate %@?"
+            "state" : "translated",
+            "value" : "Активировать %@?"
           }
         },
         "sv" : {
@@ -35124,8 +35124,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Activate Profile"
+            "state" : "translated",
+            "value" : "Активировать профиль"
           }
         },
         "sv" : {
@@ -35177,7 +35177,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Při aktivaci profilu se nejprve odešlou jeho bazální dávky do pumpy. Teprve když je pumpa přijme, začne Trio používat sacharidové poměry, citlivosti na inzulin a cílové glykémie tohoto profilu."
+            "value" : "Při aktivaci profilu se nejprve odešlou jeho bazální dávky do pumpy. Teprve když je pumpa přijme, začne Trio používat sacharidové poměry, citlivosti na inzulín a cílové glykémie tohoto profilu."
           }
         },
         "da" : {
@@ -35254,8 +35254,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Activating a profile sends its basal rates to the pump first. Only when the pump accepts them does Trio start using the profile's carb ratios, insulin sensitivities and glucose targets."
+            "state" : "translated",
+            "value" : "При активации профиля в помпу сначала отправляются базальные дозы. Только когда помпа их принимает, Trio начинает использовать соотношение углеводов профиля, чувствительность к инсулину и целевые уровни глюкозы."
           }
         },
         "sv" : {
@@ -36368,7 +36368,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přidejte CGM a pumpu pro aktivaci automatizovaného podávání inzulínu"
+            "value" : "Přidej CGM a pumpu pro aktivaci automatizovaného podávání inzulínu"
           }
         },
         "da" : {
@@ -36759,7 +36759,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přidejte a nastavte možnost bolusu pro rychle se vstřebávající jídla."
+            "value" : "Přidej a nastav možnost bolusu pro rychle se vstřebávající jídla."
           }
         },
         "da" : {
@@ -36889,7 +36889,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přidejte a nastavte možnost bolusu pro pomalu se vstřebávající jídla."
+            "value" : "Přidej a nastav možnost bolusu pro pomalu se vstřebávající jídla."
           }
         },
         "da" : {
@@ -39814,7 +39814,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chcete-li na ciferníku hodinek zobrazovat metriky Trio v reálném čase, přidejte si do svých kontaktů v iOS jeden nebo více kontaktů. Po výzvě nezapomeňte udělit aplikaci Trio plný přístup ke svým kontaktům."
+            "value" : "Chceš-li na ciferníku hodinek zobrazovat metriky Trio v reálném čase, přidej si do svých kontaktů v iOS jeden nebo více kontaktů. Po výzvě nezapomeň udělit aplikaci Trio plný přístup ke svým kontaktům."
           }
         },
         "da" : {
@@ -40334,7 +40334,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přidejte předvolbu nebo dočasný režim klepnutím na „Přidat dočasný režim +“ v pravém horním rohu obrazovky."
+            "value" : "Přidej předvolbu nebo dočasný režim klepnutím na „Přidat dočasný režim +“ v pravém horním rohu obrazovky."
           }
         },
         "da" : {
@@ -40464,7 +40464,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přidejte předvolbu nebo dočasný cíl klepnutím na „Přidat dočasný cíl +“ v pravém horním rohu obrazovky."
+            "value" : "Přidej předvolbu nebo dočasný cíl klepnutím na „Přidat dočasný cíl +“ v pravém horním rohu obrazovky."
           }
         },
         "da" : {
@@ -41383,7 +41383,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přidat k léčbě"
+            "value" : "Přidat do záznamů o léčbě"
           }
         },
         "da" : {
@@ -42171,7 +42171,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Navíc"
+            "value" : "Pokročilá nastavení"
           }
         },
         "da" : {
@@ -47460,6 +47460,7 @@
     },
     "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Logs are never sent automatically; sharing them remains a user-initiated flow." : {
       "comment" : "A description of the data that is collected and shared.",
+      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -47470,7 +47471,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Veškeré údaje o glykémii, inzulínu a sacharidech. Veškerá nastavení léčby (bazál, faktor citlivosti na inzulín – ISF, sacharidový poměr a cílové hodnoty glykémie). Vaše URL adresa Nightscoutu a API token. Vaše přihlašovací údaje k Tidepoolu. Tajné klíče pro vzdálené příkazy a klíče APNS. Údaje o poloze. Protokoly se nikdy neodesílají automaticky; jejich sdílení musí vždy zahájit uživatel."
+            "value" : "Veškeré údaje o glykémii, inzulínu a sacharidech. Veškerá nastavení léčby (bazál, faktor citlivosti na inzulín – ISF, sacharidový poměr a cílové hodnoty glykémie). Tvoje URL adresa Nightscoutu a API token. Tvoje přihlašovací údaje k Tidepoolu. Tajné klíče pro vzdálené příkazy a klíče APNS. Údaje o poloze. Protokoly se nikdy neodesílají automaticky; jejich sdílení musí vždy zahájit uživatel."
           }
         },
         "da" : {
@@ -47585,6 +47586,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有血糖、胰島素與碳水化合物資料。所有治療設定（基礎率、ISF、碳水比例、血糖目標）。你的 Nightscout URL 與 API 權杖。你的 Tidepool 認證資料。遠端指令密鑰與 APNS 金鑰。位置資料。記錄檔絕不會自動傳送；分享一律由使用者主動發起。"
+          }
+        }
+      }
+    },
+    "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically." : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle data om glukose, insulin og karbohydrater. Alle behandlingsinnstillinger (basalrate, insulinfølsomhetsfaktor, karbohydratforhold, glukosemål). Din Nightscout-URL og API-token. Dine påloggingsdetaljer for Tidepool. Sikkerhetsnøkler for fjernkommandoer og APNS-nøkler. Stedsinformasjon. Loggene dine sendes aldri automatisk."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All glucose, insulin, and carb data. All therapy settings (basal, ISF, carb ratio, glucose targets). Your Nightscout URL and API token. Your Tidepool credentials. Remote-command secrets and APNS keys. Location data. Your logs are never sent automatically."
           }
         }
       }
@@ -53707,7 +53838,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Montant"
+            "value" : "Quantité"
           }
         },
         "he" : {
@@ -56040,7 +56171,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verze aplikace, datum sestavení, větev a SHA commitu; informace, zda jde o sestavení z TestFlightu; identifikátor dodavatele (IDFV) poskytovaný společností Apple a UUID jednotlivé instalace; identifikátor hardwaru (např. iPhone15,2); platforma a verze iOS; model spárované pumpy (pokud je pumpa nastavena); typ a model spárovaného CGM (pokud je CGM nastaven); informace, zda jsou nastaveny Nightscout, Tidepool a Apple Zdraví (ano/ne – bez URL adres, tokenů a přihlašovacích údajů); a několik nastavení aplikace (jednotky, zapnutí/vypnutí uzavřené smyčky, Živá aktivita, integrace kalendáře). Součástí je také průběžný počet spuštění aplikace z ukončeného stavu. Kompletní údaje ve formátu JSON najdete v části Diagnostika aplikace → Co se odesílá."
+            "value" : "Verze aplikace, datum sestavení, větev a SHA commitu; informace, zda jde o sestavení z TestFlightu; identifikátor dodavatele (IDFV) poskytovaný společností Apple a UUID jednotlivé instalace; identifikátor hardwaru (např. iPhone15,2); platforma a verze iOS; model spárované pumpy (pokud je pumpa nastavena); typ a model spárovaného CGM (pokud je CGM nastaven); informace, zda jsou nastaveny Nightscout, Tidepool a Apple Zdraví (ano/ne – bez URL adres, tokenů a přihlašovacích údajů); a několik nastavení aplikace (jednotky, zapnutí/vypnutí uzavřené smyčky, Živá aktivita, integrace kalendáře). Součástí je také průběžný počet spuštění aplikace z ukončeného stavu. Kompletní údaje ve formátu JSON najdeš v části Diagnostika aplikace → Co se odesílá."
           }
         },
         "da" : {
@@ -57600,7 +57731,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opravdu chcete odstranit %@?"
+            "value" : "Opravdu chceš odstranit %@?"
           }
         },
         "da" : {
@@ -57731,7 +57862,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opravu chcete odstrantit tento CGM?"
+            "value" : "Opravdu chceš odstranit tento CGM?"
           }
         },
         "da" : {
@@ -58005,7 +58136,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jste si jistý?"
+            "value" : "Jsi si jistý?"
           }
         },
         "da" : {
@@ -62191,7 +62322,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autosens Minimum"
+            "value" : "Autosens Min"
           }
         },
         "da" : {
@@ -64822,7 +64953,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prům. glykemie:"
+            "value" : "Prům. glykémie:"
           }
         },
         "da" : {
@@ -72339,7 +72470,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluetooth vysílače"
+            "value" : "Vysílače Bluetooth"
           }
         },
         "da" : {
@@ -72736,7 +72867,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Množství bolusu v U"
+            "value" : "Množství bolusu v j"
           }
         },
         "da" : {
@@ -72867,7 +72998,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bolus zablokován: bolus o velikosti %1$@ U by překročil maximální IOB (%2$@ U). Aktuální IOB: %3$@ U."
+            "value" : "Bolus zablokován: bolus o velikosti %1$@ j by překročil maximální IOB (%2$@ j). Aktuální IOB: %3$@ j."
           }
         },
         "da" : {
@@ -74708,7 +74839,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inzulín v bolusu (U)"
+            "value" : "Inzulín v bolusu (j)"
           }
         },
         "da" : {
@@ -75499,7 +75630,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Funkce Bolus Snooze se aktivuje po podání bolusu k jídlu, aby smyčka bezprostředně po jídle nereagovala nastavením nízkého dočasného bazálu. Výchozí hodnota použitá v tomto příkladu je 2; při době účinku inzulinu DIA 3 hodiny bude působení této funkce postupně odeznívat během 1,5 hodiny (3DIA/2)."
+            "value" : "Funkce Bolus Snooze se aktivuje po podání bolusu k jídlu, aby smyčka bezprostředně po jídle nereagovala nastavením nízkého dočasného bazálu. Výchozí hodnota použitá v tomto příkladu je 2; při době účinku inzulínu DIA 3 hodiny bude působení této funkce postupně odeznívat během 1,5 hodiny (3DIA/2)."
           }
         },
         "da" : {
@@ -81181,7 +81312,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zadané sacharidy budou plně vstřebány po uplynutí počtu hodin specifikovaných jako Maximální doba vstřebávání jídla. Jídla s vysokým obsahem tuků a/nebo bílkovin mohou mít dlouhodobé účinky na hladinu glukózy. Aby model vstřebávání sacharidů mohl tyto pozdní účinky jídla zohlednit, lze nastavit delší Maximální dobu vstřebávání jídla než výchozích 6 hodin."
+            "value" : "Zadané sacharidy budou plně vstřebány po uplynutí počtu hodin specifikovaných jako Maximální doba vstřebávání jídla. Jídla s vysokým obsahem tuků a/nebo bílkovin mohou mít dlouhodobé účinky na glykémii. Aby model vstřebávání sacharidů mohl tyto pozdní účinky jídla zohlednit, lze nastavit delší Maximální dobu vstřebávání jídla než výchozích 6 hodin."
           }
         },
         "da" : {
@@ -82493,7 +82624,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sacharidy a dřívější inzulín jsou zahrnuty v predikci glykémie, ale pokud je výsledná glykémie nižší než cílová glykémie, bolus nebude doporučen."
+            "value" : "Sacharidy a dřívější inzulín jsou zahrnuty v předpovědi glykémie, ale pokud je výsledná glykémie nižší než cílová glykémie, bolus nebude doporučen."
           }
         },
         "da" : {
@@ -85250,7 +85381,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trasování připojení CGM"
+            "value" : "Záznam připojení CGM"
           }
         },
         "da" : {
@@ -85380,7 +85511,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hodnota glukózy CGM"
+            "value" : "Hodnota glykémie CGM"
           }
         },
         "da" : {
@@ -85640,7 +85771,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CGM není používán jako „heartbeat“."
+            "value" : "CGM není používán jako zdroj pravidelného signálu (heartbeat)."
           }
         },
         "da" : {
@@ -88824,7 +88955,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zkontrolujte nastavení zařízení, připojte se k telefonu a zkuste to znovu."
+            "value" : "Zkontroluj nastavení zařízení, připoj se k telefonu a zkus to znovu."
           }
         },
         "da" : {
@@ -89866,7 +89997,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyber způsob zobrazení předpovědi glukózy. Podrobnosti najdeš v nápovědě."
+            "value" : "Vyber způsob zobrazení předpovědi glykémie. Podrobnosti najdeš v nápovědě."
           }
         },
         "da" : {
@@ -89996,7 +90127,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyber barevné schéma pro hodnoty glukózy. Podrobnosti najdeš v nápovědě."
+            "value" : "Vyber barevné schéma pro hodnoty glykémie. Podrobnosti najdeš v nápovědě."
           }
         },
         "da" : {
@@ -90126,7 +90257,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte období, které zahrnuje panel statistik na hlavní obrazovce. Úplný přehled statistik se otevře se stejným obdobím.\n\nDnes: od půlnoci do současnosti.\n\nPosledních 24 hodin: uplynulých 24 hodin.\n\nPosledních 7 dní: uplynulých 7 dní.\n\nPoslední měsíc: uplynulý měsíc.\n\nPoslední 3 měsíce: uplynulé 3 měsíce.\n\nText panelu odpovídá výběru, například „Čas v cílovém rozmezí za posledních 7 dní“."
+            "value" : "Vyber období, které zahrnuje panel statistik na hlavní obrazovce. Úplný přehled statistik se otevře se stejným obdobím.\n\nDnes: od půlnoci do současnosti.\n\nPosledních 24 hodin: uplynulých 24 hodin.\n\nPosledních 7 dní: uplynulých 7 dní.\n\nPoslední měsíc: uplynulý měsíc.\n\nPoslední 3 měsíce: uplynulé 3 měsíce.\n\nText panelu odpovídá výběru, například „Čas v cílovém rozmezí za posledních 7 dní“."
           }
         },
         "da" : {
@@ -90387,7 +90518,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte požadovanou dolní hranici pro statistiky času v cílovém rozmezí ve všech grafech a zobrazeních. Platí pro čas v cílovém rozmezí (TIR, horní hranice %@) i čas v úzkém cílovém rozmezí (TITR, horní hranice %@)."
+            "value" : "Vyber požadovanou dolní hranici pro statistiky času v cílovém rozmezí ve všech grafech a zobrazeních. Platí pro čas v cílovém rozmezí (TIR, horní hranice %@) i čas v úzkém cílovém rozmezí (TITR, horní hranice %@)."
           }
         },
         "da" : {
@@ -90524,7 +90655,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte požadovanou dolní hranici pro statistiky času v cílovém rozmezí."
+            "value" : "Vyber požadovanou dolní hranici pro statistiky času v cílovém rozmezí."
           }
         },
         "da" : {
@@ -90660,7 +90791,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte období, které zahrnuje panel statistik na hlavní obrazovce."
+            "value" : "Vyber období, které zahrnuje panel statistik na hlavní obrazovce."
           }
         },
         "da" : {
@@ -91441,7 +91572,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte, co panel statistik na hlavní obrazovce zobrazuje ve výchozím nastavení. Klepnutím na panel se vždy otevře úplný přehled statistik.\n\nČas v cílovém rozmezí: procento času v cílovém rozmezí s pruhem rozložení glykémie.\n\nPouze pruh rozložení: pruh rozložení glykémie bez procenta.\n\nPrůměry: průměrná glykémie a GMI (ukazatel řízení glykémie).\n\nSkrýt statistiky: nezobrazuje žádná data, pouze zkratku „Zobrazit statistiky“.\n\nHodnoty zahrnují období nastavené v rozsahu statistik hlavní obrazovky."
+            "value" : "Vyber, co panel statistik na hlavní obrazovce zobrazuje ve výchozím nastavení. Klepnutím na panel se vždy otevře úplný přehled statistik.\n\nČas v cílovém rozmezí: procento času v cílovém rozmezí s pruhem rozložení glykémie.\n\nPouze pruh rozložení: pruh rozložení glykémie bez procenta.\n\nPrůměry: průměrná glykémie a GMI (ukazatel řízení glykémie).\n\nSkrýt statistiky: nezobrazuje žádná data, pouze zkratku „Zobrazit statistiky“.\n\nHodnoty zahrnují období nastavené v rozsahu statistik hlavní obrazovky."
           }
         },
         "da" : {
@@ -91701,7 +91832,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte, které akce lze spustit z Apple Watch. Akce, které zvolený režim nepovoluje, jsou na hodinkách skryty a Trio je odmítne."
+            "value" : "Vyber, které akce lze spustit z Apple Watch. Akce, které zvolený režim nepovoluje, jsou na hodinkách skryty a Trio je odmítne."
           }
         },
         "da" : {
@@ -91831,7 +91962,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte, které akce lze spustit z Apple Watch. Podrobnosti najdete v nápovědě."
+            "value" : "Vyber, které akce lze spustit z Apple Watch. Podrobnosti najdeš v nápovědě."
           }
         },
         "da" : {
@@ -92620,7 +92751,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vymaže místní klíč App Attest a příznaky registrace a zákazu. Při příštím odeslání telemetrie proběhne nové ověření. Použijte pouze v případě, že se telemetrie zasekla."
+            "value" : "Vymaže místní klíč App Attest a příznaky registrace a zákazu. Při příštím odeslání telemetrie proběhne nové ověření. Použij pouze v případě, že se telemetrie zasekla."
           }
         },
         "da" : {
@@ -96161,7 +96292,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Potvrzovací pípnutí uslyšíš u příkazů, které sám spustíš, jako je bolus, zrušení bolusu, pozastavení, obnovení, uložení připomenutí atd. Když aplikace upravuje dávkování automaticky, Pod nepípá."
+            "value" : "Potvrzovací pípnutí uslyšíš u příkazů, které sám spustíš, jako je bolus, zrušení bolusu, pozastavení, obnovení, uložení připomenutí atd. Při automatických úpravách dávkování aplikace potvrzovací zvukové signály nepoužívá."
           }
         },
         "da" : {
@@ -96572,7 +96703,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Změny v nastavení se projeví až při dalším načtení hodnoty glukózy."
+            "value" : "Změny v nastavení se projeví až při dalším načtení hodnoty glykémie."
           }
         },
         "da" : {
@@ -103383,8 +103514,139 @@
         }
       }
     },
+    "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately." : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krasjrapportering og anonym telemetri om bruk er aktivert som standard. Bruk valgalternativet for deling av diagnostikk ovenfor for å velge bort dette: Velg «Kun krasjrapporter» for å beholde krasjrapportering, men deaktivere telemetri, eller «Deaktiver deling» for å slå av begge deler. En minimal, daglig sjekk av versjon sendes uansett – se «Anonym telemetri» nedenfor. Endringer trer i kraft umiddelbart."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. A minimal daily version check is still sent either way — see \"Anonymous telemetry\" below. Changes take effect immediately."
+          }
+        }
+      }
+    },
     "Crash reporting and anonymous usage telemetry are enabled by default. Use the diagnostics-sharing chooser above to opt out: pick \"Crash Reports Only\" to keep crash reporting but disable telemetry, or \"Disable Sharing\" to turn off both. Changes take effect immediately." : {
       "comment" : "A description of the user's ability to opt out of sharing app usage data.",
+      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -103395,7 +103657,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hlášení pádů aplikace a anonymní telemetrie používání jsou ve výchozím nastavení zapnuté. Pokud je chcete vypnout, použijte výše uvedené nastavení sdílení diagnostických dat. Volba „Pouze hlášení pádů“ zachová hlášení pádů, ale vypne telemetrii. Volba „Zakázat sdílení“ vypne obojí. Změny se projeví okamžitě."
+            "value" : "Hlášení pádů aplikace a anonymní telemetrie používání jsou ve výchozím nastavení zapnuté. Pokud je chceš vypnout, použij výše uvedené nastavení sdílení diagnostických dat. Volba „Pouze hlášení pádů“ zachová hlášení pádů, ale vypne telemetrii. Volba „Zakázat sdílení“ vypne obojí. Změny se projeví okamžitě."
           }
         },
         "da" : {
@@ -103922,7 +104184,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vytvoří jeden soubor, který můžete odeslat při žádosti o pomoc."
+            "value" : "Vytvoří jeden soubor, který můžeš odeslat při žádosti o pomoc."
           }
         },
         "da" : {
@@ -104705,7 +104967,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktuální bezpečnostní násobič bazálu"
+            "value" : "Bezpečnostní násobitel aktuálního bazálu"
           }
         },
         "da" : {
@@ -104965,7 +105227,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktuální IOB (%1$@ U) > Max IOB (%2$@ U)"
+            "value" : "Aktuální IOB (%1$@ j) > Max IOB (%2$@ j)"
           }
         },
         "da" : {
@@ -108263,7 +108525,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přenos dat byl pozastaven. Teď si na svém Garminu vyber nový ciferník a pak přenos dat zase obnov."
+            "value" : "Přenos dat byl vypnut. Teď si na svém Garminu vyber nový ciferník a pak přenos dat zase obnov."
           }
         },
         "da" : {
@@ -113288,7 +113550,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Výchozí: 20% zvýšení"
+            "value" : "Výchozí: zvýšení o 20 %"
           }
         },
         "da" : {
@@ -119682,7 +119944,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Smazat CGMManager a začít znovu. Vaše přihlašovací údaje k libreoopweb budou zachovány"
+            "value" : "Smazat CGMManager a začít znovu. Tvoje přihlašovací údaje k libreoopweb budou zachovány"
           }
         },
         "da" : {
@@ -119819,7 +120081,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Smazat glukózu?"
+            "value" : "Smazat glykémii?"
           }
         },
         "da" : {
@@ -122206,7 +122468,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nejisté podání inzulinu"
+            "value" : "Nejisté podání inzulínu"
           }
         },
         "da" : {
@@ -122857,7 +123119,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Popište, co se stalo a co jste očekávali"
+            "value" : "Popiš, co se stalo a co jsi očekával"
           }
         },
         "da" : {
@@ -127218,7 +127480,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobrazit v grafu čáry limitů pro nízkou a vysokou glukózu"
+            "value" : "Zobrazit v grafu čáry limitů pro nízkou a vysokou glykémii"
           }
         },
         "da" : {
@@ -129504,7 +129766,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobrazit čáry mřížky na pozadí grafu glukózy."
+            "value" : "Zobrazit čáry mřížky na pozadí grafu glykémie."
           }
         },
         "da" : {
@@ -129634,7 +129896,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobrazit limity pro nízkou a vysokou glukózu nastavené níže."
+            "value" : "Zobrazit limity pro nízkou a vysokou glykémii nastavené níže."
           }
         },
         "da" : {
@@ -130162,7 +130424,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobrazuje hodnoty glukózy z tvého CGM v reálném čase. Podle nastavení uživatelského rozhraní se mohou zobrazovat buď ve statickém (červená, zelená, oranžová), nebo dynamickém (celé barevné spektrum) schématu."
+            "value" : "Zobrazuje hodnoty glykémie z tvého CGM v reálném čase. Podle nastavení uživatelského rozhraní se mohou zobrazovat buď ve statickém (červená, zelená, oranžová), nebo dynamickém (celé barevné spektrum) schématu."
           }
         },
         "da" : {
@@ -131063,6 +131325,7 @@
       }
     },
     "Do not share any diagnostic data." : {
+      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -132515,7 +132778,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přetažením widget přesunete. Přetažením z dostupných widgetů nahoru jej přidáte, přetažením zpět do seznamu jej odstraníte."
+            "value" : "Přetažením widget přesuneš. Přetažením z dostupných widgetů nahoru jej přidáš, přetažením zpět do seznamu jej odstraníš."
           }
         },
         "da" : {
@@ -139884,7 +140147,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Povolit rychlý výběr léčebných úkonů"
+            "value" : "Povolit rychlou volbu záznamů léčby"
           }
         },
         "da" : {
@@ -144340,7 +144603,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Povolením tohoto nastavení přidáte do kalkulátoru bolusu možnost „Snížený bolus“. Jakmile bude tato funkce povolena, zobrazí se nastavení procent, které si můžete zvolit."
+            "value" : "Povolením tohoto nastavení přidáš do kalkulátoru bolusu možnost „Snížený bolus“. Jakmile bude tato funkce povolena, zobrazí se nastavení procent, které si můžeš zvolit."
           }
         },
         "da" : {
@@ -144470,7 +144733,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Povolením tohoto nastavení přidáte do kalkulátoru bolusu možnost „Super bolus“. Jakmile bude tato funkce povolena, zobrazí se nastavení procent, které si můžete zvolit."
+            "value" : "Povolením tohoto nastavení přidáš do kalkulátoru bolusu možnost „Super bolus“. Jakmile bude tato funkce povolena, zobrazí se nastavení procent, které si můžeš zvolit."
           }
         },
         "da" : {
@@ -146576,7 +146839,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zadejte název nového profilu."
+            "value" : "Zadej název nového profilu."
           }
         },
         "da" : {
@@ -146706,7 +146969,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zadejte nový název profilu."
+            "value" : "Zadej nový název profilu."
           }
         },
         "da" : {
@@ -148021,7 +148284,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Platnost zadání vypršela po 2 minutách. Nic nebylo odesláno. Zadejte jej znovu."
+            "value" : "Platnost zadání vypršela po 2 minutách. Nic nebylo odesláno. Zadej jej znovu."
           }
         },
         "da" : {
@@ -159827,7 +160090,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyplňte některý z těchto údajů, aby vás tým mohl kontaktovat."
+            "value" : "Vyplň některý z těchto údajů, aby tě tým mohl kontaktovat."
           }
         },
         "da" : {
@@ -164923,7 +165186,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Předpovídá budoucí hladiny glukózy a potřebu inzulínu pro nečekaná jídla nebo jiné příčiny náhlého vzestupu glukózy."
+            "value" : "Předpovídá budoucí hladiny glykémie a potřebu inzulínu pro nečekaná jídla nebo jiné příčiny náhlého vzestupu glykémie."
           }
         },
         "da" : {
@@ -169262,7 +169525,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "glukóza"
+            "value" : "glykémie"
           }
         },
         "da" : {
@@ -169399,7 +169662,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glukóza"
+            "value" : "Glykémie"
           }
         },
         "da" : {
@@ -171631,7 +171894,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Barevné schéma glukózy"
+            "value" : "Barevné schéma glykémie"
           }
         },
         "da" : {
@@ -171761,7 +172024,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Počet hodnot glukózy"
+            "value" : "Počet hodnot glykémie"
           }
         },
         "da" : {
@@ -171891,7 +172154,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Data o glukóze jsou zastaralá. Poslední hodnota glukózy je starší než 12 minut."
+            "value" : "Data o glykémii jsou zastaralá. Poslední hodnota glykémie je starší než 12 minut."
           }
         },
         "da" : {
@@ -172154,7 +172417,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Data glukózy použitá pro statistiky"
+            "value" : "Data glykémie použitá pro statistiky"
           }
         },
         "da" : {
@@ -172290,7 +172553,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delta glukózy"
+            "value" : "Delta glykémie"
           }
         },
         "da" : {
@@ -172420,7 +172683,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Algoritmus odchylek glukózy"
+            "value" : "Algoritmus odchylek glykémie"
           }
         },
         "da" : {
@@ -172810,7 +173073,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Předpověď glukózy je velmi nízká."
+            "value" : "Předpověď glykémie je velmi nízká."
           }
         },
         "da" : {
@@ -173201,7 +173464,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glukóza je velmi nízká."
+            "value" : "Glykémie je velmi nízká."
           }
         },
         "da" : {
@@ -173331,7 +173594,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hladina glukózy"
+            "value" : "Hladina glykémie"
           }
         },
         "da" : {
@@ -173462,7 +173725,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Viditelnost oznámení o glukóze"
+            "value" : "Viditelnost oznámení o glykémii"
           }
         },
         "da" : {
@@ -174118,7 +174381,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Naměřená hodnota glukózy"
+            "value" : "Naměřená hodnota glykémie"
           }
         },
         "da" : {
@@ -174379,7 +174642,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavení glukózy"
+            "value" : "Nastavení glykémie"
           }
         },
         "da" : {
@@ -174516,7 +174779,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simulátor glukózy"
+            "value" : "Simulátor glykémie"
           }
         },
         "da" : {
@@ -174647,7 +174910,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simulátor glukózy (pouze pro demo)"
+            "value" : "Simulátor glykémie (pouze pro demo)"
           }
         },
         "da" : {
@@ -175564,7 +175827,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Průběh glukózy NEBUDE ovlivněn žádnými záznamy inzulínu nebo sacharidů."
+            "value" : "Průběh glykémie NEBUDE ovlivněn žádnými záznamy inzulínu nebo sacharidů."
           }
         },
         "da" : {
@@ -175694,7 +175957,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trend glukózy"
+            "value" : "Trend glykémie"
           }
         },
         "da" : {
@@ -175824,7 +176087,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trend glukózy (15 min)"
+            "value" : "Trend glykémie (15 min)"
           }
         },
         "da" : {
@@ -176353,7 +176616,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glukóza, "
+            "value" : "Glykémie, "
           }
         },
         "da" : {
@@ -177146,7 +177409,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glukóza: %@"
+            "value" : "Glykémie: %@"
           }
         },
         "da" : {
@@ -178733,7 +178996,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skvělá práce! Dokončili jste základní nastavení aplikace Trio. Tato nastavení můžete kdykoli později v aplikaci upravit."
+            "value" : "Skvělá práce! Dokončil jsi základní nastavení aplikace Trio. Tato nastavení můžeš kdykoli později v aplikaci upravit."
           }
         },
         "da" : {
@@ -179386,7 +179649,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GRI používá pevné prahové hodnoty glykémie bez ohledu na vaše cílové rozmezí nebo jednotky zobrazení."
+            "value" : "GRI používá pevné prahové hodnoty glykémie bez ohledu na tvoje cílové rozmezí nebo jednotky zobrazení."
           }
         },
         "da" : {
@@ -183232,7 +183495,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vysoká glukóza"
+            "value" : "Vysoká glykémie"
           }
         },
         "da" : {
@@ -187526,8 +187789,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Hyperglycemia Component (%)"
+            "state" : "translated",
+            "value" : "Компонент гипергликемии (%)"
           }
         },
         "sv" : {
@@ -187662,8 +187925,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Hypoglycemia %1$@, hyperglycemia %2$@"
+            "state" : "translated",
+            "value" : "Гипогликемия %1$@, гипергликемия %2$@"
           }
         },
         "sv" : {
@@ -187793,8 +188056,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Hypoglycemia component"
+            "state" : "translated",
+            "value" : "Компонент гипогликемии"
           }
         },
         "sv" : {
@@ -187924,8 +188187,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Hypoglycemia Component (%)"
+            "state" : "translated",
+            "value" : "Компонент гипогликемии (%)"
           }
         },
         "sv" : {
@@ -187977,7 +188240,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chápu! Pokračujte"
+            "value" : "Chápu! Pokračovat"
           }
         },
         "da" : {
@@ -188575,8 +188838,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "If carb entries decay too slowly, it is possible to set a lower than default setting. But this should typically be addressed by tuning ISF and CR settings instead, which in combination determines the rate of carb decay."
+            "state" : "translated",
+            "value" : "Если углеводы списываются слишком медленно, можно установить значение ниже значения по умолчанию. Но это обычно должно быть обращено через настройку параметров ISF и CR, что в комбинации определяет скорость распада углеводов."
           }
         },
         "sv" : {
@@ -190596,7 +190859,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokud máte „Doporučené procento bolusu“ 80 % a „Procento sníženého bolusu“ 70 %, váš doporučený bolus bude vynásoben: (80 × 70) / 100 = 56 %."
+            "value" : "Pokud máš „Doporučené procento bolusu“ 80 % a „Snížené procento bolusu“ 70 %, tvůj doporučený bolus bude vynásoben hodnotou 56 % (80 × 70 / 100)."
           }
         },
         "da" : {
@@ -191122,7 +191385,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Okamžitě podávám ${bolusQuantity} U"
+            "value" : "Okamžitě podávám ${bolusQuantity} j"
           }
         },
         "da" : {
@@ -194038,7 +194301,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obsahuje glykémii, inzulin, sacharidy a vaše nastavení. Hesla a sériová čísla jsou odstraněna."
+            "value" : "Obsahuje glykémii, inzulín, sacharidy a tvoje nastavení. Hesla a sériová čísla jsou odstraněna."
           }
         },
         "da" : {
@@ -194434,7 +194697,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zvýšení tohoto nastavení může zrychlit úpravy ISF, ale také změní hodnotu glukózy, která odpovídá ISF použitému při tvých limitech Autosens Max a Autosens Min. Podobně snížení tohoto nastavení může úpravy ISF zpomalit a také změní hodnotu glukózy, která odpovídá ISF použitému při dosažení limitů Autosens Max a Autosens Min. K optimalizaci všech dynamických nastavení je nejlepší využít grafy Desmos z TrioDocs.org."
+            "value" : "Zvýšení tohoto nastavení může zrychlit úpravy ISF, ale také změní hodnotu glykémie, která odpovídá ISF použitému při tvých limitech Autosens Max a Autosens Min. Podobně snížení tohoto nastavení může úpravy ISF zpomalit a také změní hodnotu glykémie, která odpovídá ISF použitému při dosažení limitů Autosens Max a Autosens Min. K optimalizaci všech dynamických nastavení je nejlepší využít grafy Desmos z TrioDocs.org."
           }
         },
         "da" : {
@@ -194694,7 +194957,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Označuje, že je zapnuto vyhlazování glukózy."
+            "value" : "Označuje, že je zapnuto vyhlazování glykémie."
           }
         },
         "da" : {
@@ -196281,7 +196544,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dávky inzulinu se sníží o %@."
+            "value" : "Dávky inzulínu se sníží o %@."
           }
         },
         "da" : {
@@ -196412,7 +196675,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dávky inzulinu se zvýší o %@."
+            "value" : "Dávky inzulínu se zvýší o %@."
           }
         },
         "da" : {
@@ -197194,7 +197457,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nejprve aktivní inzulin (IOB), vedle něj COB a glykémie. Pevné rozložení; uplatní se pouze nastavení označení zastaralých údajů."
+            "value" : "Nejprve aktivní inzulín (IOB), vedle něj COB a glykémie. Pevné rozložení; uplatní se pouze nastavení označení zastaralých údajů."
           }
         },
         "da" : {
@@ -197455,7 +197718,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Čas vrcholu účinku inzulínu určuje, kdy je inzulín nejúčinnější při snižování glukózy; nastavuje se v minutách od podání dávky."
+            "value" : "Čas vrcholu účinku inzulínu určuje, kdy je inzulín nejúčinnější při snižování glykémie; nastavuje se v minutách od podání dávky."
           }
         },
         "da" : {
@@ -197585,7 +197848,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inzulinová pumpa"
+            "value" : "Inzulínová pumpa"
           }
         },
         "da" : {
@@ -199312,7 +199575,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neplatná hodnota glukózy (%@)."
+            "value" : "Neplatná hodnota glykémie (%@)."
           }
         },
         "da" : {
@@ -199444,7 +199707,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zjištěn neplatný vzorek glukózy, zkus to znovu později"
+            "value" : "Zjištěn neplatný vzorek glykémie, zkus to znovu později"
           }
         },
         "da" : {
@@ -211676,7 +211939,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Místní zdroj glukózy"
+            "value" : "Místní zdroj glykémie"
           }
         },
         "da" : {
@@ -212992,7 +213255,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zaznamenat externí inzulínový bolus ${bolusQuantity} U"
+            "value" : "Zaznamenat externí inzulínový bolus ${bolusQuantity} j"
           }
         },
         "da" : {
@@ -217587,7 +217850,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hranice pro nízkou a vysokou glukózu"
+            "value" : "Hranice pro nízkou a vysokou glykémii"
           }
         },
         "da" : {
@@ -217855,7 +218118,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nízká glukóza"
+            "value" : "Nízká glykémie"
           }
         },
         "da" : {
@@ -221021,7 +221284,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manuální měření glukózy"
+            "value" : "Manuální měření glykémie"
           }
         },
         "da" : {
@@ -222200,7 +222463,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavení označení zastaralých údajů platí pro všechny komplikace: jakmile je hodnota glykémie starší než nastavená doba, zobrazí se -- spolu se stářím hodnoty. IOB a COB zobrazí --, pokud v této době neproběhl cyklus smyčky.\n\nKomplikace mohou za údaji v telefonu zaostávat, někdy i výrazně: pokud je aplikace na hodinkách zavřená, watchOS omezuje četnost jejich aktualizace. Obrázek kontaktu se aktualizuje s každou naměřenou hodnotou, použijte jej tedy, pokud chcete mít na ciferníku každou hodnotu."
+            "value" : "Nastavení označení zastaralých údajů platí pro všechny komplikace: jakmile je hodnota glykémie starší než nastavená doba, zobrazí se -- spolu se stářím hodnoty. IOB a COB zobrazí --, pokud v této době neproběhl cyklus smyčky.\n\nKomplikace mohou za údaji v telefonu zaostávat, někdy i výrazně: pokud je aplikace na hodinkách zavřená, watchOS omezuje četnost jejich aktualizace. Obrázek kontaktu se aktualizuje s každou naměřenou hodnotou, použij jej tedy, pokud chceš mít na ciferníku každou hodnotu."
           }
         },
         "da" : {
@@ -222982,7 +223245,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maximální bolus = %@ U"
+            "value" : "Maximální bolus = %@ j"
           }
         },
         "da" : {
@@ -223388,7 +223651,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Překročen maximální bolus %@ U"
+            "value" : "Překročen maximální bolus %@ j"
           }
         },
         "da" : {
@@ -224179,7 +224442,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maximální denní bezpečnostní násobitel"
+            "value" : "Bezpečnostní násobitel maximálního bazálu"
           }
         },
         "da" : {
@@ -224309,7 +224572,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maximální externí bolus %@ U byl překročen"
+            "value" : "Maximální externí bolus %@ j byl překročen"
           }
         },
         "da" : {
@@ -225229,7 +225492,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maximální IOB je 0 U."
+            "value" : "Maximální IOB je 0 j."
           }
         },
         "da" : {
@@ -229255,8 +229518,8 @@
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Meal-Time Reminder"
+            "state" : "translated",
+            "value" : "Напоминание о времени еды"
           }
         },
         "sv" : {
@@ -230752,7 +231015,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glukóza z glukometru"
+            "value" : "Glykémie z glukometru"
           }
         },
         "da" : {
@@ -232987,7 +233250,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Min. 5minutový vliv sacharidů"
+            "value" : "Minimální vliv sacharidů za 5 minut"
           }
         },
         "da" : {
@@ -238017,7 +238280,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nová glukóza"
+            "value" : "Nová glykémie"
           }
         },
         "da" : {
@@ -240385,7 +240648,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone neodpovídá. Před dalším pokusem zkontrolujte Trio na iPhonu."
+            "value" : "iPhone neodpovídá. Před dalším pokusem zkontroluj Trio na iPhonu."
           }
         },
         "da" : {
@@ -241159,6 +241422,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無聯絡技巧輸入。"
+          }
+        }
+      }
+    },
+    "No crash reports or usage data. A minimal daily version check is still sent." : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen krasjrapporter eller bruksdata. En minimal, daglig sjekk av versjon sendes fortsatt."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No crash reports or usage data. A minimal daily version check is still sent."
           }
         }
       }
@@ -241961,7 +242354,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenalezeny žádné hodnoty glukózy."
+            "value" : "Nenalezeny žádné hodnoty glykémie."
           }
         },
         "da" : {
@@ -242091,7 +242484,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Žádné hodnoty glukózy."
+            "value" : "Žádné hodnoty glykémie."
           }
         },
         "da" : {
@@ -245513,7 +245906,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zvýšení cíle při šumu CGM"
+            "value" : "Zvýšení cílové glykémie při šumu CGM"
           }
         },
         "da" : {
@@ -247500,7 +247893,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nedostatek dat o glukóze. Ke spuštění algoritmu potřebuješ alespoň tři naměřené hodnoty za posledních šest hodin."
+            "value" : "Nedostatek dat o glykémii. Ke spuštění algoritmu potřebuješ alespoň tři naměřené hodnoty za posledních šest hodin."
           }
         },
         "da" : {
@@ -250117,7 +250510,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poznámka: „CGM Heartbeat“ (tep) může pocházet buď z CGM, nebo z pumpy a slouží k probuzení Tria, když je telefon zamknutý nebo aplikace běží na pozadí. Pokud je CGM na stejném telefonu jako Trio a xDrip4iOS je nakonfigurován pro stejnou skupinu aplikací (AppGroup) jako Trio a funkce heartbeat je v xDrip4iOS zapnutá, může CGM probouzet Trio, i když je telefon zamknutý nebo aplikace na pozadí."
+            "value" : "Poznámka: Pravidelný signál (heartbeat) může pocházet buď z CGM, nebo z pumpy a slouží k probuzení Tria, když je telefon zamknutý nebo aplikace běží na pozadí. Pokud je CGM na stejném telefonu jako Trio a xDrip4iOS je nakonfigurován pro stejnou skupinu aplikací (AppGroup) jako Trio a funkce pravidelného signálu (heartbeat) je v xDrip4iOS zapnutá, může CGM probouzet Trio, i když je telefon zamknutý nebo aplikace na pozadí."
           }
         },
         "da" : {
@@ -252865,7 +253258,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upozornění vám poskytují důležité informace o Trio, aniž byste museli aplikaci otevřít."
+            "value" : "Upozornění ti poskytují důležité informace o aplikaci Trio bez nutnosti otevřít aplikaci."
           }
         },
         "da" : {
@@ -254839,7 +255232,138 @@
         }
       }
     },
+    "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved." : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Én gang om dagen (eller etter at en ny versjon er installert), sender Trio et lite JSON-objekt til et selvhostet endepunkt som vedlikeholdes av Trio-teamet og driftes i Den Europeiske Union. Ingen tredjeparts analysetjenester er involvert."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team and hosted in the European Union. No third-party analytics service is involved."
+          }
+        }
+      }
+    },
     "Once a day (or after a new build is installed), Trio sends a small JSON object to a self-hosted endpoint maintained by the Trio team. No third-party analytics service is involved." : {
+      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -255500,7 +256024,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeden ze snímků obrazovky se nepodařilo načíst. Zkuste jej vybrat znovu nebo jej vynechte."
+            "value" : "Jeden ze snímků obrazovky se nepodařilo načíst. Zkus jej vybrat znovu nebo jej vynech."
           }
         },
         "da" : {
@@ -264448,7 +264972,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spárovat senzor a připojit"
+            "value" : "Spárovat a připojit senzor"
           }
         },
         "da" : {
@@ -268947,7 +269471,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vybrat léčbu"
+            "value" : "Vybrat záznam o léčbě"
           }
         },
         "da" : {
@@ -270517,7 +271041,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zapněte prosím Bluetooth"
+            "value" : "Zapni prosím Bluetooth"
           }
         },
         "da" : {
@@ -270654,7 +271178,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Čekejte prosím"
+            "value" : "Počkej prosím"
           }
         },
         "da" : {
@@ -270792,7 +271316,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Počkej prosím až 30 minut, než budou dostupné hodnoty glukózy!"
+            "value" : "Počkej prosím až 30 minut, než budou dostupné hodnoty glykémie!"
           }
         },
         "da" : {
@@ -273168,7 +273692,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Náhledy používají ukázková data ve vašich jednotkách a respektují nastavení komplikací. Přidejte je v editoru ciferníku v části Trio. Rohové komplikace zobrazují popisek podél okraje ciferníku."
+            "value" : "Náhledy používají ukázková data ve tvých jednotkách a respektují nastavení komplikací. Přidej je v editoru ciferníku v části Trio. Rohové komplikace zobrazují popisek podél okraje ciferníku."
           }
         },
         "da" : {
@@ -274086,7 +274610,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soukromé. Popište problém, přidejte snímky obrazovky a diagnostické záznamy. Uvidí je pouze tým Trio."
+            "value" : "Soukromé. Popiš problém, přidej snímky obrazovky a diagnostické záznamy. Uvidí je pouze tým Trio."
           }
         },
         "da" : {
@@ -274201,6 +274725,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "私人內容。請描述問題，並附上螢幕截圖和記錄檔。只有 Trio 團隊能查看。"
+          }
+        }
+      }
+    },
+    "Problem reports" : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problemrapporter"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Problem reports"
           }
         }
       }
@@ -275005,7 +275659,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil %@ se během úprav aktivoval, proto nebyly vaše změny uloženy. Znovu otevřete tuto obrazovku a upravte aktuální hodnoty."
+            "value" : "Profil %@ se během úprav aktivoval, proto nebyly tvoje změny uloženy. Znovu otevři tuto obrazovku a uprav aktuální hodnoty."
           }
         },
         "da" : {
@@ -275265,7 +275919,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil %@ byl během úprav změněn, proto nebyly vaše změny uloženy. Znovu otevřete tuto obrazovku a upravte aktuální hodnoty."
+            "value" : "Profil %@ byl během úprav změněn, proto nebyly tvoje změny uloženy. Znovu otevři tuto obrazovku a uprav aktuální hodnoty."
           }
         },
         "da" : {
@@ -276973,7 +277627,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Veřejné. Pouze pro chyby, které můžete popsat bez osobních nebo zdravotních údajů."
+            "value" : "Veřejné. Pouze pro chyby, které můžeš popsat bez osobních nebo zdravotních údajů."
           }
         },
         "da" : {
@@ -281563,7 +282217,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tlačítka rychlé volby předstihu připomínky. Přidejte až 3 předvolby, přejetím je odstraníte."
+            "value" : "Tlačítka rychlé volby předstihu připomínky. Přidej až 3 předvolby, přejetím je odstraníš."
           }
         },
         "da" : {
@@ -285232,7 +285886,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Doporučené procento bolusu je bezpečnostní funkce vestavěná v aplikaci Trio. Trio nejdříve vypočítá hodnotu potřebného inzulínu, což je plná dávka. Tato dávka je poté vynásobena vaším doporučeným procentem bolusu, aby se v kalkulátoru bolusu zobrazila vaše navrhovaná dávka inzulínu."
+            "value" : "Doporučené procento bolusu je bezpečnostní funkce vestavěná v aplikaci Trio. Trio nejdříve vypočítá hodnotu potřebného inzulínu, což je plná dávka. Tato dávka je poté vynásobena tvým doporučeným procentem bolusu, aby se v kalkulátoru bolusu zobrazila tvoje navrhovaná dávka inzulínu."
           }
         },
         "da" : {
@@ -286934,7 +287588,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Procento zbývajících sacharidů odhaduje množství sacharidů, které se stále vstřebávají během 4 hodin, pokud data o glukóze neukazují jasné vstřebávání."
+            "value" : "Procento zbývajících sacharidů odhaduje množství sacharidů, které se stále vstřebávají během 4 hodin, pokud data o glykémii neukazují jasné vstřebávání."
           }
         },
         "da" : {
@@ -289148,7 +289802,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hlášení jsou určena pouze týmu Trio a po 90 dnech se odstraní. Hlášení můžete kdykoli odstranit sami."
+            "value" : "Hlášení jsou určena pouze týmu Trio a po 90 dnech se odstraní. Hlášení můžeš kdykoli odstranit."
           }
         },
         "da" : {
@@ -296139,7 +296793,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uložte soubor nebo jej pošlete někomu, kdo vám pomáhá na Discordu nebo Facebooku. Obsahuje údaje o glykémii, inzulinu a sacharidech; hesla a sériová čísla jsou odstraněna."
+            "value" : "Ulož soubor nebo jej pošli někomu, kdo ti pomáhá na Discordu nebo Facebooku. Obsahuje údaje o glykémii, inzulínu a sacharidech; hesla a sériová čísla jsou odstraněna."
           }
         },
         "da" : {
@@ -300224,7 +300878,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zvolte „Aktivovat dočasný režim“ pro jeho okamžité použití, nebo „Uložit jako předvolbu“, abyste jej mohli snadno aktivovat později."
+            "value" : "Zvol „Aktivovat dočasný režim“ pro jeho okamžité použití, nebo „Uložit jako předvolbu“, abys jej mohl později snadno aktivovat."
           }
         },
         "da" : {
@@ -301402,7 +302056,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyber jaké hodnoty se mají zobrazovat na obrázku kontaktu (např. glukóza, trend, žádné) pro dostupné pozice:"
+            "value" : "Vyber jaké hodnoty se mají zobrazovat na obrázku kontaktu (např. glykémie, trend, žádné) pro dostupné pozice:"
           }
         },
         "da" : {
@@ -306973,7 +307627,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavte časový odstup mezi podáním bolusu a jídlem s upozorněním, až bude čas jíst."
+            "value" : "Nastav časový odstup mezi podáním bolusu a jídlem s upozorněním, až bude čas jíst."
           }
         },
         "da" : {
@@ -307363,7 +308017,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavte, kolik minut před jídlem chcete podat bolus. U každého jídla je připomínka zpočátku vypnutá. Po potvrzení bolusu začne odpočet do upozornění na čas jídla."
+            "value" : "Nastav, kolik minut před jídlem chceš podat bolus. U každého jídla je připomínka zpočátku vypnutá. Po potvrzení bolusu začne odpočet do upozornění na čas jídla."
           }
         },
         "da" : {
@@ -307493,7 +308147,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavte limity pro jednotlivé typy makroživin na jeden záznam jídla."
+            "value" : "Nastav limity pro jednotlivé typy makroživin na jeden záznam jídla."
           }
         },
         "da" : {
@@ -308159,7 +308813,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavte velikost zobrazení hodnoty glykémie."
+            "value" : "Nastav velikost zobrazení hodnoty glykémie."
           }
         },
         "da" : {
@@ -308940,6 +309594,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定"
+          }
+        }
+      }
+    },
+    "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports." : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Innstillinger» → «Rapporter et problem» er adskilt fra telemetri, og informasjon sendes kun når du fyller ut skjemaet og trykker på «send». En rapport kan inneholde logger – som igjen omfatter verdier for glukose, insulin, karbohydrater og behandlingsinnstillingene dine – samt eventuelle skjermbilder du legger ved. Hvis du ikke velger å være anonym, inkluderes også kontaktopplysningene du oppgir. Rapportene sendes til en støtteserver som driftes av Trio-teamet i EU; de lagres i maksimalt 90 dager før de slettes automatisk. Du kan også når som helst slette en rapport selv, under «Sendte rapporter»."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings → Report a Problem is separate from telemetry, and it only sends when you fill in the form and tap send. A report can include your logs, which do contain glucose, insulin, carbs, and your therapy settings, along with any screenshots you attach and, unless you stay anonymous, the contact details you fill in. Reports go to a support server run by the Trio team in the European Union, are kept for 90 days at most and then deleted automatically. You can also delete one yourself at any time under Sent Reports."
           }
         }
       }
@@ -312230,7 +313014,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobrazovat odznak aplikace s glukózou"
+            "value" : "Zobrazovat odznak aplikace s glykémií"
           }
         },
         "da" : {
@@ -312362,7 +313146,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobrazovat glukózu na odznaku aplikace"
+            "value" : "Zobrazovat glykémii na odznaku aplikace"
           }
         },
         "da" : {
@@ -312636,7 +313420,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobrazit hranice nízké a vysoké glukózy"
+            "value" : "Zobrazit hranice nízké a vysoké glykémie"
           }
         },
         "da" : {
@@ -314719,7 +315503,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faktor úpravy sigmoidní funkce ovlivňuje, jak rychle se mění tvé hodnoty ISF a jak rychle dosáhnou nastavených limitů Autosens Max a Min. Zvýšení faktoru úpravy zrychluje změnu tvého ISF a zmenšuje rozsah hodnot glukózy mezi limity Autosens Max a Min."
+            "value" : "Faktor úpravy sigmoidní funkce ovlivňuje, jak rychle se mění tvé hodnoty ISF a jak rychle dosáhnou nastavených limitů Autosens Max a Min. Zvýšení faktoru úpravy zrychluje změnu tvého ISF a zmenšuje rozsah hodnot glykémie mezi limity Autosens Max a Min."
           }
         },
         "da" : {
@@ -317607,7 +318391,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nejnižší podané množství SMB. Minimální dávka pro pumpy Omnipod je 0,05 U, u pump Medtronic se liší podle modelu (0,025 U až 0,10 U). Zkontroluj si prosím minimální bolus, který tvoje pumpa zvládne podat. Výchozí hodnota je 0,1."
+            "value" : "Nejnižší podané množství SMB. Minimální dávka pro pumpy Omnipod je 0,05 j, u pump Medtronic se liší podle modelu (0,025 j až 0,10 j). Zkontroluj si prosím minimální bolus, který tvoje pumpa zvládne podat. Výchozí hodnota je 0,1."
           }
         },
         "da" : {
@@ -318265,7 +319049,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poměr podávání SMB"
+            "value" : "Podíl inzulínu podávaného jako SMB"
           }
         },
         "da" : {
@@ -318395,7 +319179,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poměr vypočtené potřeby inzulínu podávané ve formě SMB."
+            "value" : "Podíl vypočtené potřebné dávky inzulínu, který se podává jako SMB."
           }
         },
         "da" : {
@@ -318527,7 +319311,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poměr podávání SMB"
+            "value" : "Podíl inzulínu podávaného jako SMB"
           }
         },
         "da" : {
@@ -319582,7 +320366,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyhlazená hodnota glukózy"
+            "value" : "Vyhlazená hodnota glykémie"
           }
         },
         "da" : {
@@ -321813,7 +322597,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Některé bazální dávky v tomto rozvrhu překračují maximální bazální dávku nebo je pumpa nepodporuje. Každá je zobrazena jako nejbližší hodnota, kterou lze uložit. Před uložením je zkontrolujte."
+            "value" : "Některé bazální dávky v tomto rozvrhu překračují maximální bazální dávku nebo je pumpa nepodporuje. Každá je zobrazena jako nejbližší hodnota, kterou lze uložit. Před uložením je zkontroluj."
           }
         },
         "da" : {
@@ -321943,7 +322727,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Některé soubory nebyly doručeny na server týmu Trio. Zkuste to znovu."
+            "value" : "Některé soubory nebyly doručeny na server týmu Trio. Zkus to znovu."
           }
         },
         "da" : {
@@ -330883,7 +331667,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "% super bolusu"
+            "value" : "Procento superbolusu"
           }
         },
         "da" : {
@@ -331403,7 +332187,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Super-mikro-bolus"
+            "value" : "Supermikrobolus"
           }
         },
         "da" : {
@@ -335589,7 +336373,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chování v cíli (Target Behavior)"
+            "value" : "Chování cíle"
           }
         },
         "da" : {
@@ -338772,7 +339556,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Děkujeme. ID vašeho hlášení je %@. Uveďte jej, pokud se na tento problém budete ptát na Discordu nebo Facebooku."
+            "value" : "Děkujeme. ID tvého hlášení je %@. Uveď jej, pokud se na tento problém budeš ptát na Discordu nebo Facebooku."
           }
         },
         "da" : {
@@ -341404,7 +342188,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Míra, o kterou by měla tvoje glukóza stoupat nebo klesat pouze na základě aktivity inzulínu."
+            "value" : "Míra, o kterou by měla tvoje glykémie stoupat nebo klesat pouze na základě aktivity inzulínu."
           }
         },
         "da" : {
@@ -341794,7 +342578,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Doba působení inzulínu (DIA) určuje, jak dlouho tvůj inzulín po podání dávky nadále snižuje hladinu glukózy."
+            "value" : "Doba působení inzulínu (DIA) určuje, jak dlouho tvůj inzulín po podání dávky nadále snižuje hladinu glykémie."
           }
         },
         "da" : {
@@ -342314,7 +343098,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přepínač „Stahovat ošetření“ (Fetch Treatments) umožňuje stahování sacharidů a dočasných cílů zadaných v Careportalu nebo jiným nahrávajícím zařízením než je Trio přímo z Nightscoutu."
+            "value" : "Přepínač „Stahovat záznamy o léčbě“ umožňuje stahovat z Nightscoutu záznamy o sacharidech a dočasných cílech zadaných v Careportalu nebo nahraných jiným zařízením než Trio."
           }
         },
         "da" : {
@@ -342835,7 +343619,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "První hodnota je vaše cílová glykémie z nastavení. Druhá hodnota za šipkou je upravená cílová glykémie použitá pro poslední výpočet automatického dávkování. Druhá hodnota se zobrazuje, pokud máte aktivní dočasný cíl, dočasný režim nebo zapnutou jednu z voleb Chování cíle (Target Behavior)."
+            "value" : "První hodnota je tvoje cílová glykémie z nastavení. Druhá hodnota za šipkou je upravená cílová glykémie použitá pro poslední výpočet automatického dávkování. Druhá hodnota se zobrazuje, pokud máš aktivní dočasný cíl, dočasný režim nebo zapnutou jednu z voleb Chování cíle (Target Behavior)."
           }
         },
         "da" : {
@@ -342965,7 +343749,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Předpovídaná hodnota glukózy za 4 hodiny na základě aktuálních odchylek klesajících k nule stejným tempem jako v poslední době."
+            "value" : "Předpovídaná hodnota glykémie za 4 hodiny na základě aktuálních odchylek klesajících k nule stejným tempem jako v poslední době."
           }
         },
         "da" : {
@@ -345045,7 +345829,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zvýšení cíle při šumu CGM zvýší tvůj cílovou glykémii, když systém detekuje zašuměná nebo nezpracovaná data ze senzoru. Ve výchozím nastavení se cíl zvýší na 130 % tvé nastavené cílové glykémie, aby se zohlednila nižší spolehlivost naměřených hodnot."
+            "value" : "Zvýšení cíle při šumu CGM zvýší tvou cílovou glykémii, když systém detekuje zašuměná nebo nezpracovaná data ze senzoru. Ve výchozím nastavení se cíl zvýší na 130 % tvé nastavené cílové glykémie, aby se zohlednila nižší spolehlivost naměřených hodnot."
           }
         },
         "da" : {
@@ -345963,7 +346747,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profily se nepodařilo uložit a pumpa může stále používat bazální dávky profilu %1$@, zatímco Trio používá dávky profilu %2$@. Zkontrolujte bazální rozvrh v pumpě."
+            "value" : "Profily se nepodařilo uložit a pumpa může stále používat bazální dávky profilu %1$@, zatímco Trio používá dávky profilu %2$@. Zkontroluj bazální rozvrh v pumpě."
           }
         },
         "da" : {
@@ -346489,7 +347273,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Limit zbývajících sacharidů určuje horní hranici toho, kolik sacharidů bude systém předpokládat, že se vstřebává během 4 hodin, i když z tvých naměřených hodnot glukózy není patrné jasné vstřebávání."
+            "value" : "Limit zbývajících sacharidů určuje horní hranici toho, kolik sacharidů bude systém předpokládat, že se vstřebává během 4 hodin, i když z tvých naměřených hodnot glykémie není patrné jasné vstřebávání."
           }
         },
         "da" : {
@@ -346750,7 +347534,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Report je příliš velký. Zkuste použít méně snímků obrazovky nebo menší snímky."
+            "value" : "Report je příliš velký. Zkus použít méně snímků obrazovky nebo menší snímky."
           }
         },
         "da" : {
@@ -346880,7 +347664,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Report nebude obsahovat vaše jméno ani kontaktní údaje."
+            "value" : "Report nebude obsahovat tvoje jméno ani kontaktní údaje."
           }
         },
         "da" : {
@@ -347406,7 +348190,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavení v této sekci obvykle nevyžadují ŽÁDNÉ úpravy. Neměň je bez důkladného pochopení toho, co měníš, a celkového dopadu, který to bude mít na algoritmus."
+            "value" : "Nastavení v této sekci obvykle nevyžadují ŽÁDNÉ změny. Neměň je, pokud důkladně nerozumíš jejich významu a celkovému dopadu na fungování algoritmu."
           }
         },
         "da" : {
@@ -347536,7 +348320,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sigmoidní faktor úpravy (AF) ti umožňuje kontrolovat, jak rychle bude Sigmoidní dynamický ISF reagovat na změny hladiny glukózy a při jaké hodnotě glukózy dosáhneš svých limitů Autosens Max a Autosens Min."
+            "value" : "Sigmoidní faktor úpravy (AF) ti umožňuje kontrolovat, jak rychle bude Sigmoidní dynamický ISF reagovat na změny hladiny glykémie a při jaké hodnotě glykémie dosáhneš svých limitů Autosens Max a Autosens Min."
           }
         },
         "da" : {
@@ -347666,7 +348450,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simulátor vytváří vlnovitý vzorec, který napodobuje přirozené kolísání glukózy během dne."
+            "value" : "Simulátor vytváří vlnovitý vzorec, který napodobuje přirozené kolísání glykémie během dne."
           }
         },
         "da" : {
@@ -348316,7 +349100,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přepínač „Nahrávat ošetření“ (Upload Treatments) umožňuje nahrávání následujících datových sad na vaši připojenou URL adresu Nightscoutu:"
+            "value" : "Přepínač „Nahrávat záznamy o léčbě“ umožňuje nahrávat následující datové sady na tvoji připojenou URL adresu Nightscoutu:"
           }
         },
         "da" : {
@@ -349487,7 +350271,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lze mít nejvýše %lld profilů. Před vytvořením dalšího profil odstraňte."
+            "value" : "Lze mít nejvýše %lld profilů. Před vytvořením dalšího profil odstraň."
           }
         },
         "da" : {
@@ -351576,7 +352360,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tohle umožní Triu číst data z Apple Zdraví a zapisovat do něj. Musíš také udělit oprávnění v Nastavení > Zdraví > Přístup k datům. Pokud zadáš hodnotu glukózy do Apple Zdraví, otevři Trio a potvrď, že se v něm zobrazila."
+            "value" : "Tohle umožní Triu číst data z Apple Zdraví a zapisovat do něj. Musíš také udělit oprávnění v Nastavení > Zdraví > Přístup k datům. Pokud zadáš hodnotu glykémie do Apple Zdraví, otevři Trio a potvrď, že se v něm zobrazila."
           }
         },
         "da" : {
@@ -351712,7 +352496,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toto sestavení Trio neumožňuje odesílat reporty. Sdílejte prosím své protokoly na Discordu nebo Facebooku."
+            "value" : "Toto sestavení Trio neumožňuje odesílat hlášení. Sdílej prosím své diagnostické záznamy na Discordu nebo Facebooku."
           }
         },
         "da" : {
@@ -353948,7 +354732,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tato funkce byla dříve ve výchozím nastavení zapnutá, ale od verze oref0 0.6.0 bude standardně vypnutá (nebude se aktivovat automaticky). (Od verze 0.6.0 již totiž není potřeba.) Funkce automaticky snižuje cílovou glykémii algoritmu oref0, pokud je aktuální i předpokládaná výsledná glykémie vysoká. Pomáhá tak předcházet vysokým hodnotám glykémie a zmírňovat je. Zároveň automaticky přechází na snížený dočasný bazál, aby glykémie plynule klesala ke skutečné cílové hodnotě. Pokud se vám toto chování zdá příliš agresivní, můžete funkci vypnout. Pokud tak učiníte, dejte nám prosím vědět, abychom lépe porozuměli tomu, jaká nastavení uživatelům nejlépe vyhovují."
+            "value" : "Tato funkce byla dříve ve výchozím nastavení zapnutá, ale od verze oref0 0.6.0 bude standardně vypnutá (nebude se aktivovat automaticky). (Od verze 0.6.0 již totiž není potřeba.) Funkce automaticky snižuje cílovou glykémii algoritmu oref0, pokud je aktuální i předpokládaná výsledná glykémie vysoká. Pomáhá tak předcházet vysokým hodnotám glykémie a zmírňovat je. Zároveň automaticky přechází na snížený dočasný bazál, aby glykémie plynule klesala ke skutečné cílové hodnotě. Pokud se ti toto chování zdá příliš agresivní, můžeš funkci vypnout. Pokud tak učiníš, dej nám prosím vědět, abychom lépe porozuměli tomu, jaká nastavení uživatelům nejlépe vyhovují."
           }
         },
         "da" : {
@@ -354086,7 +354870,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tato funkce, která je ve výchozím nastavení povolena, resetuje poměr Autosens na neutrální hodnotu při převinutí pumpy za předpokladu, že to odpovídá pravděpodobné výměně kanyly. Autosens se začne znovu učit citlivost od okamžiku převinutí, což může trvat až 6 hodin. Pokud obvykle převinujete pumpu nezávisle na výměně kanyly, možná byste měli zvážit vypnutí této funkce."
+            "value" : "Tato funkce, která je ve výchozím nastavení povolena, resetuje poměr Autosens na neutrální hodnotu při převinutí pumpy za předpokladu, že to odpovídá pravděpodobné výměně kanyly. Autosens se začne znovu učit citlivost od okamžiku převinutí, což může trvat až 6 hodin. Pokud obvykle převinuješ pumpu nezávisle na výměně kanyly, zvaž vypnutí této funkce."
           }
         },
         "da" : {
@@ -354874,7 +355658,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tohle je strop násobitele pro Autosens (a Autotune), který nastavuje 20% limit na to, jak vysoko se může poměr Autosens vyšplhat. To následně určuje, jak moc může Autosens navýšit bazály, jak moc může snížit ISF a jak nízko může nastavit cílovou glykémii."
+            "value" : "Toto je horní limit násobitele pro Autosens (a Autotune), který nastavuje 20% limit na to, jak vysoký může být poměr Autosens. To následně určuje, jak moc může Autosens navýšit bazály, jak moc může snížit ISF a jak nízko může nastavit cílovou glykémii."
           }
         },
         "da" : {
@@ -357261,7 +358045,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To znamená, že Trio nemusí mít úplné informace o tom, kolik aktivního inzulínu nebo sacharidů bylo v těle v okamžiku, kdy jste na systém přešli."
+            "value" : "To znamená, že Trio nemusí mít úplné informace o tom, kolik aktivního inzulínu nebo sacharidů bylo v těle v okamžiku přechodu na systém."
           }
         },
         "da" : {
@@ -357659,7 +358443,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tento vrchol informuje systém, kdy má očekávat nejsilnější účinek na snížení glukózy, což pomáhá přesněji předpovídat trendy glukózy."
+            "value" : "Tento vrchol informuje systém, kdy má očekávat nejsilnější účinek na snížení glykémie, což pomáhá přesněji předpovídat trendy glykémie."
           }
         },
         "da" : {
@@ -358447,7 +359231,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toto nastavení ti umožňuje vybrat si mezi „kuželem nejistoty“ (Cone) a čárami předpovědi OpenAPS (Forecast Lines) pro graf předpovědi glukózy. Popis obou možností najdeš níže."
+            "value" : "Toto nastavení ti umožňuje vybrat si mezi „kuželem nejistoty“ (Cone) a čárami předpovědi OpenAPS (Forecast Lines) pro graf předpovědi glykémie. Popis obou možností najdeš níže."
           }
         },
         "da" : {
@@ -358707,7 +359491,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toto nastavení určuje, které štítky s množstvím bolusu se budou zobrazovat na hlavním grafu aplikace Trio. Bolusy se zobrazují jako modré obrácené trojúhelníky s číslem udávajícím množství. V závislosti na zvolené možnosti se zobrazí štítek pouze u bolusů, které jsou rovny nebo vyšší než dané množství. Pokud například zvolíš „0,5 U a více“, zobrazí se štítek pouze u bolusů o velikosti 0,5 U nebo více."
+            "value" : "Toto nastavení určuje, které štítky s množstvím bolusu se budou zobrazovat na hlavním grafu aplikace Trio. Bolusy se zobrazují jako modré obrácené trojúhelníky s číslem udávajícím množství. V závislosti na zvolené možnosti se zobrazí štítek pouze u bolusů, které jsou rovny nebo vyšší než dané množství. Pokud například zvolíš „0,5 j a více“, zobrazí se štítek pouze u bolusů o velikosti 0,5 j nebo více."
           }
         },
         "da" : {
@@ -359754,7 +360538,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tohle přidá tvou aktuální glykémii do pravého horního rohu ikony Tria jako červený odznak oznámení. Změna nastavení se projeví při dalším načtení glukózy."
+            "value" : "Tohle přidá tvou aktuální glykémii do pravého horního rohu ikony Tria jako červený odznak oznámení. Změna nastavení se projeví při dalším načtení glykémie."
           }
         },
         "da" : {
@@ -359884,7 +360668,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tohle zpětně načte 24 hodin dat o glukóze z tvé připojené adresy Nightscout do Tria"
+            "value" : "Tohle zpětně načte 24 hodin dat o glykémii z tvé připojené adresy Nightscout do Tria"
           }
         },
         "da" : {
@@ -364241,7 +365025,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokud přesto chcete podat bolus, otočte korunkou."
+            "value" : "Pokud přesto chceš podat bolus, otočte korunkou."
           }
         },
         "da" : {
@@ -364761,7 +365545,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro nastavení svého CGM klepni na tlačítko níže. V otevřeném formuláři zadej své přihlašovací údaje k Nightscoutu, abys se připojil ke své instanci."
+            "value" : "Pro nastavení svého CGM klepni na tlačítko níže. V otevřeném formuláři zadej své přihlašovací údaje k Nightscoutu, aby ses připojil ke své instanci."
           }
         },
         "da" : {
@@ -365021,7 +365805,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro vypnutí vyhlazování přejdi do Nastavení > Zařízení > Kontinuální monitor glukózy > Vyhlazená hodnota glukózy a přepínač vypni."
+            "value" : "Pro vypnutí vyhlazování přejdi do Nastavení > Zařízení > Kontinuální monitor glukózy > Vyhlazená hodnota glykémie a přepínač vypni."
           }
         },
         "da" : {
@@ -365151,7 +365935,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zapnutí nebo konfigurace Varšavské metody v Trio, přejděte do Nastavení > Funkce > Nastavení jídla."
+            "value" : "Zapnutí nebo konfigurace Varšavské metody v Trio, přejdi do Nastavení > Funkce > Nastavení jídla."
           }
         },
         "da" : {
@@ -365411,7 +366195,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chceš-li změnit způsob zobrazování naměřených hodnot glukózy, přejdi do Nastavení > Funkce > Uživatelské rozhraní > Barevné schéma glukózy."
+            "value" : "Chceš-li změnit způsob zobrazování naměřených hodnot glykémie, přejdi do Nastavení > Funkce > Uživatelské rozhraní > Barevné schéma glykémie."
           }
         },
         "da" : {
@@ -367252,7 +368036,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Celková denní dávka (U)"
+            "value" : "Celková denní dávka (j)"
           }
         },
         "da" : {
@@ -368981,7 +369765,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ošetření"
+            "value" : "Záznamy o léčbě"
           }
         },
         "da" : {
@@ -370556,7 +371340,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio vás může upozorňovat na různé události, když aplikaci používáte. Aby Trio fungovalo správně, musíte mu povolit odesílání oznámení."
+            "value" : "Trio tě může upozorňovat na různé události, když aplikaci používáš. Aby Trio fungovalo správně, musíš mu povolit odesílání oznámení."
           }
         },
         "da" : {
@@ -371728,7 +372512,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio se nepodařilo u společnosti Apple ověřit pravost této kopie aplikace. Zkuste to prosím později."
+            "value" : "Trio se nepodařilo u společnosti Apple ověřit pravost této kopie aplikace. Zkus to prosím později."
           }
         },
         "da" : {
@@ -372118,7 +372902,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio nemá dostatek dat z uzavřené smyčky k zapnutí funkce Dynamic ISF. Sběr těchto dat může trvat až 7 dní."
+            "value" : "Trio nemá dostatek dat z uzavřené smyčky k zapnutí dynamického ISF. Sběr těchto dat může trvat až 7 dní."
           }
         },
         "da" : {
@@ -372640,7 +373424,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio se nepodařilo podle plánu přepnout na %1$@ v %2$@: %3$@ Otevřete Trio."
+            "value" : "Trio se nepodařilo podle plánu přepnout na %1$@ v %2$@: %3$@ Otevři Trio."
           }
         },
         "da" : {
@@ -372776,7 +373560,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio se nepodařilo podle plánu přepnout na %1$@ v %2$@. Otevřete Trio."
+            "value" : "Trio se nepodařilo podle plánu přepnout na %1$@ v %2$@. Otevři Trio."
           }
         },
         "da" : {
@@ -373302,7 +374086,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio importovalo ostatní profily. Chybějící profily můžete později vytvořit v Nastavení > Terapie > Terapeutické profily."
+            "value" : "Trio importovalo ostatní profily. Chybějící profily můžeš později vytvořit v Nastavení > Terapie > Terapeutické profily."
           }
         },
         "da" : {
@@ -374083,7 +374867,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio je navrženo tak, aby ti pomohlo efektivně spravovat tvůj diabetes. Chcete-li získat co nejvíce z aplikace, provedu tě nastavením některých základních parametrů."
+            "value" : "Trio je navrženo tak, aby ti pomohlo efektivně spravovat tvůj diabetes. Chceš-li získat co nejvíce z aplikace, provedu tě nastavením některých základních parametrů."
           }
         },
         "da" : {
@@ -374733,7 +375517,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio umožňuje vytvářet automatizace pomocí zkratek pro iOS. Přejděte do aplikace pro vytváření nových automatizací."
+            "value" : "Trio umožňuje vytvářet automatizace pomocí zkratek pro iOS. Přejdi do aplikace pro vytváření nových automatizací."
           }
         },
         "da" : {
@@ -375124,7 +375908,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio může snížit nebo zastavit podávání bazálního inzulinu, pokud předpovídá nízkou glykémii. Nikdy nepodá dodatečný inzulin za účelem snížení vysoké glykémie.\nTrio nečeká na dosažení jedné pevně stanovené hodnoty glykémie. Sleduje předpověď a včas snižuje bazál. V tomto režimu se Trio chová, jako by maximální IOB bylo 0. Uložené nastavení se nemění.\nPokud je IOB záporné v důsledku snížení bazálu funkcí LGS, může Trio podat dodatečný inzulin, dokud IOB nedosáhne 0."
+            "value" : "Trio může snížit nebo zastavit podávání bazálního inzulínu, pokud předpovídá nízkou glykémii. Nikdy nepodá dodatečný inzulín za účelem snížení vysoké glykémie.\nTrio nečeká na dosažení jedné pevně stanovené hodnoty glykémie. Sleduje předpověď a včas snižuje bazál. V tomto režimu se Trio chová, jako by maximální IOB bylo 0. Uložené nastavení se nemění.\nPokud je IOB záporné v důsledku snížení bazálu funkcí LGS, může Trio podat dodatečný inzulín, dokud IOB nedosáhne 0."
           }
         },
         "da" : {
@@ -376426,7 +377210,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio odešle bazální dávky tohoto profilu do pumpy a ihned začne používat jeho sacharidové poměry, citlivosti na inzulin a cílové glykémie."
+            "value" : "Trio odešle bazální dávky tohoto profilu do pumpy a ihned začne používat jeho sacharidové poměry, citlivosti na inzulín a cílové glykémie."
           }
         },
         "da" : {
@@ -377608,7 +378392,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trio používá nové nastavení, ale nepodařilo se jej uložit do aktivního profilu. Zkuste nastavení uložit znovu."
+            "value" : "Trio používá nové nastavení, ale nepodařilo se jej uložit do aktivního profilu. Zkus nastavení uložit znovu."
           }
         },
         "da" : {
@@ -379044,7 +379828,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jednoduchý widget Trio na zamknuté obrazovce zobrazuje aktuální hodnotu glukózy, šipku trendu, deltu a časové razítko aktuálního měření."
+            "value" : "Jednoduchý widget Trio na zamknuté obrazovce zobrazuje aktuální hodnotu glykémie, šipku trendu, deltu a časové razítko aktuálního měření."
           }
         },
         "da" : {
@@ -379174,7 +379958,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jednoduchý widget Trio pro Hodinky/Carplay zobrazuje aktuální hodnotu glukózy, šipku trendu, deltu a časové razítko aktuálního měření."
+            "value" : "Jednoduchý widget Trio pro Hodinky/Carplay zobrazuje aktuální hodnotu glykémie, šipku trendu, deltu a časové razítko aktuálního měření."
           }
         },
         "da" : {
@@ -380085,7 +380869,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Po zapnutí se množství sacharidů v gramech potřebné k prevenci nízké glykémie zobrazí jako oznamovací odznak nad hlavní ikonou na úvodní obrazovce Trio.\n\nPo zapnutí nastavte hranici potřebných sacharidů na nejnižší množství sacharidů, které chcete doporučovat. Pokud je potřebné množství sacharidů nižší než tato hodnota, doporučení se nezobrazí.\n\nPoznámka: Sacharidy navržené touto funkcí jsou pouze doporučením, nikoli požadavkem. V závislosti na aktuální přesnosti senzoru a správnosti vašeho nastavení se může doporučené množství výrazně lišit. Před konzumací doporučeného množství sacharidů situaci pečlivě posuďte."
+            "value" : "Po zapnutí se množství sacharidů v gramech potřebné k prevenci nízké glykémie zobrazí jako oznamovací odznak nad hlavní ikonou na úvodní obrazovce Trio.\n\nPo zapnutí nastav hranici potřebných sacharidů na nejnižší množství sacharidů, které chceš doporučovat. Pokud je potřebné množství sacharidů nižší než tato hodnota, doporučení se nezobrazí.\n\nPoznámka: Sacharidy navržené touto funkcí jsou pouze doporučením, nikoli požadavkem. V závislosti na aktuální přesnosti senzoru a správnosti tvého nastavení se může doporučené množství výrazně lišit. Před konzumací doporučeného množství sacharidů situaci pečlivě posuď."
           }
         },
         "da" : {
@@ -383781,7 +384565,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obnovit, pokud neběží dočasný bazál"
+            "value" : "Obnovit podávání bez aktivního dočasného bazálu"
           }
         },
         "da" : {
@@ -385879,7 +386663,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktualizuji ošetření..."
+            "value" : "Aktualizuji záznamy o léčbě..."
           }
         },
         "da" : {
@@ -386408,7 +387192,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nahrát glukózu"
+            "value" : "Nahrát glykémii"
           }
         },
         "da" : {
@@ -386540,7 +387324,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nahrát glukózu do Nightscoutu"
+            "value" : "Nahrát glykémii do Nightscoutu"
           }
         },
         "da" : {
@@ -388508,7 +389292,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Používat vlastní čas vrcholu účinku"
+            "value" : "Používat vlastní čas maxima účinku inzulínu"
           }
         },
         "da" : {
@@ -389311,7 +390095,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Použijte tuto možnost, pokud se komplikace Trio aktualizují se zpožděním. Na ciferníku hodinek zobrazí každou novou naměřenou hodnotu."
+            "value" : "Použij tuto možnost, pokud se komplikace Trio aktualizují se zpožděním. Na ciferníku hodinek zobrazí každou novou naměřenou hodnotu."
           }
         },
         "da" : {
@@ -389572,7 +390356,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Použijte tuto možnost, pokud se komplikace Trio aktualizují se zpožděním. Hodinky umožňují aktualizaci komplikací pouze několikrát za hodinu, takže mohou zobrazovat zastaralé hodnoty. Obrázek kontaktu toto omezení nemá: mění se s každou novou naměřenou hodnotou.\n\nTrio vykresluje vaše údaje do fotografie kontaktu v iPhonu. Sami si vyberete, co má zobrazovat, například glykémii, trend, IOB, COB nebo poslední cyklus smyčky. Přidejte tento kontakt na ciferník pomocí komplikace Kontakty."
+            "value" : "Použij tuto možnost, pokud se komplikace Trio aktualizují se zpožděním. Hodinky umožňují aktualizaci komplikací pouze několikrát za hodinu, takže mohou zobrazovat zastaralé hodnoty. Obrázek kontaktu toto omezení nemá: mění se s každou novou naměřenou hodnotou.\n\nTrio vykresluje tvoje údaje do fotografie kontaktu v iPhonu. Sám si vybereš, co má zobrazovat, například glykémii, trend, IOB, COB nebo poslední cyklus smyčky. Přidej tento kontakt na ciferník pomocí komplikace Kontakty."
           }
         },
         "da" : {
@@ -392729,7 +393513,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Čekejte prosím"
+            "value" : "Počkej prosím"
           }
         },
         "da" : {
@@ -393386,7 +394170,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varování: Před úpravou těchto nastavení se ujistěte, že jste si plně vědomi dopadu, který tyto změny budou mít."
+            "value" : "Varování: Před úpravou těchto nastavení se ujisti, že si plně uvědomuješ dopadu, který tyto změny budou mít."
           }
         },
         "da" : {
@@ -394166,7 +394950,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varování: Musíte také udělit oprávnění v Nastavení systému iOS pro aplikaci Zdraví."
+            "value" : "Varování: Musíš také udělit oprávnění v Nastavení systému iOS pro aplikaci Zdraví."
           }
         },
         "da" : {
@@ -396155,7 +396939,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Doporučujeme si je pečlivě projít – Trio vás provede krok za krokem."
+            "value" : "Doporučujeme si je pečlivě projít – Trio tě provede krok za krokem."
           }
         },
         "da" : {
@@ -397983,6 +398767,7 @@
       }
     },
     "What stays on your device" : {
+      "extractionState" : "stale",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -398108,6 +398893,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會留在你裝置上的內容"
+          }
+        }
+      }
+    },
+    "What telemetry never sends" : {
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hva telemetrien aldri sender"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What telemetry never sends"
           }
         }
       }
@@ -399816,7 +400731,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokud je tato funkce zapnuta, Trio vytvoří přizpůsobitelnou událost v kalendáři, která tě bude informovat o aktuální hodnotě glukózy po každém úspěšném cyklu smyčky."
+            "value" : "Pokud je tato funkce zapnuta, Trio vytvoří přizpůsobitelnou událost v kalendáři, která tě bude informovat o aktuální hodnotě glykémie po každém úspěšném cyklu smyčky."
           }
         },
         "da" : {
@@ -400076,7 +400991,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Když je povoleno dálkové ovládání, můžete do aplikace Trio odesílat bolusy, dočasné režimy, dočasné cíle, sacharidy a další příkazy prostřednictvím push oznámení."
+            "value" : "Když je povoleno dálkové ovládání, můžeš do aplikace Trio odesílat bolusy, dočasné režimy, dočasné cíle, sacharidy a další příkazy prostřednictvím push oznámení."
           }
         },
         "da" : {
@@ -400336,7 +401251,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokud jsou povoleny zastaralé hodnoty, simulátor bude opakovaně posílat poslední vygenerovanou hodnotu glukózy."
+            "value" : "Pokud jsou povoleny zastaralé hodnoty, simulátor bude opakovaně posílat poslední vygenerovanou hodnotu glykémie."
           }
         },
         "da" : {
@@ -401388,7 +402303,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Po zapnutí této možnosti hodinky předávají iPhonu stav nabití baterie a informace o nabíjení. Trio je přidává ke stavu zařízení nahrávanému do Nightscoutu, kde je mohou zobrazit sledovací aplikace, například LoopFollow. Ve výchozím nastavení je funkce vypnutá: tyto údaje uvidí každý, kdo má přístup k vašemu Nightscoutu."
+            "value" : "Po zapnutí této možnosti hodinky předávají iPhonu stav nabití baterie a informace o nabíjení. Trio je přidává ke stavu zařízení nahrávanému do Nightscoutu, kde je mohou zobrazit sledovací aplikace, například LoopFollow. Ve výchozím nastavení je funkce vypnutá: tyto údaje uvidí každý, kdo má přístup k tvému Nightscoutu."
           }
         },
         "da" : {
@@ -402574,7 +403489,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Během nastavování Trio nadále pracuje s vaším předchozím nastavením."
+            "value" : "Během nastavování Trio nadále pracuje s tvým předchozím nastavením."
           }
         },
         "da" : {
@@ -404425,7 +405340,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tato oprávnění můžete kdykoli změnit v aplikaci iOS nastavení."
+            "value" : "Tato oprávnění můžeš kdykoli změnit v aplikaci iOS nastavení."
           }
         },
         "da" : {
@@ -405595,7 +406510,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dnes jste již odeslali několik reportů. Zkuste to prosím zítra."
+            "value" : "Dnes jsi již odeslal několik reportů. Zkus to prosím zítra."
           }
         },
         "da" : {
@@ -405855,7 +406770,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše nastavení algoritmu (dříve nazývané \"OpenAPS nastavení\") jsou obnovena na výchozí hodnoty."
+            "value" : "Tvoje nastavení algoritmu (dříve nazývané \"OpenAPS nastavení\") jsou obnovena na výchozí hodnoty."
           }
         },
         "da" : {
@@ -407163,7 +408078,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tvá data o léčbě za posledních 24 hodin (události pumpy, záznamy sacharidů, křivka glukózy atd.) nejsou migrována."
+            "value" : "Tvá data o léčbě za posledních 24 hodin (události pumpy, záznamy sacharidů, křivka glykémie atd.) nejsou migrována."
           }
         },
         "da" : {
@@ -407293,7 +408208,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše protokoly"
+            "value" : "Tvoje protokoly"
           }
         },
         "da" : {
@@ -407423,7 +408338,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše protokoly jsou příliš velké pro odeslání. Vypněte možnost Přiložit mé protokoly a sdílejte je na Discordu nebo Facebooku."
+            "value" : "Tvoje protokoly jsou příliš velké pro odeslání. Vypni možnost Přiložit mé protokoly a sdílej je na Discordu nebo Facebooku."
           }
         },
         "da" : {
@@ -407553,7 +408468,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše protokoly se nepodařilo připravit. Zkuste to znovu nebo vypněte možnost Přiložit mé protokoly."
+            "value" : "Tvoje protokoly se nepodařilo připravit. Zkus to znovu nebo vypni možnost Přiložit mé protokoly."
           }
         },
         "da" : {
@@ -407814,7 +408729,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše adresa Nightscoutu, hesla a sériová čísla zařízení jsou odstraněny."
+            "value" : "Tvoje adresa Nightscoutu, hesla a sériová čísla zařízení jsou odstraněny."
           }
         },
         "da" : {
@@ -408610,7 +409525,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hodinky mohou získávat naměřené hodnoty přímo z vašeho zařízení %1$@. To pomáhá, když je iPhone mimo dosah.\n\nHodinky přednostně zobrazují hodnoty z iPhonu. Pokud je přestanou přijímat, začnou samy číst hodnoty ze senzoru. V bublině s glykémií se pak zobrazí malý symbol hodinek.\n\nChcete-li tuto funkci zapnout nebo vypnout, otevřete nastavení zařízení %2$@ a použijte možnost „Číst na Apple Watch“."
+            "value" : "Hodinky mohou získávat naměřené hodnoty přímo z tvého zařízení %1$@. To pomáhá, když je iPhone mimo dosah.\n\nHodinky přednostně zobrazují hodnoty z iPhonu. Pokud je přestanou přijímat, začnou samy číst hodnoty ze senzoru. V bublině s glykémií se pak zobrazí malý symbol hodinek.\n\nChceš-li tuto funkci zapnout nebo vypnout, otevři nastavení zařízení %2$@ a použij možnost „Číst na Apple Watch“."
           }
         },
         "da" : {
@@ -408746,7 +409661,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hodinky mohou samostatně číst hodnoty z vašeho zařízení %@, když je iPhone mimo dosah."
+            "value" : "Hodinky mohou samostatně číst hodnoty z tvého zařízení %@, když je iPhone mimo dosah."
           }
         },
         "da" : {
