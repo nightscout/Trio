@@ -15,7 +15,10 @@ actor WatchNightscoutUploader {
     private static let keychainService = "org.nightscout.trio.watch.nightscout"
     private static let keychainAccount = "credentials"
 
-    private var credentials: WatchNightscoutCredentials? = WatchNightscoutUploader.loadCredentials()
+    private var credentials: WatchNightscoutCredentials?
+    /// Before the watch's first unlock after a restart the keychain refuses the read; it is tried again at the next
+    /// upload instead of leaving the watch without credentials until the phone sends them again.
+    private var credentialsRead = false
     private var isUploading = false
 
     private let session: URLSession = {
@@ -27,6 +30,8 @@ actor WatchNightscoutUploader {
     }()
 
     func setCredentials(_ new: WatchNightscoutCredentials?) {
+        readCredentialsIfNeeded()
+        credentialsRead = true
         guard new != credentials else { return }
         credentials = new
         Self.saveCredentials(new)
@@ -38,6 +43,7 @@ actor WatchNightscoutUploader {
     }
 
     func upload(adding readings: [BloodGlucose], now: Date = Date()) async {
+        readCredentialsIfNeeded()
         guard let credentials else { return }
         let pending = Self.merged(Self.loadPending(), readings, now: now)
         Self.savePending(pending)
@@ -162,13 +168,32 @@ actor WatchNightscoutUploader {
         ]
     }
 
-    private static func loadCredentials() -> WatchNightscoutCredentials? {
+    private func readCredentialsIfNeeded() {
+        guard !credentialsRead else { return }
+        switch Self.loadCredentials() {
+        case let .read(saved):
+            credentials = saved
+            credentialsRead = true
+        case .locked:
+            WatchLogger.shared.info(.data, "Nightscout: the keychain is locked until the watch's first unlock, tried again later")
+        }
+    }
+
+    private enum KeychainRead {
+        case read(WatchNightscoutCredentials?)
+        /// The watch hasn't been unlocked since it started.
+        case locked
+    }
+
+    private static func loadCredentials() -> KeychainRead {
         var request = query
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
-        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-        return try? JSONDecoder().decode(WatchNightscoutCredentials.self, from: data)
+        let status = SecItemCopyMatching(request as CFDictionary, &item)
+        if status == errSecInteractionNotAllowed { return .locked }
+        guard status == errSecSuccess, let data = item as? Data else { return .read(nil) }
+        return .read(try? JSONDecoder().decode(WatchNightscoutCredentials.self, from: data))
     }
 
     private static func saveCredentials(_ credentials: WatchNightscoutCredentials?) {
@@ -178,6 +203,10 @@ actor WatchNightscoutUploader {
         item[kSecValueData as String] = data
         // read during background sensor wakes, also while locked
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess {
+            // kept in memory for now; without the saved copy the watch waits for the phone after its next restart
+            WatchLogger.shared.warning(.data, "Nightscout: the watch couldn't save its credentials (keychain status \(status))")
+        }
     }
 }
