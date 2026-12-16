@@ -290,7 +290,8 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                         options: 0
                     )
                 }
-                watchState.watchNightscout = self.watchNightscoutCredentials()
+                // only to a watch that reads the sensor: a watch without readings of its own has nothing to upload
+                watchState.watchNightscout = watchState.watchReadsSensor ? self.watchNightscoutCredentials() : nil
 
                 guard let latestGlucose = glucoseObjects.first else {
                     return watchState
