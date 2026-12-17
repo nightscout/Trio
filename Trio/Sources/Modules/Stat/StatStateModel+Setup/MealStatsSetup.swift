@@ -139,29 +139,17 @@ extension Stat.StateModel {
     }
 
     /// Returns the average macronutrient values for the given date range from the cache
-    /// - Parameter range: A tuple containing the start and end dates to get averages for
+    /// - Parameter range: The days to average
     /// - Returns: A tuple containing the average carbs, fat and protein values for the date range
-    func getCachedMealAverages(for range: (start: Date, end: Date)) -> (carbs: Double, fat: Double, protein: Double) {
-        return calculateAveragesForDateRange(from: range.start, to: range.end)
+    func getCachedMealAverages(for range: Range<Date>) -> (carbs: Double, fat: Double, protein: Double) {
+        calculateAveragesForDateRange(range)
     }
 
     /// Calculates the average macronutrient values for a given date range
-    /// - Parameters:
-    ///   - startDate: The start date of the range to calculate averages for
-    ///   - endDate: The end date of the range to calculate averages for
+    /// - Parameter range: The days to average
     /// - Returns: A tuple containing the average carbs, fat and protein values for the date range
-    func calculateAveragesForDateRange(from startDate: Date, to endDate: Date) -> (carbs: Double, fat: Double, protein: Double) {
-        // Cache keys are `startOfDay` dates, so a strict `date >= startDate`
-        // wrongly excludes today's bucket when `startDate` is even a few
-        // seconds past midnight (e.g. the `.day` initial scroll position is
-        // `startOfDay(today) + 1s`, leaving `today 00:00:00` just outside the
-        // range). Compare against the day *window* — a day belongs in the
-        // range if any moment of it overlaps the range. Fixes #1181.
-        let dayLength: TimeInterval = 86400
-        let relevantStats = dailyMealTotalsCache.filter { dayStart, _ in
-            let dayEnd = dayStart.addingTimeInterval(dayLength)
-            return dayStart < endDate && dayEnd > startDate
-        }
+    func calculateAveragesForDateRange(_ range: Range<Date>) -> (carbs: Double, fat: Double, protein: Double) {
+        let relevantStats = dailyMealTotalsCache.filter { dayStart, _ in range.contains(dayStart) }
 
         // Return zeros if no data exists for the range
         guard !relevantStats.isEmpty else { return (0, 0, 0) }
