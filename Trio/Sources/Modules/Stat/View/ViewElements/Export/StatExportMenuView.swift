@@ -345,6 +345,11 @@ struct StatExportMenuView: View {
             let fileName = "Trio-Statistics-\(formatter.string(from: Date()))"
 
             let reportPages = plannedPages()
+            let hasDailyProfiles = reportPages.contains {
+                if case .dailyGlucoseProfiles = $0 { return true }
+                return false
+            }
+            let dailyProfiles = hasDailyProfiles ? await state.prepareDailyGlucoseProfilesExportData(for: selectedRange) : [:]
             var pages: [AnyView] = []
             for (index, item) in reportPages.enumerated() {
                 pages.append(await buildPage(
@@ -355,7 +360,8 @@ struct StatExportMenuView: View {
                     trimmedReportName: trimmedReportName,
                     reportMetadata: reportMetadata,
                     periodStart: periodStart,
-                    periodEnd: periodEnd
+                    periodEnd: periodEnd,
+                    dailyProfiles: dailyProfiles
                 ))
             }
 
@@ -410,7 +416,8 @@ struct StatExportMenuView: View {
         trimmedReportName: String,
         reportMetadata: Stat.StateModel.ReportMetadata,
         periodStart: Date,
-        periodEnd: Date
+        periodEnd: Date,
+        dailyProfiles: [Date: Stat.StateModel.DailyGlucoseProfile]
     ) async -> AnyView {
         let chartType: ReportChartType
         let chartTypeDisplayName: String
@@ -446,11 +453,10 @@ struct StatExportMenuView: View {
         }
 
         if case let .dailyGlucoseProfiles(weeks) = item {
-            let profiles = await state.prepareDailyGlucoseProfilesExportData(for: selectedRange)
             return AnyView(page {
                 DailyGlucoseProfilesPDFChart(
                     weeks: weeks,
-                    profiles: profiles,
+                    profiles: dailyProfiles,
                     periodStart: periodStart,
                     periodEnd: periodEnd,
                     units: state.units,
