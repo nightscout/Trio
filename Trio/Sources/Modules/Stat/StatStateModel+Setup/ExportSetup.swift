@@ -240,6 +240,7 @@ extension Stat.StateModel {
         let cgmActive: Double?
         let loopActive: Double?
         let averageTDD: Double?
+        let averageTDDBolus: Double?
         let manualBolusPerDay: Double
         let smbPerDay: Double
         let externalBolusPerDay: Double
@@ -258,12 +259,56 @@ extension Stat.StateModel {
         return Double(filled.count) / Double(total)
     }
 
+    /// Share of the period covered by loop cycles. A cycle covers the time to the next one
+    /// when the gap is at most `maxGap`, otherwise one `cycle`.
+    static func loopCoverage(
+        of dates: [Date],
+        from start: Date,
+        to end: Date,
+        cycle: TimeInterval = 5 * 60,
+        maxGap: TimeInterval = 10 * 60
+    ) -> Double? {
+        let total = end.timeIntervalSince(start)
+        guard total > 0 else { return nil }
+        let sorted = dates.filter { $0 >= start && $0 < end }.sorted()
+        var covered: TimeInterval = 0
+        for (index, date) in sorted.enumerated() {
+            let next = index + 1 < sorted.count ? sorted[index + 1] : end
+            let gap = next.timeIntervalSince(date)
+            covered += gap <= maxGap ? gap : min(cycle, gap)
+        }
+        return min(covered / total, 1)
+    }
+
+    /// Whole calendar days after the day of `start` and before the day of `end`.
+    static func fullDays(from start: Date, to end: Date, calendar: Calendar = .current) -> (interval: DateInterval, count: Int)? {
+        guard let first = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) else { return nil }
+        let last = calendar.startOfDay(for: end)
+        guard last > first, let count = calendar.dateComponents([.day], from: first, to: last).day else { return nil }
+        return (DateInterval(start: first, end: last), count)
+    }
+
+    /// Average TDD and its stored bolus part over days with insulin. Bolus is nil unless every day has it.
+    static func averageTDD(of days: [TDDStats]) -> (total: Double, bolus: Double?)? {
+        let days = days.filter { $0.amount > 0 }
+        guard !days.isEmpty else { return nil }
+        let count = Double(days.count)
+        let boluses = days.compactMap(\.bolus)
+        return (
+            days.map(\.amount).reduce(0, +) / count,
+            boluses.count == days.count ? boluses.reduce(0, +) / count : nil
+        )
+    }
+
     func prepareSummaryExportData(for interval: StatsTimeInterval) async -> SummaryExportData {
         let widened = StatsTimeIntervalWithToday(rawValue: interval.rawValue) ?? .month
         let start = interval.periodStart
         let end = Date()
-        let days = max(end.timeIntervalSince(start) / 86400, 1)
         let calendar = Calendar.current
+        let fullDays = Self.fullDays(from: start, to: end, calendar: calendar)
+        let insulinStart = fullDays?.interval.start ?? start
+        let insulinEnd = fullDays?.interval.end ?? end
+        let days = fullDays.map { Double($0.count) } ?? max(end.timeIntervalSince(start) / 86400, 1)
 
         let ids = await fetchGlucose(for: widened)
         let hourlyStats = await Self.computeHourlyStats(from: ids)
@@ -274,7 +319,7 @@ extension Stat.StateModel {
 
         var loopDates: [Date] = []
         do {
-            let (allLoopIds, failedLoopIds) = try await fetchLoopStatRecords(for: widened)
+            let (allLoopIds, failedLoopIds) = try await fetchLoopStatRecords(since: start)
             let failed = Set(failedLoopIds)
             loopDates = await MainActor.run {
                 resolveLoopStatRecords(ids: allLoopIds.filter { !failed.contains($0) }).compactMap(\.start)
@@ -284,18 +329,24 @@ extension Stat.StateModel {
         }
 
         let boluses = (try? await fetchBolusEntries(
-            predicate: NSPredicate(format: "pumpEvent.timestamp >= %@", start as NSDate)
+            predicate: NSPredicate(
+                format: "pumpEvent.timestamp >= %@ AND pumpEvent.timestamp < %@",
+                insulinStart as NSDate,
+                insulinEnd as NSDate
+            )
         )) ?? []
-        let totals = BolusStats(date: start, entries: boluses)
+        let totals = BolusStats(date: insulinStart, entries: boluses)
         let bolusByHour = (0 ..< 24).map { hour in
-            let stats = BolusStats(date: start, entries: boluses.filter { calendar.component(.hour, from: $0.date) == hour })
+            let stats = BolusStats(
+                date: insulinStart,
+                entries: boluses.filter { calendar.component(.hour, from: $0.date) == hour }
+            )
             return HourlyBolus(hour: hour, manual: stats.manualBolus / days, smb: stats.smb / days)
         }
 
-        let firstFullDay = calendar.startOfDay(for: start)
-        let today = calendar.startOfDay(for: end)
-        let tddAmounts = await MainActor.run {
-            dailyTDDStats.filter { $0.date > firstFullDay && $0.date < today && $0.amount > 0 }.map(\.amount)
+        let dailyTDD = await MainActor.run { dailyTDDStats }
+        let tdd = fullDays.flatMap { days in
+            Self.averageTDD(of: dailyTDD.filter { days.interval.start <= $0.date && $0.date < days.interval.end })
         }
 
         return SummaryExportData(
@@ -309,8 +360,9 @@ extension Stat.StateModel {
                 timeInRangeType: timeInRangeType
             ),
             cgmActive: Self.slotCoverage(of: readings.map(\.date), from: start, to: end),
-            loopActive: Self.slotCoverage(of: loopDates, from: start, to: end),
-            averageTDD: tddAmounts.isEmpty ? nil : tddAmounts.reduce(0, +) / Double(tddAmounts.count),
+            loopActive: Self.loopCoverage(of: loopDates, from: start, to: end),
+            averageTDD: tdd?.total,
+            averageTDDBolus: tdd?.bolus,
             manualBolusPerDay: totals.manualBolus / days,
             smbPerDay: totals.smb / days,
             externalBolusPerDay: totals.external / days,

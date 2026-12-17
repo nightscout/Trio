@@ -128,7 +128,7 @@ struct SummaryPDFContent: View {
     }
 
     private var insulinMetrics: some View {
-        let bolusPerDay = data.manualBolusPerDay + data.smbPerDay + data.externalBolusPerDay
+        let bolusPerDay = data.averageTDDBolus ?? (data.manualBolusPerDay + data.smbPerDay + data.externalBolusPerDay)
         let basalPerDay = data.averageTDD.map { max($0 - bolusPerDay, 0) }
 
         return VStack(alignment: .leading, spacing: 3) {
