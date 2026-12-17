@@ -56,4 +56,10 @@ import Testing
         #expect(weeks.first!.contains(start))
         #expect(weeks.last!.contains(end))
     }
+
+    @Test("Chart values are clamped to the y-domain") func clamping() {
+        #expect(DailyGlucoseProfilesPDFChart.clamped(20) == 40)
+        #expect(DailyGlucoseProfilesPDFChart.clamped(120) == 120)
+        #expect(DailyGlucoseProfilesPDFChart.clamped(500) == 400)
+    }
 }

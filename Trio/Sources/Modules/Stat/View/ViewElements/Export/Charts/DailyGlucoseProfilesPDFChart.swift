@@ -14,6 +14,10 @@ struct DailyGlucoseProfilesPDFChart: View {
     private static let yDomainMgdL: ClosedRange<Double> = 40 ... 400
     private var cellHeight: CGFloat { weeks.count <= 3 ? 92 : 62 }
 
+    static func clamped(_ value: Double) -> Double {
+        min(max(value, yDomainMgdL.lowerBound), yDomainMgdL.upperBound)
+    }
+
     static func weeks(from start: Date, to end: Date, calendar: Calendar = .current) -> [[Date]] {
         let firstDay = calendar.startOfDay(for: start)
         let lastDay = calendar.startOfDay(for: end)
@@ -104,14 +108,14 @@ struct DailyGlucoseProfilesPDFChart: View {
                     AreaMark(
                         x: .value("Time", point.secondsOfDay),
                         yStart: .value("High", high.asUnit(units)),
-                        yEnd: .value("Above", max(point.value, high).asUnit(units)),
+                        yEnd: .value("Above", Self.clamped(max(point.value, high)).asUnit(units)),
                         series: .value("Above", "above-\(index)")
                     )
                     .foregroundStyle(Color.orange.opacity(0.45))
 
                     AreaMark(
                         x: .value("Time", point.secondsOfDay),
-                        yStart: .value("Below", min(point.value, low).asUnit(units)),
+                        yStart: .value("Below", Self.clamped(min(point.value, low)).asUnit(units)),
                         yEnd: .value("Low", low.asUnit(units)),
                         series: .value("Below", "below-\(index)")
                     )
@@ -119,11 +123,7 @@ struct DailyGlucoseProfilesPDFChart: View {
 
                     LineMark(
                         x: .value("Time", point.secondsOfDay),
-                        y: .value(
-                            "Glucose",
-                            min(max(point.value, Self.yDomainMgdL.lowerBound), Self.yDomainMgdL.upperBound)
-                                .asUnit(units)
-                        ),
+                        y: .value("Glucose", Self.clamped(point.value).asUnit(units)),
                         series: .value("Trace", "trace-\(index)")
                     )
                     .foregroundStyle(Color.blue)
