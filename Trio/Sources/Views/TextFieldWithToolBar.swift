@@ -21,6 +21,7 @@ public struct TextFieldWithToolBar: View {
     var unitsText: String?
     var unitsTextColor: Color
     var spokenLabel: String?
+    var cursorStartsAtEnd: Bool
 
     @FocusState private var isFocused: Bool
     @State private var localText: String = ""
@@ -46,7 +47,8 @@ public struct TextFieldWithToolBar: View {
         initialFocus: Bool = false,
         unitsText: String? = nil,
         unitsTextColor: Color = .secondary,
-        spokenLabel: String? = nil
+        spokenLabel: String? = nil,
+        cursorStartsAtEnd: Bool = false
     ) {
         _text = text
         self.placeholder = placeholder
@@ -68,6 +70,7 @@ public struct TextFieldWithToolBar: View {
         self.unitsText = unitsText
         self.unitsTextColor = unitsTextColor
         self.spokenLabel = spokenLabel
+        self.cursorStartsAtEnd = cursorStartsAtEnd
     }
 
     public var body: some View {
@@ -121,6 +124,17 @@ public struct TextFieldWithToolBar: View {
                 .onChange(of: isFocused) { _, newValue in
                     if newValue {
                         textFieldDidBeginEditing?()
+                        if cursorStartsAtEnd {
+                            // after the field has placed its own cursor
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                UIApplication.shared.sendAction(
+                                    #selector(UITextField.moveCursorToEnd),
+                                    to: nil,
+                                    from: nil,
+                                    for: nil
+                                )
+                            }
+                        }
                         // When gaining focus: if the value is zero and was previously cleared,
                         // keep the text field empty to show placeholder instead of "0"
                         if isZeroCleared, text == 0 {
@@ -226,6 +240,7 @@ public struct TextFieldWithToolBar: View {
                 }
             if unitsText != nil {
                 Text(unitsText ?? "").foregroundColor(unitsTextColor)
+                    .accessibilityHidden(spokenLabel != nil)
                     .onTapGesture {
                         isFocused = true
                     }
@@ -325,7 +340,7 @@ public struct TextFieldWithToolBar: View {
 }
 
 extension UITextField {
-    func moveCursorToEnd() {
+    @objc func moveCursorToEnd() {
         dispatchPrecondition(condition: .onQueue(.main))
         let newPosition = endOfDocument
         selectedTextRange = textRange(from: newPosition, to: newPosition)

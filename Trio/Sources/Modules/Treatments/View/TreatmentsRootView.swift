@@ -104,10 +104,17 @@ extension Treatments {
                         previousTextField: { focusedField = previousField(from: .fat) },
                         nextTextField: { focusedField = nextField(from: .fat) },
                         unitsText: String(localized: "g", comment: "Units for carbs"),
-                        spokenLabel: String(localized: "Fat")
+                        spokenLabel: String(localized: "Fat"),
+                        cursorStartsAtEnd: true
                     )
                     .focused($focusedField, equals: .fat)
                 }
+                .modifier(NutrientRowAccessibility(
+                    name: String(localized: "Fat"),
+                    amount: state.fat,
+                    isEditing: focusedField == .fat,
+                    edit: { focusedField = .fat }
+                ))
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = .fat }
 
@@ -124,10 +131,17 @@ extension Treatments {
                         previousTextField: { focusedField = previousField(from: .protein) },
                         nextTextField: { focusedField = nextField(from: .protein) },
                         unitsText: String(localized: "g", comment: "Units for carbs"),
-                        spokenLabel: String(localized: "Protein")
+                        spokenLabel: String(localized: "Protein"),
+                        cursorStartsAtEnd: true
                     )
                     .focused($focusedField, equals: .protein)
                 }
+                .modifier(NutrientRowAccessibility(
+                    name: String(localized: "Protein"),
+                    amount: state.protein,
+                    isEditing: focusedField == .protein,
+                    edit: { focusedField = .protein }
+                ))
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = .protein }
             }
@@ -386,7 +400,8 @@ extension Treatments {
                     previousTextField: { focusedField = previousField(from: .carbs) },
                     nextTextField: { focusedField = nextField(from: .carbs) },
                     unitsText: String(localized: "g", comment: "Units for carbs"),
-                    spokenLabel: String(localized: "Carbs")
+                    spokenLabel: String(localized: "Carbs"),
+                    cursorStartsAtEnd: true
                 )
                 .focused($focusedField, equals: .carbs)
                 .onChange(of: state.carbs) {
@@ -394,6 +409,12 @@ extension Treatments {
                 }
             }
             .font(.system(size: nutrientInputSize))
+            .modifier(NutrientRowAccessibility(
+                name: String(localized: "Carbs"),
+                amount: state.carbs,
+                isEditing: focusedField == .carbs,
+                edit: { focusedField = .carbs }
+            ))
             .contentShape(Rectangle())
             .onTapGesture { focusedField = .carbs }
         }
@@ -1031,4 +1052,25 @@ extension Treatments {
 /// Height of the treatment button, and of the bolus progress card that takes its place.
 private enum TreatmentCardMetrics {
     static let height: CGFloat = 35
+}
+
+/// The whole row is one VoiceOver element; while editing, the text field itself is.
+private struct NutrientRowAccessibility: ViewModifier {
+    var name: String
+    var amount: Decimal
+    var isEditing: Bool
+    var edit: () -> Void
+
+    private var value: String { amount.formatted() + " " + UnitSpelling.spoken("g") }
+
+    func body(content: Content) -> some View {
+        content
+            .padding(8)
+            .accessibilityElement(children: isEditing ? .contain : .ignore)
+            .accessibilityLabel(Text(verbatim: isEditing ? "" : name))
+            .accessibilityValue(Text(verbatim: isEditing ? "" : value))
+            .accessibilityAddTraits(isEditing ? [] : .isButton)
+            .accessibilityAction { edit() }
+            .padding(-8)
+    }
 }
