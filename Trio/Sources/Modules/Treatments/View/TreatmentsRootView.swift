@@ -94,7 +94,7 @@ extension Treatments {
         @ViewBuilder private func proteinAndFat() -> some View {
             HStack {
                 HStack {
-                    Text("Fat").font(.body)
+                    Text("Fat").font(.body).accessibilityHidden(true)
                     TextFieldWithToolBar(
                         text: $state.fat,
                         placeholder: "0",
@@ -114,7 +114,7 @@ extension Treatments {
                 Divider().foregroundStyle(.primary).fontWeight(.bold).frame(width: 10)
 
                 HStack {
-                    Text("Protein").font(.body)
+                    Text("Protein").font(.body).accessibilityHidden(true)
                     TextFieldWithToolBar(
                         text: $state.protein,
                         placeholder: "0",
@@ -375,7 +375,7 @@ extension Treatments {
 
         @ViewBuilder private func carbsTextField() -> some View {
             HStack {
-                Text("Carbs").font(.body)
+                Text("Carbs").font(.body).accessibilityHidden(true)
                 Spacer()
                 TextFieldWithToolBar(
                     text: $state.carbs,
