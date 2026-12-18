@@ -338,7 +338,7 @@ extension Treatments {
                             .foregroundStyle(Color.blue)
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(Text("Now"))
+                    .accessibilityLabel(Text("Reset time to now"))
                     .transition(.scale.combined(with: .opacity))
 
                     HStack(spacing: 4) {

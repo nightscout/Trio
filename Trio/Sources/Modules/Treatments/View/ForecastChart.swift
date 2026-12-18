@@ -209,6 +209,12 @@ struct ForecastChart: View {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.primary.opacity(0.2))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Eventual glucose"))
+            .accessibilityValue(Text(
+                eventualBG.map { $0.formatted(for: state.units) + " " + state.units.spokenValue }
+                    ?? String(localized: "Unavailable")
+            ))
         }
     }
 
@@ -296,6 +302,10 @@ struct ForecastChart: View {
         .accessibilityLabel(Text(forecastChartAccessibilityLabel))
     }
 
+    private var eventualBG: Int? {
+        state.simulatedDetermination?.eventualBG ?? state.determination.first?.eventualBG.map { Int(truncating: $0) }
+    }
+
     /// Spoken summary: latest glucose and the forecast eventual glucose.
     private var forecastChartAccessibilityLabel: String {
         let unitLabel = state.units == .mgdL ? String(localized: "mg/dL") : String(localized: "mmol/L")
@@ -306,10 +316,8 @@ struct ForecastChart: View {
         if let latest = state.latestGlucose {
             parts.append(String(localized: "latest", comment: "Accessibility") + " \(format(Int(latest.glucose))) \(unitLabel)")
         }
-        let eventual: Int? = state.simulatedDetermination?.eventualBG
-            ?? state.determination.first?.eventualBG.map { Int(truncating: $0) }
-        if let eventual {
-            parts.append(String(localized: "forecast eventually", comment: "Accessibility") + " \(format(eventual)) \(unitLabel)")
+        if let eventualBG {
+            parts.append(String(localized: "forecast eventually", comment: "Accessibility") + " \(format(eventualBG)) \(unitLabel)")
         }
         return parts.joined(separator: ", ")
     }
