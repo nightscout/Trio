@@ -113,9 +113,10 @@ extension Treatments {
                     name: String(localized: "Fat"),
                     amount: state.fat,
                     isEditing: focusedField == .fat,
+                    leading: 20,
+                    trailing: 13,
                     edit: { focusedField = .fat }
                 ))
-                .contentShape(Rectangle())
                 .onTapGesture { focusedField = .fat }
 
                 Divider().foregroundStyle(.primary).fontWeight(.bold).frame(width: 10)
@@ -140,9 +141,10 @@ extension Treatments {
                     name: String(localized: "Protein"),
                     amount: state.protein,
                     isEditing: focusedField == .protein,
+                    leading: 13,
+                    trailing: 20,
                     edit: { focusedField = .protein }
                 ))
-                .contentShape(Rectangle())
                 .onTapGesture { focusedField = .protein }
             }
             .font(.system(size: nutrientInputSize))
@@ -413,9 +415,10 @@ extension Treatments {
                 name: String(localized: "Carbs"),
                 amount: state.carbs,
                 isEditing: focusedField == .carbs,
+                leading: 20,
+                trailing: 20,
                 edit: { focusedField = .carbs }
             ))
-            .contentShape(Rectangle())
             .onTapGesture { focusedField = .carbs }
         }
 
@@ -1059,18 +1062,25 @@ private struct NutrientRowAccessibility: ViewModifier {
     var name: String
     var amount: Decimal
     var isEditing: Bool
+    /// How far the row's card or the divider is from the content, so the element fills its part of the row.
+    var leading: CGFloat
+    var trailing: CGFloat
     var edit: () -> Void
 
-    private var value: String { amount.formatted() + " " + UnitSpelling.spoken("g") }
+    private var value: String {
+        let textField = String(localized: "text field", comment: "Accessibility: spoken after the amount")
+        return "\(amount.formatted()) \(UnitSpelling.spoken("g")), \(textField)"
+    }
 
     func body(content: Content) -> some View {
         content
-            .padding(8)
+            .padding(EdgeInsets(top: 14, leading: leading, bottom: 14, trailing: trailing))
+            .contentShape(Rectangle())
             .accessibilityElement(children: isEditing ? .contain : .ignore)
             .accessibilityLabel(Text(verbatim: isEditing ? "" : name))
             .accessibilityValue(Text(verbatim: isEditing ? "" : value))
-            .accessibilityAddTraits(isEditing ? [] : .isButton)
+            .accessibilityHint(Text(verbatim: isEditing ? "" : String(localized: "Double-tap to edit.")))
             .accessibilityAction { edit() }
-            .padding(-8)
+            .padding(EdgeInsets(top: -14, leading: -leading, bottom: -14, trailing: -trailing))
     }
 }

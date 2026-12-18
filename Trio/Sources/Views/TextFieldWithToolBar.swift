@@ -24,6 +24,7 @@ public struct TextFieldWithToolBar: View {
     var cursorStartsAtEnd: Bool
 
     @FocusState private var isFocused: Bool
+    @AccessibilityFocusState private var isVoiceOverFocused: Bool
     @State private var localText: String = ""
     // State flag to track if the field was intentionally cleared to zero
     @State private var isZeroCleared: Bool = false
@@ -81,6 +82,7 @@ public struct TextFieldWithToolBar: View {
                 .foregroundColor(textColor)
                 .keyboardType(keyboardType)
                 .accessibilityLabel(Text(spokenLabel ?? placeholder))
+                .accessibilityFocused($isVoiceOverFocused)
                 .toolbar {
                     if isFocused {
                         // each button resets the font, so the bolus tile's large field font doesn't enlarge the icons
@@ -127,6 +129,7 @@ public struct TextFieldWithToolBar: View {
                         if cursorStartsAtEnd {
                             // after the field has placed its own cursor
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                isVoiceOverFocused = true
                                 UIApplication.shared.sendAction(
                                     #selector(UITextField.moveCursorToEnd),
                                     to: nil,
