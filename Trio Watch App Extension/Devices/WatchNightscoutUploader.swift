@@ -72,7 +72,11 @@ actor WatchNightscoutUploader {
                 "Nightscout: \(batch.count) watch reading(s) uploaded, \(due.count - batch.count) already there, \(left.count) waiting"
             )
         } catch {
-            WatchLogger.shared.warning(.data, "Nightscout: \(pending.count) watch reading(s) waiting", error: Self.redacted(error))
+            WatchLogger.shared.warning(
+                .data,
+                "Nightscout: \(pending.count) watch reading(s) waiting",
+                error: Self.redacted(error)
+            )
         }
     }
 

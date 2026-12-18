@@ -604,7 +604,8 @@ final class BaseAPSManager: APSManager, Injectable {
                 let whyNoForecast = determination.eventualBG == nil ? ", reason: \(determination.reason)" : ""
                 info(
                     .loop,
-                    "Determination: eventual BG \(determination.eventualBG.map { "\($0) mg/dL" } ?? "none"), temp basal \(determination.rate.map { "\($0) U/h for \(determination.duration ?? 0) min" } ?? "none"), SMB \(determination.units ?? 0) U" + whyNoForecast
+                    "Determination: eventual BG \(determination.eventualBG.map { "\($0) mg/dL" } ?? "none"), temp basal \(determination.rate.map { "\($0) U/h for \(determination.duration ?? 0) min" } ?? "none"), SMB \(determination.units ?? 0) U" +
+                        whyNoForecast
                 )
                 // Capture weak self in closure
                 await MainActor.run { [weak self] in
