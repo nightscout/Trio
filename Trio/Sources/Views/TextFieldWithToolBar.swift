@@ -83,6 +83,8 @@ public struct TextFieldWithToolBar: View {
                 .keyboardType(keyboardType)
                 .accessibilityLabel(Text(spokenLabel ?? placeholder))
                 .accessibilityFocused($isVoiceOverFocused)
+                // a tap would place the cursor; opened by its row instead, the field puts it at the end
+                .allowsHitTesting(isFocused || !cursorStartsAtEnd)
                 .toolbar {
                     if isFocused {
                         // each button resets the font, so the bolus tile's large field font doesn't enlarge the icons
@@ -126,17 +128,9 @@ public struct TextFieldWithToolBar: View {
                 .onChange(of: isFocused) { _, newValue in
                     if newValue {
                         textFieldDidBeginEditing?()
-                        if cursorStartsAtEnd {
-                            // after the field has placed its own cursor
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                isVoiceOverFocused = true
-                                UIApplication.shared.sendAction(
-                                    #selector(UITextField.moveCursorToEnd),
-                                    to: nil,
-                                    from: nil,
-                                    for: nil
-                                )
-                            }
+                        if spokenLabel != nil {
+                            // once the field is visible to VoiceOver
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { isVoiceOverFocused = true }
                         }
                         // When gaining focus: if the value is zero and was previously cleared,
                         // keep the text field empty to show placeholder instead of "0"
@@ -343,7 +337,7 @@ public struct TextFieldWithToolBar: View {
 }
 
 extension UITextField {
-    @objc func moveCursorToEnd() {
+    func moveCursorToEnd() {
         dispatchPrecondition(condition: .onQueue(.main))
         let newPosition = endOfDocument
         selectedTextRange = textRange(from: newPosition, to: newPosition)
