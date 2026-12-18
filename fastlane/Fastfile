@@ -170,6 +170,7 @@ platform :ios do
       match(
         type: "appstore",
         force: true,
+        readonly: false, # setup_ci sets MATCH_READONLY=true, which blocks creating profiles
         git_basic_authorization: Base64.strict_encode64("#{GITHUB_REPOSITORY_OWNER}:#{GH_PAT}"),
         app_identifier: stale
       )
