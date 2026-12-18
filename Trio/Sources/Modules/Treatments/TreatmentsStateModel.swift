@@ -26,7 +26,12 @@ extension Treatments {
         var glucoseColorScheme: GlucoseColorScheme = .staticColor
 
         var predictions: Predictions?
-        var amount: Decimal = 0
+        var amount: Decimal = 0 {
+            didSet { if amount != oldValue { isBolusUpdatePending = false } }
+        }
+
+        var isBolusUpdatePending = false
+        var isKeyboardVisible = false
         var insulinRecommended: Decimal = 0
         var insulinRequired: Decimal = 0
         var units: GlucoseUnits = .mgdL
@@ -43,6 +48,9 @@ extension Treatments {
         var minDelta: Decimal = 0
         var expectedDelta: Decimal = 0
         var minPredBG: Decimal = 0
+        /// What the recommendation is based on. With `bolusFollowsRecommendation` it leaves out the entered
+        /// bolus, which would otherwise lower its own recommendation.
+        var minPredBGForRecommendation: Decimal = 0
         var lastLoopDate: Date?
         var isAwaitingDeterminationResult: Bool = false
         var carbRatio: Decimal = 0
@@ -81,6 +89,7 @@ extension Treatments {
         var useFattyMealCorrectionFactor: Bool = false
         var displayPresets: Bool = true
         var confirmBolus: Bool = false
+        var bolusFollowsRecommendation: Bool = false
 
         var currentBasal: Decimal = 0
         var currentCarbRatio: Decimal = 0
@@ -231,6 +240,7 @@ extension Treatments {
         /// In-flight work started by this instance; cancelled in `cleanupTreatmentState()`.
         @ObservationIgnored private var setupTask: Task<Void, Never>?
         @ObservationIgnored private var determinationUpdateTask: Task<Void, Never>?
+        @ObservationIgnored private var recommendationTask: Task<Void, Never>?
 
         func cleanupTreatmentState() {
             guard !hasCleanedUp else { return }
@@ -248,6 +258,7 @@ extension Treatments {
             // Cancel in-flight work — the setup task awaits a full oref simulation.
             setupTask?.cancel()
             determinationUpdateTask?.cancel()
+            recommendationTask?.cancel()
 
             broadcaster?.unregister(DeterminationObserver.self, observer: self)
             broadcaster?.unregister(BolusFailureObserver.self, observer: self)
@@ -373,6 +384,7 @@ extension Treatments {
             mealTimeReminderPresets = TrioSettings.normalizedMealTimeReminderPresets(settings.settings.mealTimeReminderPresets)
             displayPresets = settings.settings.displayPresets
             confirmBolus = settings.settings.confirmBolus
+            bolusFollowsRecommendation = settings.settings.bolusFollowsRecommendation
             forecastDisplayType = settings.settings.forecastDisplayType
             lowGlucose = settingsManager.settings.low
             highGlucose = settingsManager.settings.high
@@ -459,7 +471,7 @@ extension Treatments {
         func calculateInsulin() async -> Decimal {
             // Safely get minPredBG on main thread
             let localMinPredBG = await MainActor.run {
-                minPredBG
+                minPredBGForRecommendation
             }
 
             // Use the cob value of the simulation if we have a simulated determination
@@ -501,6 +513,37 @@ extension Treatments {
             }
 
             return apsManager.roundBolus(amount: result.insulinCalculated)
+        }
+
+        /// Marks a bolus taken from the recommendation, so it follows the next one.
+        @MainActor func holdAcceptedRecommendation() {
+            guard bolusFollowsRecommendation, amount > 0, amount == insulinCalculated else { return }
+            isBolusUpdatePending = true
+        }
+
+        /// An accepted bolus follows only once the keyboard is closed, so a cleared field can't zero it.
+        @MainActor func applyRecommendation(_ recommendation: Decimal) {
+            insulinCalculated = recommendation
+            guard isBolusUpdatePending, !isKeyboardVisible else { return }
+            amount = recommendation
+            isBolusUpdatePending = false
+        }
+
+        /// Recomputes the recommendation after a user-driven input change. A newer call cancels the one in flight.
+        @MainActor func refreshInsulinRecommendation(updatingForecasts: Bool = false) {
+            holdAcceptedRecommendation()
+            recommendationTask?.cancel()
+            recommendationTask = Task { @MainActor in
+                if updatingForecasts {
+                    await updateForecasts()
+                    guard !Task.isCancelled else { return }
+                }
+
+                let newRecommendation = await calculateInsulin()
+                guard !Task.isCancelled else { return }
+
+                applyRecommendation(newRecommendation)
+            }
         }
 
         // MARK: - Button tasks
@@ -963,6 +1006,7 @@ extension Treatments.StateModel {
         insulinRequired = (mostRecentDetermination.insulinReq ?? 0) as Decimal
         evBG = (mostRecentDetermination.eventualBG ?? 0) as Decimal
         minPredBG = (mostRecentDetermination.minPredBGFromReason ?? 0) as Decimal
+        minPredBGForRecommendation = minPredBG
         lastLoopDate = apsManager.lastLoopDate as Date?
         target = (mostRecentDetermination.currentTarget ?? currentBGTarget as NSDecimalNumber) as Decimal
         isf = (mostRecentDetermination.insulinSensitivity ?? currentISF as NSDecimalNumber) as Decimal
@@ -1013,13 +1057,28 @@ extension Treatments.StateModel {
             simulatedDetermination = forecastData
             debug(.bolus, "Forecast taken from latest determination, min predicted BG \(minPredBG) mg/dL")
         } else {
+            let simulatedCarbs = carbs
+            let entryDate = date
+            let enteredBolus = amount
+
             let simulated = await Task { [self] in
                 await apsManager.simulateDetermineBasal(
-                    simulatedCarbsAmount: carbs,
-                    simulatedBolusAmount: amount,
-                    simulatedCarbsDate: date
+                    simulatedCarbsAmount: simulatedCarbs,
+                    simulatedBolusAmount: enteredBolus,
+                    simulatedCarbsDate: entryDate
                 )
             }.value
+
+            var forRecommendation = simulated
+            if bolusFollowsRecommendation, enteredBolus > 0 {
+                forRecommendation = await Task { [self] in
+                    await apsManager.simulateDetermineBasal(
+                        simulatedCarbsAmount: simulatedCarbs,
+                        simulatedBolusAmount: 0,
+                        simulatedCarbsDate: entryDate
+                    )
+                }.value ?? simulated
+            }
 
             // Stale minPredBG/cob from a superseded run would feed the next bolus calculation.
             guard !Task.isCancelled else { return }
@@ -1031,6 +1090,7 @@ extension Treatments.StateModel {
                 minPredBG = simDetermination.minPredBGFromReason ?? 0
                 debug(.bolus, "Forecast simulated, min predicted BG \(minPredBG) mg/dL")
             }
+            minPredBGForRecommendation = forRecommendation?.minPredBGFromReason ?? minPredBG
         }
 
         predictionsForChart = simulatedDetermination?.predictions

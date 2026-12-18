@@ -244,6 +244,7 @@ struct ForecastChart: View {
                 RuleMark(x: .value("Selection", selectedGlucose.date ?? Date.now, unit: .second))
                     .foregroundStyle(Color.tabBar)
                     .lineStyle(.init(lineWidth: 2))
+                    .zIndex(-2)
 
                 PointMark(
                     x: .value("Time", selectedGlucose.date ?? Date.now, unit: .second),
@@ -258,7 +259,7 @@ struct ForecastChart: View {
                         lowGlucose: state.lowGlucose,
                         currentGlucoseTarget: state.currentBGTarget,
                         glucoseColorScheme: state.glucoseColorScheme
-                    ).opacity(0.8)
+                    )
                 )
 
                 PointMark(

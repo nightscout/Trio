@@ -32,9 +32,6 @@ extension Treatments {
         @State private var debounce: DispatchWorkItem?
         @State private var showFatProteinOrderBanner = false
 
-        /// Check whether the on-screen keyboard is currently up.
-        @State private var isKeyboardVisible = false
-
         /// Que scroll target
         @State private var pendingScrollTarget: FocusedField?
 
@@ -82,11 +79,11 @@ extension Treatments {
 
         /// Handles macro input (carb, fat, protein) in a debounced fashion.
         func handleDebouncedInput() {
+            state.holdAcceptedRecommendation()
             debounce?.cancel()
             debounce = DispatchWorkItem { [self] in
-                Task {
-                    await state.updateForecasts()
-                    state.insulinCalculated = await state.calculateInsulin()
+                Task { @MainActor in
+                    state.refreshInsulinRecommendation(updatingForecasts: true)
                 }
             }
             if let debounce = debounce {
@@ -369,11 +366,8 @@ extension Treatments {
             // On the whole element rather than the picker: reset removes the picker in the same change.
             // Trigger simulation when date changes to update forecasts for backdated carbs.
             .onChange(of: state.date) { _, _ in
-                Task {
-                    // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
-                    await state.updateForecasts()
-                    state.insulinCalculated = await state.calculateInsulin()
-                }
+                // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
+                state.refreshInsulinRecommendation(updatingForecasts: true)
             }
         }
 
@@ -449,7 +443,7 @@ extension Treatments {
             // Fat and Protein share a single row, which is tagged with `.fat`.
             let targetID: FocusedField = (field == .protein) ? .fat : field
 
-            if isKeyboardVisible {
+            if state.isKeyboardVisible {
                 // The keyboard is already on screen (e.g. the user is tabbing between fields with the
                 // arrow buttons) - there's no animation to wait for, so scroll right away.
                 withAnimation {
@@ -463,7 +457,7 @@ extension Treatments {
 
         /// Performs the scroll queued by `scrollFocusedFieldIntoView`
         private func handleKeyboardWillShow(_ notification: Notification, proxy: ScrollViewProxy) {
-            isKeyboardVisible = true
+            state.isKeyboardVisible = true
 
             guard let target = pendingScrollTarget else { return }
             pendingScrollTarget = nil
@@ -489,12 +483,8 @@ extension Treatments {
                         .toggleStyle(RadioButtonToggleStyle())
                         .font(.subheadline)
                         .onChange(of: state.useFattyMealCorrectionFactor) {
-                            Task {
-                                state.insulinCalculated = await state.calculateInsulin()
-                                if state.useFattyMealCorrectionFactor {
-                                    state.useSuperBolus = false
-                                }
-                            }
+                            if state.useFattyMealCorrectionFactor { state.useSuperBolus = false }
+                            state.refreshInsulinRecommendation()
                         }
                     }
                     if state.sweetMeals {
@@ -504,12 +494,8 @@ extension Treatments {
                         .toggleStyle(RadioButtonToggleStyle())
                         .font(.subheadline)
                         .onChange(of: state.useSuperBolus) {
-                            Task {
-                                state.insulinCalculated = await state.calculateInsulin()
-                                if state.useSuperBolus {
-                                    state.useFattyMealCorrectionFactor = false
-                                }
-                            }
+                            if state.useSuperBolus { state.useFattyMealCorrectionFactor = false }
+                            state.refreshInsulinRecommendation()
                         }
                     }
                 }
@@ -695,7 +681,11 @@ extension Treatments {
                             Foundation.NotificationCenter.default
                                 .publisher(for: UIResponder.keyboardWillHideNotification)
                         ) { _ in
-                            isKeyboardVisible = false
+                            state.isKeyboardVisible = false
+                            if state.isBolusUpdatePending {
+                                debounce?.cancel()
+                                state.refreshInsulinRecommendation(updatingForecasts: true)
+                            }
                             // Belt-and-suspenders alongside the staleness check in handleKeyboardWillShow:
                             // if the keyboard went away before a queued target was ever consumed, drop it.
                             pendingScrollTarget = nil
@@ -738,7 +728,7 @@ extension Treatments {
                 configureView {
                     state.isActive = true
                     Task { @MainActor in
-                        state.insulinCalculated = await state.calculateInsulin()
+                        state.refreshInsulinRecommendation()
                     }
 
                     if PropertyPersistentFlags.shared.hasSeenFatProteinOrderChange != true {
@@ -1006,7 +996,7 @@ extension Treatments {
         }
 
         private var disableTaskButton: Bool {
-            bolusInProgressForEntry || state.addButtonPressed || limitExceeded
+            bolusInProgressForEntry || state.addButtonPressed || limitExceeded || state.isBolusUpdatePending
         }
     }
 

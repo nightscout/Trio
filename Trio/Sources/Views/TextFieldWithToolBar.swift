@@ -196,9 +196,10 @@ public struct TextFieldWithToolBar: View {
                     if oldValue != newValue,
                        Decimal(string: localText, locale: numberFormatter.locale) != newValue
                     {
-                        if newValue == 0, isZeroCleared {
-                            // If value is zero and field was cleared, keep display empty to show placeholder
+                        if newValue == 0 {
+                            // Zero shows as the placeholder, like an untouched field
                             localText = ""
+                            isZeroCleared = true
                         } else {
                             // Otherwise format and display the new value
                             localText = numberFormatter.string(from: newValue as NSNumber) ?? ""

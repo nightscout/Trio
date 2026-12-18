@@ -143,6 +143,33 @@ extension BolusCalculatorConfig {
 
                 SettingInputSection(
                     decimalValue: $decimalPlaceholder,
+                    booleanValue: $state.bolusFollowsRecommendation,
+                    shouldDisplayHint: $shouldDisplayHint,
+                    selectedVerboseHint: Binding(
+                        get: { selectedVerboseHint },
+                        set: {
+                            selectedVerboseHint = $0.map { AnyView($0) }
+                            hintLabel = String(localized: "Update Bolus Automatically")
+                        }
+                    ),
+                    units: state.units,
+                    type: .boolean,
+                    label: String(localized: "Update Bolus Automatically"),
+                    miniHint: String(localized: "Keep a bolus taken from the recommendation up to date."),
+                    verboseHint: VStack(alignment: .leading, spacing: 10) {
+                        Text("Default: OFF").bold()
+                        Text(
+                            "When you change carbs, the time or a bolus option after using the recommendation, the bolus changes to the new recommendation. A bolus you typed yourself stays as it is."
+                        )
+                        Text(
+                            "While the keyboard is open, the bolus waits, so clearing a field doesn't set it to 0. The treatment button is locked until the bolus is up to date."
+                        )
+                        Text("When off, the bolus stays as it is until you tap the recommendation again.")
+                    }
+                )
+
+                SettingInputSection(
+                    decimalValue: $decimalPlaceholder,
                     booleanValue: $state.confirmBolusWhenVeryLowGlucose,
                     shouldDisplayHint: $shouldDisplayHint,
                     selectedVerboseHint: Binding(

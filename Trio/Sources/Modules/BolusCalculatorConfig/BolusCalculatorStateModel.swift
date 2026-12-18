@@ -14,6 +14,7 @@ extension BolusCalculatorConfig {
         @Published var mealTimeReminderPresets: [Decimal] = [15, 30]
         @Published var displayPresets: Bool = true
         @Published var confirmBolusWhenVeryLowGlucose: Bool = false
+        @Published var bolusFollowsRecommendation: Bool = false
 
         override func subscribe() {
             units = settingsManager.settings.units
@@ -25,6 +26,7 @@ extension BolusCalculatorConfig {
             subscribeSetting(\.sweetMeals, on: $sweetMeals) { sweetMeals = $0 }
             subscribeSetting(\.sweetMealFactor, on: $sweetMealFactor) { sweetMealFactor = $0 }
             subscribeSetting(\.confirmBolus, on: $confirmBolusWhenVeryLowGlucose) { confirmBolusWhenVeryLowGlucose = $0 }
+            subscribeSetting(\.bolusFollowsRecommendation, on: $bolusFollowsRecommendation) { bolusFollowsRecommendation = $0 }
             subscribeSetting(\.mealTimeReminderEnabled, on: $mealTimeReminderEnabled) { mealTimeReminderEnabled = $0
             } didSet: { [weak self] enabled in
                 guard enabled, let self else { return }
