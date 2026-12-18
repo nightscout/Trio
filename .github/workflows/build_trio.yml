@@ -2,6 +2,7 @@ name: 4. Build Trio
 run-name: Build Trio (${{ github.ref_name }})
 on:
   # No schedule: GitHub disables scheduled build workflows in forks. Start by hand.
+  # workflow_call and run_type "weekly" are kept for a future scheduled caller.
   workflow_dispatch:
   workflow_call:
     inputs:
