@@ -24,7 +24,6 @@ public struct TextFieldWithToolBar: View {
     var cursorStartsAtEnd: Bool
 
     @FocusState private var isFocused: Bool
-    @AccessibilityFocusState private var isVoiceOverFocused: Bool
     @State private var localText: String = ""
     // State flag to track if the field was intentionally cleared to zero
     @State private var isZeroCleared: Bool = false
@@ -82,7 +81,6 @@ public struct TextFieldWithToolBar: View {
                 .foregroundColor(textColor)
                 .keyboardType(keyboardType)
                 .accessibilityLabel(Text(spokenLabel ?? placeholder))
-                .accessibilityFocused($isVoiceOverFocused)
                 // a tap would place the cursor; opened by its row instead, the field puts it at the end
                 .allowsHitTesting(isFocused || !cursorStartsAtEnd)
                 .toolbar {
@@ -128,10 +126,6 @@ public struct TextFieldWithToolBar: View {
                 .onChange(of: isFocused) { _, newValue in
                     if newValue {
                         textFieldDidBeginEditing?()
-                        if spokenLabel != nil {
-                            // once the field is visible to VoiceOver
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { isVoiceOverFocused = true }
-                        }
                         // When gaining focus: if the value is zero and was previously cleared,
                         // keep the text field empty to show placeholder instead of "0"
                         if isZeroCleared, text == 0 {
