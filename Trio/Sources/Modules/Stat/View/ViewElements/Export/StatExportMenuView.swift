@@ -9,7 +9,7 @@ struct StatExportMenuView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppState.self) private var appState
 
-    @State private var selectedRange: Stat.StateModel.StatsTimeInterval = .month
+    @State private var selectedRange: Stat.StateModel.StatsTimeInterval = .twoWeeks
 
     /// Last patient name used, to prefill the export prompt.
     @State private var patientName: String = ""
@@ -187,7 +187,7 @@ struct StatExportMenuView: View {
 
     // MARK: - Range
 
-    /// Same D / W / M / 3 M picker as the Statistics screen.
+    /// Same range picker as the Statistics screen.
     private var rangeSection: some View {
         Section(header: Text("Range")) {
             Picker("Range", selection: $selectedRange) {
@@ -306,8 +306,11 @@ struct StatExportMenuView: View {
     /// for ones not exportable yet.
     private func chartOptions(for category: ReportCategory) -> [(title: String, chart: ReportChartType?)] {
         switch category {
+        case .summary:
+            return [(ReportChartType.summary.displayName, .summary)]
         case .glucose:
             return Stat.StateModel.GlucoseChartType.allCases.map { ($0.displayName, ReportChartType($0)) }
+                + [(ReportChartType.glucoseDailyProfiles.displayName, .glucoseDailyProfiles)]
         case .insulin:
             return Stat.StateModel.InsulinChartType.allCases.map { ($0.displayName, ReportChartType($0)) }
         case .looping:
@@ -341,15 +344,24 @@ struct StatExportMenuView: View {
             formatter.dateFormat = "yyyyMMdd_HHmmss"
             let fileName = "Trio-Statistics-\(formatter.string(from: Date()))"
 
+            let reportPages = plannedPages()
+            let hasDailyProfiles = reportPages.contains {
+                if case .dailyGlucoseProfiles = $0 { return true }
+                return false
+            }
+            let dailyProfiles = hasDailyProfiles ? await state.prepareDailyGlucoseProfilesExportData(for: selectedRange) : [:]
             var pages: [AnyView] = []
-            for item in orderedSelectedCharts {
+            for (index, item) in reportPages.enumerated() {
                 pages.append(await buildPage(
                     for: item,
+                    pageNumber: index + 1,
+                    pageCount: reportPages.count,
                     widenedInterval: widenedInterval,
                     trimmedReportName: trimmedReportName,
                     reportMetadata: reportMetadata,
                     periodStart: periodStart,
-                    periodEnd: periodEnd
+                    periodEnd: periodEnd,
+                    dailyProfiles: dailyProfiles
                 ))
             }
 
@@ -365,17 +377,62 @@ struct StatExportMenuView: View {
         }
     }
 
+    private enum ReportPage {
+        case chart(ReportChartType)
+        case dailyGlucoseProfiles(weeks: [[Date]])
+        case therapySettings([ReportChartType])
+    }
+
+    private func plannedPages() -> [ReportPage] {
+        let charts = orderedSelectedCharts
+        let therapy = charts.filter { $0.category == .therapySettings }
+        let combinesTherapy = therapy.count > 1 && therapy.allSatisfy { chart in
+            guard let schedule = chart.therapySchedule else { return false }
+            return TherapySchedulePDFContent.fitsCompact(state.prepareTherapyScheduleExportData(for: schedule))
+        }
+        let pages = charts.flatMap { chart -> [ReportPage] in
+            guard chart == .glucoseDailyProfiles else { return [.chart(chart)] }
+            let weeks = DailyGlucoseProfilesPDFChart.weeks(from: selectedRange.periodStart, to: Date())
+            return stride(from: 0, to: weeks.count, by: DailyGlucoseProfilesPDFChart.weeksPerPage).map { start in
+                .dailyGlucoseProfiles(weeks: Array(weeks[
+                    start ..<
+                        min(start + DailyGlucoseProfilesPDFChart.weeksPerPage, weeks.count)
+                ]))
+            }
+        }
+        guard combinesTherapy else { return pages }
+        return pages.filter {
+            if case let .chart(chart) = $0 { return chart.category != .therapySettings }
+            return true
+        } + [.therapySettings(therapy)]
+    }
+
     /// Builds one PDF page for a report item.
     @MainActor private func buildPage(
-        for chartType: ReportChartType,
+        for item: ReportPage,
+        pageNumber: Int,
+        pageCount: Int,
         widenedInterval: Stat.StateModel.StatsTimeIntervalWithToday,
         trimmedReportName: String,
         reportMetadata: Stat.StateModel.ReportMetadata,
         periodStart: Date,
-        periodEnd: Date
+        periodEnd: Date,
+        dailyProfiles: [Date: Stat.StateModel.DailyGlucoseProfile]
     ) async -> AnyView {
+        let chartType: ReportChartType
+        let chartTypeDisplayName: String
+        switch item {
+        case let .chart(chart):
+            chartType = chart
+            chartTypeDisplayName = chart.displayName
+        case .dailyGlucoseProfiles:
+            chartType = .glucoseDailyProfiles
+            chartTypeDisplayName = chartType.displayName
+        case let .therapySettings(charts):
+            chartType = charts[0]
+            chartTypeDisplayName = ListFormatter.localizedString(byJoining: charts.map(\.displayName))
+        }
         let dataTypeDisplayName = chartType.category.displayName
-        let chartTypeDisplayName = chartType.displayName
 
         func page(@ViewBuilder content: () -> some View) -> some View {
             StatPDFPage(
@@ -388,11 +445,46 @@ struct StatExportMenuView: View {
                 generatedAt: Date(),
                 reportMetadata: reportMetadata,
                 showsDateRange: chartType.usesDateRange,
+                showsMetadata: pageNumber == 1,
+                pageNumber: pageNumber,
+                pageCount: pageCount,
                 content: content
             )
         }
 
+        if case let .dailyGlucoseProfiles(weeks) = item {
+            return AnyView(page {
+                DailyGlucoseProfilesPDFChart(
+                    weeks: weeks,
+                    profiles: dailyProfiles,
+                    periodStart: periodStart,
+                    periodEnd: periodEnd,
+                    units: state.units,
+                    timeInRangeType: state.timeInRangeType
+                )
+            })
+        }
+
+        if case let .therapySettings(charts) = item {
+            let schedules = charts.compactMap { chart in
+                chart.therapySchedule.map { (title: chart.displayName, data: state.prepareTherapyScheduleExportData(for: $0)) }
+            }
+            return AnyView(page { TherapySettingsPDFContent(schedules: schedules) })
+        }
+
         switch chartType {
+        case .summary:
+            let data = await state.prepareSummaryExportData(for: selectedRange)
+            return AnyView(page {
+                SummaryPDFContent(
+                    data: data,
+                    units: state.units,
+                    eA1cDisplayUnit: state.eA1cDisplayUnit,
+                    timeInRangeType: state.timeInRangeType,
+                    highLimit: state.highLimit
+                )
+            })
+
         case .glucoseDistributionByTime:
             let data = await state.prepareGlucoseDistributionExportData(for: widenedInterval)
             return AnyView(page {
@@ -443,6 +535,9 @@ struct StatExportMenuView: View {
                 )
             })
 
+        case .glucoseDailyProfiles:
+            return AnyView(page { EmptyView() })
+
         case .glucoseGlycemiaRiskIndex:
             let data = await state.prepareGRIExportData(for: widenedInterval)
             return AnyView(page {
@@ -481,20 +576,11 @@ struct StatExportMenuView: View {
                 )
             })
 
-        case .therapyBasalRates:
-            let data = state.prepareTherapyScheduleExportData(for: .basalRates)
-            return AnyView(page { TherapySchedulePDFContent(data: data) })
-
-        case .therapyGlucoseTargets:
-            let data = state.prepareTherapyScheduleExportData(for: .glucoseTargets)
-            return AnyView(page { TherapySchedulePDFContent(data: data) })
-
-        case .therapyCarbRatios:
-            let data = state.prepareTherapyScheduleExportData(for: .carbRatios)
-            return AnyView(page { TherapySchedulePDFContent(data: data) })
-
-        case .therapyInsulinSensitivities:
-            let data = state.prepareTherapyScheduleExportData(for: .insulinSensitivities)
+        case .therapyBasalRates,
+             .therapyCarbRatios,
+             .therapyGlucoseTargets,
+             .therapyInsulinSensitivities:
+            let data = state.prepareTherapyScheduleExportData(for: chartType.therapySchedule ?? .basalRates)
             return AnyView(page { TherapySchedulePDFContent(data: data) })
         }
     }
@@ -508,6 +594,8 @@ extension Stat.StateModel.StatsTimeInterval {
             return String(localized: "Daily")
         case .week:
             return String(localized: "Weekly")
+        case .twoWeeks:
+            return String(localized: "2-Week")
         case .month:
             return String(localized: "Monthly")
         case .total:
@@ -523,6 +611,8 @@ extension Stat.StateModel.StatsTimeInterval {
             return Date.oneDayAgo
         case .week:
             return Date.oneWeekAgo
+        case .twoWeeks:
+            return Date.twoWeeksAgo
         case .month:
             return Date.oneMonthAgo
         case .total:

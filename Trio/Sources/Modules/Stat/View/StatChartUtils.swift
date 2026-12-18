@@ -10,6 +10,7 @@ struct StatChartUtils {
         switch selectedInterval {
         case .day: return 24 * 3600
         case .week: return 7 * 24 * 3600
+        case .twoWeeks: return 14 * 24 * 3600
         case .month: return 30 * 24 * 3600
         case .total: return 90 * 24 * 3600
         }
@@ -56,6 +57,7 @@ struct StatChartUtils {
         switch selectedInterval {
         case .day: return .dateTime.hour()
         case .week: return .dateTime.weekday(.abbreviated)
+        case .twoWeeks: return .dateTime.day()
         case .month: return .dateTime.day()
         case .total: return .dateTime.month(.abbreviated)
         }
@@ -79,6 +81,8 @@ struct StatChartUtils {
                         return calendar.component(.hour, from: date) % 6 == 0
                     case .week:
                         return true
+                    case .twoWeeks:
+                        return calendar.component(.day, from: date) % 2 == 0
                     case .month:
                         return calendar.component(.weekday, from: date) == calendar.firstWeekday
                     case .total:
@@ -104,7 +108,8 @@ struct StatChartUtils {
     static func alignmentComponents(for selectedInterval: Stat.StateModel.StatsTimeInterval) -> DateComponents {
         switch selectedInterval {
         case .day: return DateComponents(hour: 0)
-        case .week:
+        case .twoWeeks,
+             .week:
             let calendar = Calendar.current
             return DateComponents(weekday: calendar.firstWeekday)
         case .month,
@@ -126,6 +131,8 @@ struct StatChartUtils {
             baseDate = today
         case .week:
             baseDate = calendar.date(byAdding: .day, value: -6, to: today)!
+        case .twoWeeks:
+            baseDate = calendar.date(byAdding: .day, value: -13, to: today)!
         case .month:
             baseDate = calendar.date(byAdding: .day, value: -29, to: today)!
         case .total:
