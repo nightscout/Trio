@@ -20,6 +20,7 @@ public struct TextFieldWithToolBar: View {
     var initialFocus: Bool
     var unitsText: String?
     var unitsTextColor: Color
+    var spokenLabel: String?
 
     @FocusState private var isFocused: Bool
     @State private var localText: String = ""
@@ -44,7 +45,8 @@ public struct TextFieldWithToolBar: View {
         nextTextField: (() -> Void)? = nil,
         initialFocus: Bool = false,
         unitsText: String? = nil,
-        unitsTextColor: Color = .secondary
+        unitsTextColor: Color = .secondary,
+        spokenLabel: String? = nil
     ) {
         _text = text
         self.placeholder = placeholder
@@ -65,6 +67,7 @@ public struct TextFieldWithToolBar: View {
         self.initialFocus = initialFocus
         self.unitsText = unitsText
         self.unitsTextColor = unitsTextColor
+        self.spokenLabel = spokenLabel
     }
 
     public var body: some View {
@@ -74,6 +77,7 @@ public struct TextFieldWithToolBar: View {
                 .multilineTextAlignment(textAlignment)
                 .foregroundColor(textColor)
                 .keyboardType(keyboardType)
+                .accessibilityLabel(Text(spokenLabel ?? placeholder))
                 .toolbar {
                     if isFocused {
                         // each button resets the font, so the bolus tile's large field font doesn't enlarge the icons

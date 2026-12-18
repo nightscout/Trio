@@ -103,7 +103,8 @@ extension Treatments {
                         showArrows: true,
                         previousTextField: { focusedField = previousField(from: .fat) },
                         nextTextField: { focusedField = nextField(from: .fat) },
-                        unitsText: String(localized: "g", comment: "Units for carbs")
+                        unitsText: String(localized: "g", comment: "Units for carbs"),
+                        spokenLabel: String(localized: "Fat")
                     )
                     .focused($focusedField, equals: .fat)
                 }
@@ -122,7 +123,8 @@ extension Treatments {
                         showArrows: true,
                         previousTextField: { focusedField = previousField(from: .protein) },
                         nextTextField: { focusedField = nextField(from: .protein) },
-                        unitsText: String(localized: "g", comment: "Units for carbs")
+                        unitsText: String(localized: "g", comment: "Units for carbs"),
+                        spokenLabel: String(localized: "Protein")
                     )
                     .focused($focusedField, equals: .protein)
                 }
@@ -383,7 +385,8 @@ extension Treatments {
                     showArrows: true,
                     previousTextField: { focusedField = previousField(from: .carbs) },
                     nextTextField: { focusedField = nextField(from: .carbs) },
-                    unitsText: String(localized: "g", comment: "Units for carbs")
+                    unitsText: String(localized: "g", comment: "Units for carbs"),
+                    spokenLabel: String(localized: "Carbs")
                 )
                 .focused($focusedField, equals: .carbs)
                 .onChange(of: state.carbs) {
