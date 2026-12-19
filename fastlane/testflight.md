@@ -13,6 +13,7 @@ These instructions allow you to build Trio without having access to a Mac.
 >
 > * Each time you run "4. Build Trio", it first updates your fork with the latest changes from nightscout/Trio, then builds and uploads to TestFlight
 > * If a build fails with "The job was not acquired by Runner", nothing is wrong with your setup: GitHub had no computer free. Try again on a weekday between 8 pm and 4 am US Eastern time, or any time on the weekend
+> * If a build fails with "Assign the Trio App Group ...", the identifiers named in the message are missing the Trio App Group. Follow [Add App Group to Bundle Identifiers](#add-app-group-to-bundle-identifiers) for each one, then build again. You only need to do this once
 >
 > The [**Optional**](#optional) section explains how to turn off the update step if you want to decide yourself when to update.
 
