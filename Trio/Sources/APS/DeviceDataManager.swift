@@ -210,6 +210,10 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     @PersistedProperty(key: "PumpManagerState") var rawPumpManager: PumpManager.RawValue?
 
+    /// The pump manager the user deleted, read and written on processQueue only. Its state updates
+    /// can still arrive after deletion, and saving one would bring the pump back at the next launch.
+    private weak var deletedPumpManager: AnyObject?
+
     @SyncAccess private var lastPumpHeartbeatRequest: PumpHeartbeatRequest?
     @SyncAccess private var cgmProvidesBLEHeartbeat = false
     private var appActiveCancellable: AnyCancellable?
@@ -385,6 +389,10 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     }
 
     func pumpManagerDidUpdateState(_ pumpManager: PumpManager) {
+        if let deletedPumpManager, deletedPumpManager === (pumpManager as AnyObject) {
+            debug(.pump, "Ignoring a state update from the deleted pump manager")
+            return
+        }
         rawPumpManager = pumpManager.rawValue
         if self.pumpManager == nil, let newPumpManager = pumpManager as? PumpManagerUI {
             self.pumpManager = newPumpManager
@@ -540,10 +548,16 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         }
     }
 
-    func pumpManagerWantsDeletion(_: PumpManager) async {
+    func pumpManagerWantsDeletion(_ deletedManager: PumpManager) async {
         await withCheckedContinuation { continuation in
             processQueue.async {
+                self.deletedPumpManager = deletedManager as AnyObject
                 self.pumpManager = nil
+                // pumpManager's didSet keeps the saved state, so a manager that fails to decode at launch
+                // is not wiped. A deletion is the one case that must clear it, or the pump comes back
+                // at the next launch.
+                self.rawPumpManager = nil
+                UserDefaults.standard.clearLegacyPumpManagerRawValue()
                 self.broadcaster.notify(PumpDeactivatedObserver.self, on: self.processQueue) {
                     $0.pumpDeactivatedDidChange()
                 }
