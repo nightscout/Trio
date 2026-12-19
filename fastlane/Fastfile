@@ -162,8 +162,13 @@ platform :ios do
 
     # match reuses profiles made before the App Group was assigned, which still lack it
     app_group = xcconfig["TRIO_APP_GROUP_ID"]
+    app_group_identifiers = {
+      "#{BUNDLE_ID}" => "Trio",
+      "#{BUNDLE_ID}.watchkitapp" => "Trio Watch App",
+      "#{BUNDLE_ID}.watchkitapp.TrioWatchComplication" => "Trio Watch Complication"
+    }
     missing_app_group = lambda do
-      ["#{BUNDLE_ID}", "#{BUNDLE_ID}.watchkitapp", "#{BUNDLE_ID}.watchkitapp.TrioWatchComplication"].reject do |id|
+      app_group_identifiers.keys.reject do |id|
         profile = FastlaneCore::ProvisioningProfile.parse(ENV["sigh_#{id}_appstore_profile-path"])
         Array(profile.dig("Entitlements", "com.apple.security.application-groups")).include?(app_group)
       end
@@ -181,7 +186,12 @@ platform :ios do
       )
       still_missing = missing_app_group.call
       unless still_missing.empty?
-        UI.user_error!("Assign the Trio App Group (#{app_group}) to these identifiers on developer.apple.com: #{still_missing.join(', ')}")
+        names = still_missing.map { |id| "#{app_group_identifiers[id]} (#{id})" }.join(", ")
+        guide = "#{ENV['GITHUB_SERVER_URL']}/#{ENV['GITHUB_REPOSITORY']}/blob/#{ENV['GITHUB_REF_NAME']}/fastlane/testflight.md#add-app-group-to-bundle-identifiers"
+        message = "Assign the Trio App Group (#{app_group}) to these identifiers on developer.apple.com: #{names}. You only need to do this once. Then run the build again. Steps: #{guide}"
+        # Put the message on the run summary. fastlane's own puts adds a timestamp, and GitHub only reads lines that start with ::error::
+        $stdout.puts "::error::\u274C #{message}"
+        UI.user_error!(message)
       end
     end
 
