@@ -455,14 +455,13 @@ extension DeviceCatalog {
             basalCapability: BasalRateCapability(supportedRates: DanaKitPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true
         ),
-        // "(Beta)" stays in the bold first line: it is a maturity warning about a driver that
-        // delivers insulin. Mobi is the only model, so it goes in the name rather than a sub-line, which would
-        // otherwise render as "Tandem (Beta) (Mobi)" in the pump help sheet.
+        // Mobi is the only model, so it goes in the name rather than a sub-line, which would otherwise render
+        // as "Tandem (Mobi)" in the pump help sheet.
         PumpCatalogEntry(
             TandemPumpManager.self,
             id: "TandemPumpManager",
             manufacturer: .tandem,
-            name: "Tandem Mobi (Beta)",
+            name: "Tandem Mobi",
             icon: .managerBundle(asset: "tandem_mobi"),
             basalCapability: BasalRateCapability(supportedRates: TandemPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true

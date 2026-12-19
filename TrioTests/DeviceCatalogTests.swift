@@ -275,7 +275,7 @@ import UIKit
             "Dana": BasalRateCapability(minimum: 0.01, maximum: 3, step: 0.01),
             "Medtrum Nano": BasalRateCapability(minimum: 0.05, maximum: 30, step: 0.05),
             // Mobi declares 0 plus 0.1-15.0; 0 is dropped, so the picker starts at 0.1.
-            "Tandem Mobi (Beta)": BasalRateCapability(minimum: 0.1, maximum: 15, step: 0.01)
+            "Tandem Mobi": BasalRateCapability(minimum: 0.1, maximum: 15, step: 0.01)
         ]
         for (name, capability) in expected {
             let entry = DeviceCatalog.pumps.first { $0.name == name }
@@ -292,7 +292,7 @@ import UIKit
             "Dana": DanaKitPumpManager.onboardingSupportedBasalRates,
             "Medtrum Nano": MedtrumPumpManager.onboardingSupportedBasalRates,
             // Tandem's grid declares 0 alongside 0.1-15.0; the picker drops it, so check what it keeps.
-            "Tandem Mobi (Beta)": TandemPumpManager.onboardingSupportedBasalRates.filter { $0 > 0 }
+            "Tandem Mobi": TandemPumpManager.onboardingSupportedBasalRates.filter { $0 > 0 }
         ]
         for (name, grid) in grids {
             #expect(BasalRateCapability.isUniform(grid), "\(name) onboarding grid is not evenly spaced")
@@ -318,7 +318,7 @@ import UIKit
             "MiniMed": true,
             "Dana": true,
             "Medtrum Nano": false,
-            "Tandem Mobi (Beta)": true
+            "Tandem Mobi": true
         ]
         for (name, reports) in expected {
             let entry = DeviceCatalog.pumps.first { $0.name == name }

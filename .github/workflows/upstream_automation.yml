@@ -12,7 +12,7 @@
 # used to produce two runs (unit tests + version bump) that were immediately
 # skipped, plus one skipped run per day for the stale-issue job. GitHub may
 # disable Actions on forks that accumulate inherited runs like these, which
-# also stops the fork's scheduled "Build Trio" run.
+# also stops the fork from running "Build Trio".
 #
 # With a single dispatcher:
 # - a fork gets at most ONE skipped run per event instead of one per workflow;

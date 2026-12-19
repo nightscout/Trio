@@ -7,15 +7,14 @@ These instructions allow you to build Trio without having access to a Mac.
 * You can install Trio on your phone using only the TestFlight app if a phone was lost or the app is accidentally deleted
 * You do not need to worry about specific Xcode/Mac versions for a given iOS
 
-## **Automatic Builds**
+## **Building and Updating**
 >
-> The browser build defaults to automatically updating and building a new version of Trio according to this schedule:
+> Trio does not build on a schedule for now. GitHub kept turning off the scheduled build in forks, so the schedule was removed. Run "4. Build Trio" yourself when you want a new version, and at least once every 90 days so your TestFlight build does not expire.
 >
-> * automatically checks for updates weekly and if updates are found, it will build a new version of the app
->   - even when there are no updates, it builds on the second Sunday of the month
-> *  if a scheduled run finds nothing new to build, the run is cancelled and shows as cancelled (grey) in the Actions list - a green check always means a new build was made and uploaded to TestFlight
+> * Each time you run "4. Build Trio", it first updates your fork with the latest changes from nightscout/Trio, then builds and uploads to TestFlight
+> * If a build fails with "The job was not acquired by Runner", nothing is wrong with your setup: GitHub had no computer free. Try again on a weekday between 8 pm and 4 am US Eastern time, or any time on the weekend
 >
-> The [**Optional**](#optional) section provides instructions to modify the default behavior if desired.
+> The [**Optional**](#optional) section explains how to turn off the update step if you want to decide yourself when to update.
 
 ## Introduction
 
@@ -223,7 +222,7 @@ You do not need to fill out the next form. That is for submitting to the app sto
 
 This step is no longer required. The Build Trio function now takes care of this for you. It does not hurt to run it but is not needed.
 
-Once a year, you will get an email from Apple indicating your certificate will expire in 30 days. You can ignore that email. When it does expire, the next time an automatic or manual build happens, the expired certificate information will be removed (nuked) from your Match-Secrets repository and a new one created. This should happen without you needing to take any action.
+Once a year, you will get an email from Apple indicating your certificate will expire in 30 days. You can ignore that email. When it does expire, the next time you build, the expired certificate information will be removed (nuked) from your Match-Secrets repository and a new one created. This should happen without you needing to take any action.
 
 ## Build Trio!
 
@@ -240,20 +239,16 @@ Once a year, you will get an email from Apple indicating your certificate will e
 
 For more details, please refer to [LoopDocs: Set Up Users](https://loopkit.github.io/loopdocs/gh-actions/gh-first-time/#set-up-users-and-access-testflight) and [LoopDocs: Deploy](https://loopkit.github.io/loopdocs/gh-actions/gh-deploy/)
 
-## Automatic Build FAQs
-
 ## OPTIONAL
 
-What if you don't want to allow automated updates of the repository or automatic builds?
-
-You can affect the default behavior:
+What if you don't want your fork updated from nightscout/Trio each time you build?
 
 1. [`GH_PAT` `workflow` permission](#gh_pat-workflow-permission)
-1. [Modify scheduled building and synchronization](#modify-scheduled-building-and-synchronization)
+1. [Turn off the update step](#turn-off-the-update-step)
 
 ### `GH_PAT` `workflow` permission
 
-To enable the scheduled build and sync, the `GH_PAT` must hold the `workflow` permission scopes. This permission serves as the enabler for automatic and scheduled builds with browser build. To verify your token holds this permission, follow these steps.
+To update your fork before it builds, "4. Build Trio" needs the `GH_PAT` to hold the `workflow` permission scope. To verify your token holds this permission, follow these steps.
 
 1. Go to your [FastLane Access Token](https://github.com/settings/tokens)
 2. It should say `repo`, `workflow` next to the `FastLane Access Token` link
@@ -262,26 +257,13 @@ To enable the scheduled build and sync, the `GH_PAT` must hold the `workflow` pe
 5. Scroll all the way down to and click the green `Update token` button
 6. Your token now holds both required permissions
 
-If you choose not to have automatic building enabled, be sure the `GH_PAT` has `repo` scope or you won't be able to manually build.
+If the `GH_PAT` has only the `repo` scope, "4. Build Trio" skips the update and builds your fork as it is. Without the `repo` scope you won't be able to build at all.
 
-### Modify scheduled building and synchronization
+### Turn off the update step
 
-You can modify the automation by creating and using some variables.
+If you want to decide yourself when your fork gets the latest changes, add a repository variable named `SCHEDULED_SYNC` with the value `false`. See [How to configure a variable](#how-to-configure-a-variable). "4. Build Trio" then builds your fork as it is. To update it, use the `Sync fork` button on your fork's main page on GitHub.
 
-To configure the automated build more granularly involves creating up to two environment variables: `SCHEDULED_BUILD` and/or `SCHEDULED_SYNC`. See [How to configure a variable](#how-to-configure-a-variable).
-
-Note that the weekly build actions will continue, but the actions are modified if one or more of these variables is set to false. **A successful Action Log will still appear, even if no automatic activity happens**.
-
-* If you want to manually decide when to update your repository to the latest commit, but you want the monthly builds to continue: set `SCHEDULED_SYNC` to false and either do not create `SCHEDULED_BUILD` or set it to true
-* If you want to only build when an update has been found: set `SCHEDULED_BUILD` to false and either do not create `SCHEDULED_SYNC` or set it to true
-    * **Warning**: if no updates to your default branch are detected within 90 days, your previous TestFlight build may expire requiring a manual build
-
-|`SCHEDULED_SYNC`|`SCHEDULED_BUILD`|Automatic Actions|
-|---|---|---|
-| `true` (or NA) | `true` (or NA) | weekly update check (auto update/build), monthly build with auto update |
-| `true` (or NA) | `false` | weekly update check with auto update, only builds if update detected |
-| `false` | `true` (or NA) | monthly build, no auto update |
-| `false` | `false` | no automatic activity |
+The `SCHEDULED_BUILD` variable has no effect while Trio does not build on a schedule.
 
 ### How to configure a variable
 
@@ -289,26 +271,11 @@ Note that the weekly build actions will continue, but the actions are modified i
 2. Click on `Secrets and Variables`.
 3. Click on `Actions`
 4. You will now see a page titled *Actions secrets and variables*. Click on the `Variables` tab
-5. To disable ONLY scheduled building, do the following:
-    * Click on the green `New repository variable` button (upper right)
-    * Type `SCHEDULED_BUILD` in the "Name" field
-    * Type `false` in the "Value" field
-    * Click the green `Add variable` button to save.
-6. To disable scheduled syncing, add a variable:
+5. To turn off the update step, add a variable:
     * Click on the green `New repository variable` button (upper right)
     * Type `SCHEDULED_SYNC` in the "Name" field
     * Type `false` in the "Value" field
     * Click the green `Add variable` button to save
-
-Your build will run on the following conditions:
-
-* Default behaviour:
-  * Run weekly every Sunday
-      - If updates are detected, it will update your repository and build
-      - If it is the second Sunday of the month, it will build even when no changes are detected
-* If you disable any automation (both variables set to `false`), no updates or building happens when Build Trio runs
-* If you disabled just scheduled synchronization (`SCHEDULED_SYNC` set to`false`), it will still build once a month, but no update will happen
-* If you disabled just scheduled build (`SCHEDULED_BUILD` set to`false`), it will run once weekly, to check for changes; if there are changes, it will update and build
 
 ## What if I build using more than one GitHub username
 
