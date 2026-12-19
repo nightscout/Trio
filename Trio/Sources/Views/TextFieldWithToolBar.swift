@@ -20,6 +20,8 @@ public struct TextFieldWithToolBar: View {
     var initialFocus: Bool
     var unitsText: String?
     var unitsTextColor: Color
+    var spokenLabel: String?
+    var cursorStartsAtEnd: Bool
 
     @FocusState private var isFocused: Bool
     @State private var localText: String = ""
@@ -44,7 +46,9 @@ public struct TextFieldWithToolBar: View {
         nextTextField: (() -> Void)? = nil,
         initialFocus: Bool = false,
         unitsText: String? = nil,
-        unitsTextColor: Color = .secondary
+        unitsTextColor: Color = .secondary,
+        spokenLabel: String? = nil,
+        cursorStartsAtEnd: Bool = false
     ) {
         _text = text
         self.placeholder = placeholder
@@ -65,6 +69,8 @@ public struct TextFieldWithToolBar: View {
         self.initialFocus = initialFocus
         self.unitsText = unitsText
         self.unitsTextColor = unitsTextColor
+        self.spokenLabel = spokenLabel
+        self.cursorStartsAtEnd = cursorStartsAtEnd
     }
 
     public var body: some View {
@@ -74,8 +80,12 @@ public struct TextFieldWithToolBar: View {
                 .multilineTextAlignment(textAlignment)
                 .foregroundColor(textColor)
                 .keyboardType(keyboardType)
+                .accessibilityLabel(Text(spokenLabel ?? placeholder))
+                // a tap would place the cursor; opened by its row instead, the field puts it at the end
+                .allowsHitTesting(isFocused || !cursorStartsAtEnd)
                 .toolbar {
                     if isFocused {
+                        // each button resets the font, so the bolus tile's large field font doesn't enlarge the icons
                         ToolbarItemGroup(placement: .keyboard) {
                             Button(action: {
                                 localText = ""
@@ -85,16 +95,19 @@ public struct TextFieldWithToolBar: View {
                             }) {
                                 Image(systemName: "trash")
                             }
+                            .font(.body)
                             .accessibilityLabel(Text("Clear"))
 
                             if showArrows {
                                 Button(action: { previousTextField?() }) {
                                     Image(systemName: "chevron.up")
                                 }
+                                .font(.body)
                                 .accessibilityLabel(Text("Previous field"))
                                 Button(action: { nextTextField?() }) {
                                     Image(systemName: "chevron.down")
                                 }
+                                .font(.body)
                                 .accessibilityLabel(Text("Next field"))
                             }
 
@@ -104,6 +117,7 @@ public struct TextFieldWithToolBar: View {
                                 Button(action: { isFocused = false }) {
                                     Image(systemName: "keyboard.chevron.compact.down")
                                 }
+                                .font(.body)
                                 .accessibilityLabel(Text("Dismiss keyboard"))
                             }
                         }
@@ -191,9 +205,10 @@ public struct TextFieldWithToolBar: View {
                     if oldValue != newValue,
                        Decimal(string: localText, locale: numberFormatter.locale) != newValue
                     {
-                        if newValue == 0, isZeroCleared {
-                            // If value is zero and field was cleared, keep display empty to show placeholder
+                        if newValue == 0 {
+                            // Zero shows as the placeholder, like an untouched field
                             localText = ""
+                            isZeroCleared = true
                         } else {
                             // Otherwise format and display the new value
                             localText = numberFormatter.string(from: newValue as NSNumber) ?? ""
@@ -216,6 +231,7 @@ public struct TextFieldWithToolBar: View {
                 }
             if unitsText != nil {
                 Text(unitsText ?? "").foregroundColor(unitsTextColor)
+                    .accessibilityHidden(spokenLabel != nil)
                     .onTapGesture {
                         isFocused = true
                     }
