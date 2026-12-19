@@ -136,6 +136,7 @@ extension Home {
         var isOverrideCancelled: Bool = false
         var preprocessedData: [(id: UUID, forecast: Forecast, forecastValue: ForecastValue)] = []
         var pumpStatusHighlightMessage: String?
+        var pumpStatusHighlightState: DeviceStatusHighlightState?
         var pumpStatusBadgeImage: UIImage?
         var pumpStatusBadgeColor: Color?
         var tidepoolLoginRequired = false
@@ -576,6 +577,7 @@ extension Home {
             broadcaster.register(BasalProfileObserver.self, observer: self)
             broadcaster.register(BGTargetsObserver.self, observer: self)
             broadcaster.register(PumpReservoirObserver.self, observer: self)
+            broadcaster.register(PumpStatusHighlightObserver.self, observer: self)
             broadcaster.register(PumpDeactivatedObserver.self, observer: self)
             broadcaster.register(SnoozeObserver.self, observer: self)
 
@@ -833,12 +835,13 @@ extension Home {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 if let statusHighlight = self.provider.deviceManager.pumpManager?.pumpStatusHighlight,
-                   statusHighlight.state == .warning || statusHighlight.state == .critical, !didDeactivate
+                   [.warning, .critical, .busy].contains(statusHighlight.state), !didDeactivate
                 {
-                    pumpStatusHighlightMessage = (statusHighlight.state == .warning ? "⚠️\n" : "‼️\n") + statusHighlight
-                        .localizedMessage
+                    pumpStatusHighlightMessage = statusHighlight.localizedMessage
+                    pumpStatusHighlightState = statusHighlight.state
                 } else {
                     pumpStatusHighlightMessage = nil
+                    pumpStatusHighlightState = nil
                 }
             }
         }
@@ -1029,6 +1032,7 @@ extension Home.StateModel:
     BasalProfileObserver,
     BGTargetsObserver,
     PumpReservoirObserver,
+    PumpStatusHighlightObserver,
     PumpDeactivatedObserver,
     SnoozeObserver,
     TherapyProfilesObserver
@@ -1118,6 +1122,11 @@ extension Home.StateModel:
         Task {
             await setupGlucoseTargets()
         }
+    }
+
+    func pumpStatusHighlightDidChange() {
+        displayPumpStatusHighlightMessage()
+        displayPumpStatusBadge()
     }
 
     func pumpReservoirDidChange(_: Decimal?) {
