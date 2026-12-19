@@ -14,6 +14,26 @@ struct BolusStats: Identifiable {
     let external: Double
 }
 
+extension BolusStats {
+    init(date: Date, entries: [BolusEntry]) {
+        self.init(
+            date: date,
+            manualBolus: entries.filter(\.isManual).map(\.amount).reduce(0, +),
+            smb: entries.filter(\.isSMB).map(\.amount).reduce(0, +),
+            external: entries.filter(\.isExternal).map(\.amount).reduce(0, +)
+        )
+    }
+}
+
+struct BolusEntry: Sendable {
+    let date: Date
+    let amount: Double
+    let isSMB: Bool
+    let isExternal: Bool
+
+    var isManual: Bool { !isSMB && !isExternal }
+}
+
 extension Stat.StateModel {
     /// Sets up bolus statistics by fetching and processing bolus data
     ///
@@ -34,117 +54,51 @@ extension Stat.StateModel {
                 // Initially calculate and cache daily averages
                 await calculateAndCacheBolusAveragesAndTotals()
             } catch {
-                debug(.default, "\(DebuggingIdentifiers.failed) failed to setup bolus stats: \(error)")
+                warning(.ui, "Fetching bolus statistics failed", error: error)
             }
         }
     }
 
-    /// Fetches and processes bolus statistics from Core Data
-    /// - Returns: A tuple containing hourly and daily bolus statistics arrays
-    ///
-    /// This function:
-    /// 1. Fetches bolus entries from Core Data
-    /// 2. Groups entries by hour and day
-    /// 3. Calculates total insulin for each time period
-    /// 4. Returns the processed statistics as (hourly: [BolusStats], daily: [BolusStats])
-    private func fetchBolusStats() async throws -> (hourly: [BolusStats], daily: [BolusStats]) {
+    func fetchBolusEntries(predicate: NSPredicate) async throws -> [BolusEntry] {
         let bolusTaskContext = CoreDataStack.shared.newTaskContext()
-        bolusTaskContext.name = "StatStateModel.fetchBolusStats"
+        bolusTaskContext.name = "StatStateModel.fetchBolusEntries"
 
-        // Fetch PumpEventStored entries from Core Data
         let results = try await CoreDataStack.shared.fetchEntitiesAsync(
             ofType: BolusStored.self,
             onContext: bolusTaskContext,
-            predicate: NSPredicate.pumpHistoryForStats,
+            predicate: predicate,
             key: "pumpEvent.timestamp",
             ascending: true,
             batchSize: 100
         )
 
-        // Variables to hold the results
-        var hourlyStats: [BolusStats] = []
-        var dailyStats: [BolusStats] = []
-
-        // Process CoreData results within the context's thread
-        await bolusTaskContext.perform {
-            guard let fetchedResults = results as? [BolusStored] else {
-                return
-            }
-
-            let calendar = Calendar.current
-
-            // Group entries by hour for hourly statistics
-            let now = Date()
-            let twentyDaysAgo = Calendar.current.date(byAdding: .day, value: -20, to: now) ?? now
-
-            let hourlyGrouped = Dictionary(grouping: fetchedResults.filter { entry in
-                guard let date = entry.pumpEvent?.timestamp else { return false }
-                return date >= twentyDaysAgo && date <= now
-            }) { entry in
-                let components = calendar.dateComponents(
-                    [.year, .month, .day, .hour],
-                    from: entry.pumpEvent?.timestamp ?? Date()
-                )
-                return calendar.date(from: components) ?? Date()
-            }
-
-            // Group entries by day for daily statistics
-            let dailyGrouped = Dictionary(grouping: fetchedResults) { entry in
-                calendar.startOfDay(for: entry.pumpEvent?.timestamp ?? Date())
-            }
-
-            // Process hourly stats
-            hourlyStats = hourlyGrouped.keys.sorted().map { timePoint in
-                let entries = hourlyGrouped[timePoint, default: []]
-                return BolusStats(
-                    date: timePoint,
-                    manualBolus: entries.reduce(0.0) { sum, entry in
-                        if !entry.isSMB, !entry.isExternal {
-                            return sum + (entry.amount?.doubleValue ?? 0)
-                        }
-                        return sum
-                    },
-                    smb: entries.reduce(0.0) { sum, entry in
-                        if entry.isSMB {
-                            return sum + (entry.amount?.doubleValue ?? 0)
-                        }
-                        return sum
-                    },
-                    external: entries.reduce(0.0) { sum, entry in
-                        if entry.isExternal {
-                            return sum + (entry.amount?.doubleValue ?? 0)
-                        }
-                        return sum
-                    }
-                )
-            }
-
-            // Process daily stats
-            dailyStats = dailyGrouped.keys.sorted().map { timePoint in
-                let entries = dailyGrouped[timePoint, default: []]
-                return BolusStats(
-                    date: timePoint,
-                    manualBolus: entries.reduce(0.0) { sum, entry in
-                        if !entry.isSMB, !entry.isExternal {
-                            return sum + (entry.amount?.doubleValue ?? 0)
-                        }
-                        return sum
-                    },
-                    smb: entries.reduce(0.0) { sum, entry in
-                        if entry.isSMB {
-                            return sum + (entry.amount?.doubleValue ?? 0)
-                        }
-                        return sum
-                    },
-                    external: entries.reduce(0.0) { sum, entry in
-                        if entry.isExternal {
-                            return sum + (entry.amount?.doubleValue ?? 0)
-                        }
-                        return sum
-                    }
+        return await bolusTaskContext.perform {
+            (results as? [BolusStored] ?? []).compactMap { bolus in
+                guard let date = bolus.pumpEvent?.timestamp else { return nil }
+                return BolusEntry(
+                    date: date,
+                    amount: bolus.amount?.doubleValue ?? 0,
+                    isSMB: bolus.isSMB,
+                    isExternal: bolus.isExternal
                 )
             }
         }
+    }
+
+    /// Fetches bolus statistics, grouped by hour (last 20 days) and by day.
+    private func fetchBolusStats() async throws -> (hourly: [BolusStats], daily: [BolusStats]) {
+        let entries = try await fetchBolusEntries(predicate: NSPredicate.pumpHistoryForStats)
+        let calendar = Calendar.current
+        let now = Date()
+        let twentyDaysAgo = calendar.date(byAdding: .day, value: -20, to: now) ?? now
+
+        let hourlyGrouped = Dictionary(grouping: entries.filter { $0.date >= twentyDaysAgo && $0.date <= now }) { entry in
+            calendar.date(from: calendar.dateComponents([.year, .month, .day, .hour], from: entry.date)) ?? now
+        }
+        let dailyGrouped = Dictionary(grouping: entries) { calendar.startOfDay(for: $0.date) }
+
+        let hourlyStats = hourlyGrouped.keys.sorted().map { BolusStats(date: $0, entries: hourlyGrouped[$0, default: []]) }
+        let dailyStats = dailyGrouped.keys.sorted().map { BolusStats(date: $0, entries: dailyGrouped[$0, default: []]) }
 
         return (hourlyStats, dailyStats)
     }

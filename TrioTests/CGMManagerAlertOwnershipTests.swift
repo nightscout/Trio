@@ -1,5 +1,5 @@
-import CGMBLEKit
 import Foundation
+import G6SensorKit
 import G7SensorKit
 import LibreTransmitter
 import LoopKit
@@ -32,8 +32,8 @@ import Testing
     /// Each known manager type maps to a fixed (name, deepLink) pair. Pinning
     /// the strings here means a rename in CGMManagerAlertOwnership.swift
     /// surfaces as a failing test rather than a silent UI copy change.
-    @Test("G6CGMManager → Dexcom G6 / One + dexcomg6://") func g6Mapping() {
-        let manager = G6CGMManager(state: TransmitterManagerState(transmitterID: "TEST6A"))
+    @Test("G6CGMManager in passive mode → Dexcom G6 / One + dexcomg6://") func g6Mapping() {
+        let manager = G6CGMManager(state: G6CGMManagerState(transmitterID: "TEST6A", passiveModeEnabled: true))
         let app = CGMManagerAlertOwnership.owningApp(manager: manager, sourceType: .plugin)
         #expect(app?.name == "Dexcom G6 / One")
         #expect(app?.deepLink == URL(string: "dexcomg6://"))
@@ -45,10 +45,9 @@ import Testing
         #expect(app?.deepLink == URL(string: "dexcomg7://"))
     }
 
-    @Test("G5CGMManager → Dexcom G5, no known deep link") func g5Mapping() {
-        let manager = G5CGMManager(state: TransmitterManagerState(transmitterID: "TEST5A"))
-        let app = CGMManagerAlertOwnership.owningApp(manager: manager, sourceType: .plugin)
-        #expect(app?.name == "Dexcom G5")
-        #expect(app?.deepLink == nil)
+    @Test("G7CGMManager paired directly owns no alerting app") func g7DirectMapping() {
+        let manager = G7CGMManager(sessionMode: .direct)
+        #expect(CGMManagerAlertOwnership.owningApp(manager: manager, sourceType: .plugin) == nil)
+        #expect(!CGMManagerAlertOwnership.providesOwnGlucoseAlerts(manager: manager, sourceType: .plugin))
     }
 }

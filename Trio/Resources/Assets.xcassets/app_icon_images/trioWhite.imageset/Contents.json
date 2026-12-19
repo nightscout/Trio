@@ -1,19 +1,8 @@
 {
   "images" : [
     {
-      "filename" : "trioWhite 1.png",
-      "idiom" : "universal",
-      "scale" : "1x"
-    },
-    {
-      "filename" : "trioWhite 2.png",
-      "idiom" : "universal",
-      "scale" : "2x"
-    },
-    {
-      "filename" : "trioWhite 3.png",
-      "idiom" : "universal",
-      "scale" : "3x"
+      "filename" : "trioWhite.png",
+      "idiom" : "universal"
     }
   ],
   "info" : {

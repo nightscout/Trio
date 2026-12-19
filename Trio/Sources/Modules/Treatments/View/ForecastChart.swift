@@ -36,16 +36,31 @@ struct ForecastChart: View {
     }
 
     private var forecastChartLabels: some View {
-        // Check if this is a backdated entry by comparing with the default date using a tolerance
-        let isBackdated = abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0
-
-        // When backdated, display no carbs as this label is only supposed to show current entered carbs
-        let displayedCarbs = isBackdated ? 0 : state.carbs
+        let cobText = (Formatter.decimalFormatterWithTwoFractionDigits.string(
+            from: NSNumber(value: state.cob)
+        ) ?? "0") + String(localized: " g", comment: "gram of carbs")
 
         return HStack {
             HStack {
+                Image(systemName: "syringe.fill")
+                Text(state.iob.formattedIOB() + String(localized: " U", comment: "Insulin unit"))
+            }
+            .font(.footnote)
+            .foregroundStyle(.blue)
+            .padding(8)
+            .background {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color.blue.opacity(0.2))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Insulin on board"))
+            .accessibilityValue(Text(state.iob.formattedIOB() + " " + UnitSpelling.spoken("U")))
+
+            Spacer()
+
+            HStack {
                 Image(systemName: "fork.knife")
-                Text("\(displayedCarbs.description) g")
+                Text(cobText)
             }
             .font(.footnote)
             .foregroundStyle(.orange)
@@ -54,23 +69,9 @@ struct ForecastChart: View {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.orange.opacity(0.2))
             }
-
-            Spacer()
-
-            HStack {
-                Image(systemName: "syringe.fill")
-                Text(
-                    "\(Formatter.bolusFormatter.string(from: state.amount as NSNumber) ?? state.amount.description) "
-                ) + Text(String(localized: "U", comment: "Insulin unit"))
-            }
-
-            .font(.footnote)
-            .foregroundStyle(.blue)
-            .padding(8)
-            .background {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.blue.opacity(0.2))
-            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Carbs on board"))
+            .accessibilityValue(Text(cobText))
 
             Spacer()
 
@@ -102,11 +103,9 @@ struct ForecastChart: View {
 
     @ViewBuilder private func eventualGlucoseBadge(for eventualBG: Int) -> some View {
         HStack {
-            Text(
-                state.units == .mgdL ? Decimal(eventualBG).description : eventualBG.formattedAsMmolL
-            )
-            .font(.footnote)
-            .foregroundStyle(.primary)
+            Text(eventualBG.formatted(for: state.units))
+                .font(.footnote)
+                .foregroundStyle(.primary)
             Text("\(state.units.rawValue)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -206,7 +205,7 @@ struct ForecastChart: View {
     private var forecastChartAccessibilityLabel: String {
         let unitLabel = state.units == .mgdL ? String(localized: "mg/dL") : String(localized: "mmol/L")
         func format(_ value: Int) -> String {
-            state.units == .mgdL ? Decimal(value).description : Decimal(value).formattedAsMmolL
+            value.formatted(for: state.units)
         }
         var parts = [String(localized: "Glucose and forecast chart", comment: "Accessibility: chart summary")]
         if let latest = state.latestGlucose {
@@ -225,7 +224,7 @@ struct ForecastChart: View {
             VStack(alignment: .leading) {
                 HStack {
                     Image(systemName: "clock")
-                    Text(selectedGlucose?.date?.formatted(.dateTime.hour().minute(.twoDigits)) ?? "")
+                    Text(selectedGlucose?.date?.formatted(.timeOfDay) ?? "")
                         .font(.footnote).bold()
                 }.font(.footnote).padding(.bottom, 5)
 
@@ -242,20 +241,17 @@ struct ForecastChart: View {
                     glucoseColorScheme: state.glucoseColorScheme
                 )
                 HStack {
-                    Text("CGM: ") + Text(state.units == .mgdL ? Decimal(sgv).description : Decimal(sgv).formattedAsMmolL)
+                    Text("CGM: ") + Text(Decimal(sgv).formatted(for: state.units))
                         .bold()
-                        + Text(" \(state.units.rawValue)")
+                        + Text(" " + state.units.rawValue)
                 }.foregroundStyle(
                     Color(glucoseColor)
                 ).font(.footnote)
 
                 if state.isSmoothingEnabled, let smoothedGlucose = selectedGlucose?.smoothedGlucose {
-                    let smoothedGlucoseToDisplay: Decimal = state.units == .mgdL
-                        ? smoothedGlucose.decimalValue
-                        : smoothedGlucose.decimalValue.asMmolL
                     HStack {
                         Image(systemName: "sparkles")
-                        Text(smoothedGlucoseToDisplay.description) + Text(" \(state.units.rawValue)")
+                        Text(smoothedGlucose.decimalValue.formatted(withUnits: state.units))
                     }.font(.footnote)
                 }
             }

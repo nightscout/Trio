@@ -1,11 +1,15 @@
 name: 4. Build Trio
 run-name: Build Trio (${{ github.ref_name }})
 on:
+  # No schedule: GitHub disables scheduled build workflows in forks. Start by hand.
+  # workflow_call and run_type "weekly" are kept for a future scheduled caller.
   workflow_dispatch:
-  schedule:
-    # Check for updates every Sunday
-    #   Later logic builds if there are updates or if it is the 2nd Sunday of the month
-    - cron: "43 6 * * 0" # Sunday at UTC 06:43
+  workflow_call:
+    inputs:
+      run_type:
+        description: "manual (always build) or weekly (build only if there are updates or a monthly build is due)"
+        type: string
+        default: manual
 
 env:
   GH_PAT: ${{ secrets.GH_PAT }}
@@ -16,7 +20,7 @@ env:
 jobs:
   # use a single runner for these sequential steps
   check_status:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     name: Check status to decide whether to build
     permissions:
       contents: write
@@ -54,8 +58,32 @@ jobs:
               echo "The GH_PAT secret does not have a known token format."
             fi
             
-            # Attempt to capture the x-oauth-scopes scopes of the token.
-            if ! scopes=$(curl -sS -f -I -H "Authorization: token $GH_PAT" https://api.github.com | { grep -i '^x-oauth-scopes:' || true; } | cut -d ' ' -f2- | tr -d '\r'); then
+            # No curl -f: a rate-limited token returns 403 and is not an invalid token.
+            if headers=$(curl -sS -I -H "Authorization: token $GH_PAT" https://api.github.com | tr -d '\r'); then
+              status=$(awk 'NR == 1 { print $2 }' <<< "$headers")
+            else
+              status=""
+            fi
+            header() { { grep -i "^$1:" <<< "$headers" || true; } | head -n 1 | cut -d ' ' -f2-; }
+            scopes=$(header x-oauth-scopes)
+            rate_limit=$(header x-ratelimit-limit)
+            rate_remaining=$(header x-ratelimit-remaining)
+            rate_reset=$(header x-ratelimit-reset)
+            retry_after=$(header retry-after)
+
+            if [ -z "$status" ]; then
+              failed=true
+              echo "::error::Unable to reach GitHub to check the GH_PAT secret. This is usually a temporary network or GitHub problem. Check https://www.githubstatus.com and try again."
+            elif [[ $status == 403 || $status == 429 ]] && [[ $rate_remaining == 0 && -n $rate_reset ]]; then
+              failed=true
+              reset_time=$(date -u -d "@$rate_reset" '+%H:%M UTC' 2>/dev/null || date -u -r "$rate_reset" '+%H:%M UTC')
+              minutes=$(( (rate_reset - $(date -u +%s) + 59) / 60 ))
+              echo "::error::GitHub accepted the GH_PAT secret, but the GitHub account it belongs to has used up its hourly GitHub API allowance (${rate_limit:-5000} requests per hour). Other workflows, scripts or tools that use the same account count toward this allowance. Nothing needs to change in your secrets. Try again after $reset_time (in about $minutes minutes)."
+            elif [[ $status == 403 || $status == 429 ]] && [[ -n $retry_after ]]; then
+              failed=true
+              minutes=$(( (retry_after + 59) / 60 ))
+              echo "::error::GitHub is temporarily limiting requests made with the GH_PAT secret because too many were made in a short time. Nothing needs to change in your secrets. Try again in about $minutes minutes."
+            elif [[ ! $status =~ ^2 ]]; then
               failed=true
               if [ $unknown_format ]; then
                 echo "::error::Unable to connect to GitHub using the GH_PAT secret. Verify that it is set correctly (including the 'ghp_' or 'github_pat_' prefix) and try again."
@@ -84,6 +112,32 @@ jobs:
           # Exit unsuccessfully if secret validation failed.
           if [ $failed ]; then
             exit 2
+          fi
+
+      - name: Validate Match-Secrets
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          # Ensure that gh exit codes are handled when output is piped.
+          set -o pipefail
+
+          # If a Match-Secrets repository does not exist, attempt to create one.
+          if ! visibility=$(gh repo view ${{ github.repository_owner }}/Match-Secrets --json visibility | jq --raw-output '.visibility | ascii_downcase'); then
+            echo "A '${{ github.repository_owner }}/Match-Secrets' repository could not be found using the GH_PAT secret. Attempting to create one..."
+
+            # Create a private Match-Secrets repository and verify that it exists and that it is private.
+            if gh repo create ${{ github.repository_owner }}/Match-Secrets --private >/dev/null && [ "$(gh repo view ${{ github.repository_owner }}/Match-Secrets --json visibility | jq --raw-output '.visibility | ascii_downcase')" == "private" ]; then
+              echo "Created a private '${{ github.repository_owner }}/Match-Secrets' repository."
+            else
+              echo "::error::Unable to create a private '${{ github.repository_owner }}/Match-Secrets' repository. Create a private 'Match-Secrets' repository manually and try again. If a private 'Match-Secrets' repository already exists, verify that the token permissions of the GH_PAT are set correctly (or update them) at https://github.com/settings/tokens and try again."
+              exit 2
+            fi
+          # Otherwise, if a Match-Secrets repository exists, but it is public, fail.
+          elif [[ "$visibility" == "public" ]]; then
+            echo "::error::A '${{ github.repository_owner }}/Match-Secrets' repository was found, but it is public. Change the repository visibility to private (or delete it) and try again. If necessary, a private repository will be created for you."
+            exit 2
+          else
+            echo "Found a private '${{ github.repository_owner }}/Match-Secrets' repository to use."
           fi
 
       - name: Checkout target repo
@@ -148,17 +202,17 @@ jobs:
             echo "is_second_instance=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # When a scheduled run finds nothing new to build, cancel the run so it shows
+  # When a weekly run finds nothing new to build, cancel the run so it shows
   # as "cancelled" instead of "success" — a green check should always mean a
   # new build was made.
   cancel_when_no_build:
     needs: check_status
     name: Cancel run when there is nothing to build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       actions: write
     if: |
-      github.event_name == 'schedule' &&
+      inputs.run_type == 'weekly' &&
         !(vars.SCHEDULED_BUILD != 'false' && needs.check_status.outputs.IS_SECOND_IN_MONTH == 'true') &&
         !(vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true')
     steps:
@@ -172,34 +226,30 @@ jobs:
           # "cancelled" rather than completing successfully first.
           sleep 300
 
-  # Checks if Distribution certificate is present and valid, optionally nukes and
-  # creates new certs if the repository variable ENABLE_NUKE_CERTS == 'true'
-  # only run if a build is planned
-  check_certs:
-      needs: [check_status]
-      name: Check certificates
-      uses: ./.github/workflows/create_certs.yml
-      secrets: inherit
-      if: |
-        github.event_name == 'workflow_dispatch' ||
-          (vars.SCHEDULED_BUILD != 'false' && needs.check_status.outputs.IS_SECOND_IN_MONTH == 'true') ||
-          (vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true' )
-
-  # Builds Trio
+  # Builds Trio on one macOS runner. Certificates are only checked and renewed if the build fails on them.
   build:
     name: Build
-    needs: [check_certs, check_status]
-    runs-on: macos-26
+    needs: [check_status]
+    runs-on: xcode-27
     permissions:
       contents: write
+    outputs:
+      stage: ${{ steps.after_build.outputs.stage }}
+    env:
+      TEAMID: ${{ secrets.TEAMID }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
+      FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
+      FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
     if:
-      | # builds with manual start; if scheduled: once a month or when new commits are found
-      github.event_name == 'workflow_dispatch' ||
+      | # weekly: only once a month or when new commits are found
+      inputs.run_type != 'weekly' ||
         (vars.SCHEDULED_BUILD != 'false' && needs.check_status.outputs.IS_SECOND_IN_MONTH == 'true') ||
         (vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true' )
     steps:
       - name: Select Xcode version
-        run: "sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer"
+        run: "sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer"
       
       - name: Checkout Repo for building
         uses: actions/checkout@v5
@@ -271,27 +321,91 @@ jobs:
       - name: Sync clock
         run: sudo sntp -sS time.windows.com
 
+      - name: Nuke certificates (FORCE_NUKE_CERTS)
+        if: vars.FORCE_NUKE_CERTS == 'true'
+        run: |
+          echo "::warning::‼️ Nuking of certificates was forced because the repository variable FORCE_NUKE_CERTS is set to 'true'."
+          bundle exec fastlane nuke_certs
+          bundle exec fastlane certs
+          echo "::warning::⚠️ All Distribution certificates and TestFlight profiles have been revoked and recreated."
+          echo "::warning::❗️ If you have other apps being distributed by GitHub Actions / Fastlane / TestFlight that does not renew certificates automatically, please run the '3. Create Certificates' workflow for each of these apps to allow these apps to be built."
+          echo "::warning::✅ But don't worry about your existing TestFlight builds, they will keep working!"
+
       # Build signed Trio IPA file
       - name: Fastlane Build & Archive
+        id: build
+        continue-on-error: true
         run: bundle exec fastlane build_trio
+
+      # stage "match": run certs, nuke only if no valid certificate is left.
+      # stage "compile": fix only an expired or missing certificate.
+      - name: Check certificates after a failed build
+        id: after_build
+        if: steps.build.outcome == 'failure'
         env:
-          TEAMID: ${{ secrets.TEAMID }}
-          GH_PAT: ${{ secrets.GH_PAT }}
-          FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
-          FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
-          FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
-          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          ENABLE_NUKE_CERTS: ${{ vars.ENABLE_NUKE_CERTS }}
+        run: |
+          stage=$(cat fastlane/build_stage.txt 2>/dev/null | tr -d '\r\n')
+          stage=${stage:-unknown}
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+          if [ "$stage" != "match" ] && [ "$stage" != "compile" ]; then
+            echo "::error::❌ The build failed before reaching the certificate step (stage: $stage). See the \"Fastlane Build & Archive\" step for details."
+            exit 1
+          fi
+
+          check_expiry() {
+            rm -f fastlane/new_certificate_needed.txt
+            bundle exec fastlane check_and_renew_certificates
+            cert_status=$(cat fastlane/new_certificate_needed.txt 2>/dev/null | tr -d '\r\n')
+          }
+
+          nuke_and_recreate() {
+            enable_nuke=$(echo "$ENABLE_NUKE_CERTS" | tr '[:upper:]' '[:lower:]')
+            if [ "$enable_nuke" != "true" ]; then
+              echo "::error::❌ No valid distribution certificate found. Automated renewal of certificates was skipped because the repository variable ENABLE_NUKE_CERTS is not set to 'true'."
+              exit 1
+            fi
+            bundle exec fastlane nuke_certs
+            bundle exec fastlane certs
+            echo "::warning::⚠️ All Distribution certificates and TestFlight profiles have been revoked and recreated."
+            echo "::warning::❗️ If you have other apps being distributed by GitHub Actions / Fastlane / TestFlight that does not renew certificates automatically, please run the '3. Create Certificates' workflow for each of these apps to allow these apps to be built."
+            echo "::warning::✅ But don't worry about your existing TestFlight builds, they will keep working!"
+          }
+
+          if [ "$stage" = "compile" ]; then
+            check_expiry
+            if [ "$cert_status" != "true" ]; then
+              echo "::error::❌ The build failed, and the Distribution certificate is valid. See the \"Fastlane Build & Archive\" step for details."
+              exit 1
+            fi
+            nuke_and_recreate
+            exit 0
+          fi
+
+          echo "The build could not get its certificate or profiles. Creating or updating them..."
+          if bundle exec fastlane certs; then
+            certs_failed=false
+          else
+            certs_failed=true
+          fi
+          check_expiry
+          if [ "$cert_status" = "true" ]; then
+            nuke_and_recreate
+          elif [ "$certs_failed" = "true" ]; then
+            echo "::error::❌ Fastlane Match could not use the Distribution certificate in your Match-Secrets repository, and automated renewal will not run because another valid certificate exists. Delete https://github.com/${{ github.repository_owner }}/Match-Secrets and run action again: https://loopkit.github.io/loopdocs/browser/bb-errors/#delete-match-secrets"
+            exit 1
+          else
+            echo "::notice::The Distribution certificate and profiles are in place. Building again."
+          fi
+
+      - name: Build again after fixing certificates
+        id: rebuild
+        if: steps.build.outcome == 'failure'
+        run: bundle exec fastlane build_trio
 
       # Upload to TestFlight
       - name: Fastlane upload to TestFlight
         run: bundle exec fastlane release
-        env:
-          TEAMID: ${{ secrets.TEAMID }}
-          GH_PAT: ${{ secrets.GH_PAT }}
-          FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
-          FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
-          FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
-          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
 
       # Upload Build artifacts
       - name: Upload build log, IPA and Symbol artifacts
@@ -302,3 +416,26 @@ jobs:
           path: |
             artifacts
             buildlog
+
+  validate:
+    name: Validate secrets after a failed build
+    needs: build
+    if: failure() && needs.build.outputs.stage == 'setup'
+    uses: ./.github/workflows/validate_secrets.yml
+    secrets: inherit
+
+  missing_runner:
+    name: Explain a missing runner
+    needs: [build, validate]
+    if: always() && (contains(needs.*.result, 'abandoned') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'failure'))
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout the explanation action
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Explain a missing runner
+        uses: ./.github/actions/explain-missing-runner
+        with:
+          token: ${{ secrets.GH_PAT }}

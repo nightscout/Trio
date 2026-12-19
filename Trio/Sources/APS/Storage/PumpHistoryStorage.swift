@@ -14,11 +14,22 @@ protocol PumpHistoryStorage {
     func getPumpHistory() async throws -> [PumpHistoryEvent]
     /// Returns the ids of purged events that were already uploaded to NS,
     /// so the caller can delete the now-withdrawn treatments remotely.
-    @discardableResult func storePumpEvents(_ events: [NewPumpEvent], replacePendingEvents: Bool) async throws -> [String]
+    /// `coveredSince` limits the purge to pending events inside the history window the pump manager requested.
+    @discardableResult func storePumpEvents(
+        _ events: [NewPumpEvent],
+        replacePendingEvents: Bool,
+        coveredSince: Date?
+    ) async throws -> [String]
     func storeExternalInsulinEvent(amount: Decimal, timestamp: Date) async
     func getPumpHistoryNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
     func getPumpHistoryNotYetUploadedToHealth() async throws -> [PumpHistoryEvent]
     func getPumpHistoryNotYetUploadedToTidepool() async throws -> [PumpHistoryEvent]
+}
+
+extension PumpHistoryStorage {
+    @discardableResult func storePumpEvents(_ events: [NewPumpEvent], replacePendingEvents: Bool) async throws -> [String] {
+        try await storePumpEvents(events, replacePendingEvents: replacePendingEvents, coveredSince: nil)
+    }
 }
 
 final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
@@ -60,7 +71,11 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
         ).map { Decimal($0) as NSDecimalNumber }
     }
 
-    @discardableResult func storePumpEvents(_ events: [NewPumpEvent], replacePendingEvents: Bool) async throws -> [String] {
+    @discardableResult func storePumpEvents(
+        _ events: [NewPumpEvent],
+        replacePendingEvents: Bool,
+        coveredSince: Date?
+    ) async throws -> [String] {
         let context = makeContext()
         context.name = "storePumpEvents"
         // on constraint conflicts the persisted row wins: finalized rows never change
@@ -155,6 +170,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         toIncrement: Double(self.settings.preferences.bolusIncrement)
                     ))
                     newBolusEntry.isExternal = dose.manuallyEntered
+                    newBolusEntry.isProgrammedByPumpUI = dose.wasProgrammedByPumpUI
                     newBolusEntry.isSMB = dose.automatic ?? true
 
                 case .tempBasal:
@@ -194,11 +210,13 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             var purgedUploadedIds: [String] = []
             if replacePendingEvents {
                 let request = PumpEventStored.fetchRequest() as NSFetchRequest<PumpEventStored>
-                request.predicate = NSPredicate(format: "isMutable == YES")
+                request.predicate = coveredSince.map {
+                    NSPredicate(format: "isMutable == YES AND timestamp >= %@", $0 as NSDate)
+                } ?? NSPredicate(format: "isMutable == YES")
                 for orphan in try context.fetch(request) where !assertedRows.contains(orphan.objectID) {
                     debug(
-                        .coreData,
-                        "Purging unasserted mutable event \(orphan.syncIdentifier ?? orphan.id ?? "-") (\(orphan.type ?? "?")), uploaded to NS: \(orphan.isUploadedToNS)"
+                        .storage,
+                        "Purging stale pending pump event \(orphan.syncIdentifier ?? orphan.id ?? "-") (\(orphan.type ?? "?")), uploaded to Nightscout: \(orphan.isUploadedToNS)"
                     )
                     if orphan.isUploadedToNS, let id = orphan.id {
                         purgedUploadedIds.append(id)
@@ -212,9 +230,9 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                 try context.save()
 
                 self.updateSubject.send(())
-                debug(.coreData, "\(DebuggingIdentifiers.succeeded) stored pump events in Core Data")
+                debug(.storage, "Stored pump events")
             } catch let error as NSError {
-                debug(.coreData, "\(DebuggingIdentifiers.failed) failed to store pump events with error: \(error.userInfo)")
+                warning(.storage, "Storing pump events failed", error: error)
                 throw error
             }
             return purgedUploadedIds
@@ -249,6 +267,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
         case PumpEventStored.EventType.bolus.rawValue:
             guard let bolus = event.bolus else { return }
             let previousAmount = bolus.amount
+            let previousProgrammedByPumpUI = bolus.isProgrammedByPumpUI
             let finalAmount = dose.deliveredUnits.map {
                 self.roundDose($0, toIncrement: Double(settings.preferences.bolusIncrement))
             }
@@ -256,12 +275,15 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                 bolus.amount = finalAmount as NSDecimalNumber
             }
             bolus.isSMB = dose.automatic ?? true
+            bolus.isProgrammedByPumpUI = dose.wasProgrammedByPumpUI
             event.isMutable = dose.isMutable
-            if event.isUploadedToNS, bolus.amount != previousAmount {
+            if event.isUploadedToNS,
+               bolus.amount != previousAmount || bolus.isProgrammedByPumpUI != previousProgrammedByPumpUI
+            {
                 event.isUploadedToNS = false
             }
             if !dose.isMutable {
-                debug(.coreData, "Finalized bolus \(dose.syncIdentifier ?? "-"): \(bolus.amount ?? 0) U")
+                debug(.pump, "Finalized bolus \(dose.syncIdentifier ?? "-"): \(bolus.amount ?? 0) U")
             }
 
         case PumpEventStored.EventType.tempBasal.rawValue:
@@ -285,8 +307,8 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             }
             if !dose.isMutable {
                 debug(
-                    .coreData,
-                    "Finalized temp basal \(dose.syncIdentifier ?? "-"): \(tempBasal.rate ?? 0) U/hr, \(tempBasal.duration) min"
+                    .pump,
+                    "Finalized temp basal \(dose.syncIdentifier ?? "-"): rate \(tempBasal.rate ?? 0) U/h for \(tempBasal.duration) min"
                 )
             }
 
@@ -326,10 +348,10 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             do {
                 guard context.hasChanges else { return }
                 try context.save()
-                debug(.coreData, "External insulin saved")
+                debug(.storage, "Saved external insulin \(amount) U")
                 self.updateSubject.send(())
             } catch {
-                debug(.coreData, "Failed to store external insulin in context: \(error)")
+                warning(.storage, "Saving external insulin failed", error: error)
             }
         }
     }
@@ -440,7 +462,9 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         protein: nil,
                         targetTop: nil,
                         targetBottom: nil,
-                        id: event.id
+                        id: event.id,
+                        // omitted unless set, like LoopKit's DoseEntry encoding
+                        isProgrammedByPumpUI: event.bolus?.isProgrammedByPumpUI == true ? true : nil
                     )
                 case PumpEvent.tempBasal.rawValue:
                     return NightscoutTreatment(
@@ -696,6 +720,7 @@ extension PumpEventType {
         case .replaceComponent(componentType: .infusionSet),
              .replaceComponent(componentType: .pump): return .siteChange
         case .replaceComponent: return nil
+        case .timeZoneSync: return nil
         @unknown default: return nil
         }
     }

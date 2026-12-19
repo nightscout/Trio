@@ -1,19 +1,8 @@
 {
   "images" : [
     {
-      "filename" : "trioColorBG 1.png",
-      "idiom" : "universal",
-      "scale" : "1x"
-    },
-    {
-      "filename" : "trioColorBG 2.png",
-      "idiom" : "universal",
-      "scale" : "2x"
-    },
-    {
-      "filename" : "trioColorBG 3.png",
-      "idiom" : "universal",
-      "scale" : "3x"
+      "filename" : "trioColorBG.png",
+      "idiom" : "universal"
     }
   ],
   "info" : {
