@@ -36,6 +36,9 @@ import AlarmKit
                 MealTimeReminderCountdownText(context: context)
                     .monospacedDigit()
                     .foregroundStyle(context.attributes.tintColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: 44)
             } minimal: {
                 Image(systemName: "fork.knife")
                     .foregroundStyle(context.attributes.tintColor)
