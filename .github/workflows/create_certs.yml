@@ -21,7 +21,7 @@ jobs:
   create_certs:
     name: Certificates
     needs: validate
-    runs-on: macos-26
+    runs-on: xcode-27
     outputs:
       new_certificate_needed: ${{ steps.set_output.outputs.new_certificate_needed }}
 
@@ -90,7 +90,7 @@ jobs:
   nuke_certs:
       name: Nuke certificates
       needs: [validate, create_certs]
-      runs-on: macos-26
+      runs-on: xcode-27
       if: ${{ (needs.create_certs.outputs.new_certificate_needed == 'true' && vars.ENABLE_NUKE_CERTS == 'true') || vars.FORCE_NUKE_CERTS == 'true' }}
       steps:
         - name: Output from step id 'check_certs'
@@ -118,3 +118,20 @@ jobs:
             echo "::warning::⚠️ All Distribution certificates and TestFlight profiles have been revoked and recreated."
             echo "::warning::❗️ If you have other apps being distributed by GitHub Actions / Fastlane / TestFlight that does not renew certificates automatically, please run the '3. Create Certificates' workflow for each of these apps to allow these apps to be built."
             echo "::warning::✅ But don't worry about your existing TestFlight builds, they will keep working!"
+
+  missing_runner:
+    name: Explain a missing runner
+    needs: [validate, create_certs, nuke_certs]
+    if: always() && (contains(needs.*.result, 'abandoned') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'failure'))
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout the explanation action
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Explain a missing runner
+        uses: ./.github/actions/explain-missing-runner
+        with:
+          token: ${{ secrets.GH_PAT }}
+          only_for_workflow: create_certs.yml

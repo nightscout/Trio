@@ -76,7 +76,7 @@ enum SettingItems {
         SettingItem(
             title: "Apple Watch",
             view: .watch,
-            searchContents: ["Display on Watch", "Show Protein and Fat", "Confirm Bolus Faster"],
+            searchContents: ["Display on Watch", "Show Protein and Fat", "Confirm Bolus Faster", "Watch Usage Mode"],
             path: ["Devices", "Smart Watch", "Apple Watch"]
         ),
         SettingItem(
@@ -113,7 +113,19 @@ enum SettingItems {
         SettingItem(title: "ISF", view: .isfEditor, path: ["Therapy Settings"]),
         SettingItem(title: "Carb Ratios", view: .crEditor, path: ["Therapy Settings"]),
         SettingItem(title: "CR", view: .crEditor, path: ["Therapy Settings"]),
-        SettingItem(title: "Glucose Targets", view: .targetsEditor, path: ["Therapy Settings"])
+        SettingItem(title: "Glucose Targets", view: .targetsEditor, path: ["Therapy Settings"]),
+        SettingItem(
+            title: "Therapy Profiles",
+            view: .therapyProfiles,
+            searchContents: ["Profiles", "Activate Profile", "Save Current Settings as New Profile"],
+            path: ["Therapy Settings"]
+        ),
+        SettingItem(
+            title: "Scheduled Switches",
+            view: .therapyProfiles,
+            searchContents: ["Schedule", "Automatic Switch", "Add Scheduled Switch"],
+            path: ["Therapy Settings", "Therapy Profiles"]
+        )
     ]
 
     static let algorithmItems = [
@@ -289,9 +301,13 @@ enum SettingItems {
                 "Dark Scheme",
                 "Light Scheme",
                 "Glucose Color Scheme",
+                "TIR Lower Threshold",
+                "Standard Lower Threshold",
+                "Extended Lower Threshold",
                 "Time in Range Type",
                 "Time in Tight Range (TITR)",
                 "Time in Normoglycemia (TING)",
+                "Home Statistics Range",
                 "X-Axis Interval Step",
                 "Require Adjustments Confirmation"
             ],
@@ -302,8 +318,11 @@ enum SettingItems {
                 "Lines": "Forecast Display Type",
                 "Dark Mode": "Appearance",
                 "Light Mode": "Appearance",
-                "Time in Tight Range (TITR)": "Time in Range Type",
-                "Time in Normoglycemia (TING)": "Time in Range Type",
+                "Standard Lower Threshold": "TIR Lower Threshold",
+                "Extended Lower Threshold": "TIR Lower Threshold",
+                "Time in Range Type": "TIR Lower Threshold",
+                "Time in Tight Range (TITR)": "TIR Lower Threshold",
+                "Time in Normoglycemia (TING)": "TIR Lower Threshold",
                 "Dark Scheme": "Appearance",
                 "Light Scheme": "Appearance",
                 "X-Axis Interval Step": "Show X-Axis Grid Lines",
@@ -377,7 +396,8 @@ enum SettingItems {
             view: .liveActivitySettings,
             searchContents: [
                 "Enable Live Activity",
-                "Lock Screen Widget Style"
+                "Lock Screen Widget Style",
+                "Widget Configuration"
             ],
             path: ["Notifications", "Live Activity"]
         ),

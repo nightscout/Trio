@@ -1,0 +1,64 @@
+name: Explain a missing runner
+description: >
+  Explains GitHub's "The job was not acquired by Runner" message: GitHub had no
+  runner for the job at that time, mostly for macOS jobs during US business
+  hours. The job never starts and is reported as "abandoned".
+inputs:
+  token:
+    description: Token that can read this repository's Actions runs (GH_PAT).
+    required: true
+  only_for_workflow:
+    description: >
+      Workflow file name, such as validate_secrets.yml. Explain only when the
+      run was started from this workflow, not when another workflow called it.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Check whether GitHub could not provide a runner
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        RUN_ID: ${{ github.run_id }}
+        RUN_ATTEMPT: ${{ github.run_attempt }}
+        ONLY_FOR_WORKFLOW: ${{ inputs.only_for_workflow }}
+      run: |
+        if [ -n "$ONLY_FOR_WORKFLOW" ]; then
+          run_path=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.path')
+          if [ "${run_path##*/}" != "$ONLY_FOR_WORKFLOW" ]; then
+            echo "This run was started from $run_path, which explains a missing runner itself."
+            exit 0
+          fi
+        fi
+
+        jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" --paginate \
+          --jq '.jobs[] | select(.conclusion == "cancelled" and (.runner_id // 0) == 0) | "\(.id)\t\(.name)"')
+        names=()
+        while IFS=$'\t' read -r id name; do
+          [ -n "$id" ] || continue
+          if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q "was not acquired by Runner"; then
+            names+=("$name")
+          fi
+        done <<< "$jobs"
+
+        if [ ${#names[@]} -eq 0 ]; then
+          echo "No job in this run was left without a runner."
+          exit 0
+        fi
+
+        now_eastern=$(TZ=America/New_York date '+%A %-I:%M %p')
+        advice="Please try again later, outside US business hours: on a weekday between 8 pm and 4 am US Eastern time, or any time on the weekend. It is now $now_eastern US Eastern time."
+        for name in "${names[@]}"; do
+          echo "::error title=GitHub was too busy::GitHub did not have a computer free to run \"$name\", so it never started. Nothing is wrong with your setup or your secrets, and you don't need to change anything. $advice"
+        done
+        {
+          echo "### :hourglass: GitHub was too busy to run this"
+          echo "Nothing is wrong with your setup or your secrets, and you don't need to change anything."
+          echo ""
+          echo "$advice GitHub is busiest on weekdays from about 8 am to 6 pm US Eastern time."
+          echo ""
+          echo "GitHub did not have a computer free to run: ${names[*]}. It shows this as \"The job was not acquired by Runner of type hosted even after multiple attempts\"."
+        } >> "$GITHUB_STEP_SUMMARY"
+        exit 1
