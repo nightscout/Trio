@@ -24,7 +24,7 @@ import Testing
         Decimal(algorithmValue: stored(unitsPerHour).doubleValue)
     }
 
-    @Test("every rate to the milliunit rounds the same from the pump status and from history")  func everyMilliunitRateAgrees() {
+    @Test("every rate to the milliunit rounds the same from the pump status and from history") func everyMilliunitRateAgrees() {
         let disagreeing = (0 ... 35000).filter { milliunits in
             let unitsPerHour = Double(milliunits) / 1000
             let exact = Decimal(milliunits) / 1000
@@ -61,7 +61,7 @@ import Testing
         #expect(!disagreeing.isEmpty)
     }
 
-    @Test("a temp whose two conversions differ in binary error is not cancelled as a mismatch")  func noCancelOnConversionError() {
+    @Test("a temp whose two conversions differ in binary error is not cancelled as a mismatch") func noCancelOnConversionError() {
         let now = Date()
         let started = now.addingTimeInterval(-15 * 60)
         let currentTemp = TempBasal(duration: 15, rate: current(0.57), temp: .absolute, timestamp: now)
