@@ -62,6 +62,7 @@ struct LoopBarChartView: View {
                 return "\(data.count) " + String(localized: "Loops")
             case .month,
                  .total,
+                 .twoWeeks,
                  .week:
                 return "\(data.count) " + String(localized: "Loops per Day")
             }
@@ -73,6 +74,7 @@ struct LoopBarChartView: View {
                 return "\(data.count) " + String(localized: "Readings")
             case .month,
                  .total,
+                 .twoWeeks,
                  .week:
                 return "\(data.count) " + String(localized: "Readings per Day")
             }
