@@ -54,7 +54,8 @@ import Testing
         #expect(writes.onMain == [true])
     }
 
-    @Test("With only Default, an update off the main actor clears the name on the main thread") func backgroundClearWritesOnMain() async throws {
+    @Test("With only Default, an update off the main actor clears the name on the main thread") func backgroundClearWritesOnMain(
+    ) async throws {
         let context = try await TherapyProfileTestContext.make()
         let state = makeState(manager: context.manager, name: "Sport")
         let writes = trackWrites(of: state)

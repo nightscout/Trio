@@ -8,6 +8,8 @@ struct TDDStats: Identifiable {
     let date: Date
     /// Total insulin in units
     let amount: Double
+    /// Bolus part of `amount`, when stored
+    var bolus: Double? = nil
 }
 
 extension Stat.StateModel {
@@ -506,7 +508,8 @@ extension Stat.StateModel {
                 // Create TDDStats with the day's date and the total insulin amount
                 return TDDStats(
                     date: dayDate,
-                    amount: total
+                    amount: total,
+                    bolus: lastEntry.bolus?.doubleValue
                 )
             } else {
                 // Fallback if no valid entry exists for this day

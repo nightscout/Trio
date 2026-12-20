@@ -969,8 +969,10 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             // If successful, update the isUploadedToNS property of the GlucoseStored objects
             await updateGlucoseAsUploaded(glucose)
 
-            info(.nightscout, "Uploaded \(new.count) glucose values" + (new.count < glucose.count ?
-                    ", \(glucose.count - new.count) already in Nightscout from the watch" : ""))
+            info(.nightscout, "Uploaded \(new.count) glucose values" + (
+                new.count < glucose.count ?
+                    ", \(glucose.count - new.count) already in Nightscout from the watch" : ""
+            ))
         } catch {
             warning(.nightscout, "Upload of \(glucose.count) glucose values failed", error: error)
         }

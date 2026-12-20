@@ -26,6 +26,7 @@ import Testing
         let now = date(12, 9, hour: 14)
         #expect(Interval.day.latestWindow(now: now, calendar: berlin) == date(12, 9) ..< date(12, 10))
         #expect(Interval.week.latestWindow(now: now, calendar: berlin) == date(12, 3) ..< date(12, 10))
+        #expect(Interval.twoWeeks.latestWindow(now: now, calendar: berlin) == date(11, 26) ..< date(12, 10))
     }
 
     @Test("A week across the spring clock change ends at midnight seven days later") func weekAcrossDST() {

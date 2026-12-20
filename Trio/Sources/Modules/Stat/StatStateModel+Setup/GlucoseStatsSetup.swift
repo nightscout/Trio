@@ -57,18 +57,20 @@ extension GlucoseDailyDistributionStats {
     static func compute(
         date: Date,
         readings: [GlucoseReading],
+        lowLimit: Int? = nil,
         highLimit: Decimal,
         timeInRangeType: TimeInRangeType
     ) -> GlucoseDailyDistributionStats {
         let totalReadings = Double(readings.count)
+        let lowLimit = lowLimit ?? timeInRangeType.bottomThreshold
 
         let veryHighReadings = readings.filter { $0.value > 250 }.count
         let highReadings = readings.filter { $0.value > Int(highLimit) && $0.value <= 250 }.count
-        let inRangeReadings = readings.filter { $0.value >= timeInRangeType.bottomThreshold && $0.value <= Int(highLimit) }
+        let inRangeReadings = readings.filter { $0.value >= lowLimit && $0.value <= Int(highLimit) }
             .count
         let inSmallRangeReadings = readings
             .filter { $0.value >= timeInRangeType.bottomThreshold && $0.value <= timeInRangeType.topThreshold }.count
-        let lowReadings = readings.filter { $0.value < timeInRangeType.bottomThreshold && $0.value >= 54 }.count
+        let lowReadings = readings.filter { $0.value < lowLimit && $0.value >= 54 }.count
         let veryLowReadings = readings.filter { $0.value < 54 }.count
 
         let veryLowPct = totalReadings > 0 ? Double(veryLowReadings) / totalReadings * 100 : 0

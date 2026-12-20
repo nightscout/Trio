@@ -150,6 +150,8 @@ extension Stat {
                     predicate = NSPredicate.glucoseForStatsDay
                 case .week:
                     predicate = NSPredicate.glucoseForStatsWeek
+                case .twoWeeks:
+                    predicate = NSPredicate.glucoseForStatsTwoWeeks
                 case .today:
                     predicate = NSPredicate.glucoseForStatsToday
                 case .month:
@@ -317,6 +319,7 @@ extension Stat.StateModel {
         case day = "D"
         /// Week view
         case week = "W"
+        case twoWeeks = "2 W"
         /// Month view
         case month = "M"
         /// Three month view
@@ -342,6 +345,8 @@ extension Stat.StateModel {
                 return String(localized: "D", comment: "Abbreviation for day")
             case .week:
                 return String(localized: "W", comment: "Abbreviation for week")
+            case .twoWeeks:
+                return String(localized: "2 W", comment: "Abbreviation for two weeks")
             case .month:
                 return String(localized: "M", comment: "Abbreviation for month")
             case .total:
@@ -356,6 +361,7 @@ extension Stat.StateModel {
         case day = "D"
         /// Week interval
         case week = "W"
+        case twoWeeks = "2 W"
         /// Month interval
         case month = "M"
         /// Three month interval
@@ -380,6 +386,8 @@ extension Stat.StateModel {
                 return String(localized: "D", comment: "Abbreviation for day")
             case .week:
                 return String(localized: "W", comment: "Abbreviation for week")
+            case .twoWeeks:
+                return String(localized: "2 W", comment: "Abbreviation for two weeks")
             case .month:
                 return String(localized: "M", comment: "Abbreviation for month")
             case .total:

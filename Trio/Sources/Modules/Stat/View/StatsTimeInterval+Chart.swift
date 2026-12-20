@@ -9,6 +9,7 @@ extension Stat.StateModel.StatsTimeInterval {
         switch self {
         case .day: return 1
         case .week: return 7
+        case .twoWeeks: return 14
         case .month: return 30
         case .total: return 90
         }
@@ -76,6 +77,7 @@ extension Stat.StateModel.StatsTimeInterval {
         switch self {
         case .day: return calendar.component(.hour, from: date) % 6 == 0
         case .week: return true
+        case .twoWeeks: return calendar.component(.day, from: date) % 2 == 0
         case .month: return calendar.component(.weekday, from: date) == calendar.firstWeekday
         case .total: return calendar.component(.day, from: date) == 1
         }
@@ -85,6 +87,7 @@ extension Stat.StateModel.StatsTimeInterval {
         switch self {
         case .day: return .dateTime.hour()
         case .week: return .dateTime.weekday(.abbreviated)
+        case .twoWeeks: return .dateTime.day()
         case .month: return .dateTime.day()
         case .total: return .dateTime.month(.abbreviated)
         }

@@ -69,7 +69,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     func backfillGlucose(_ glucose: [BloodGlucose]) async throws {
         let context = makeContext()
         context.name = "backfillGlucose"
-        let clamped = clampToMinimum(glucose)
+        let clamped = clampToMinimum(dropFutureGlucose(glucose))
 
         try await context.perform {
             // remove already deleted glucose values
@@ -107,7 +107,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     func storeGlucose(_ glucose: [BloodGlucose]) async throws {
         let context = makeContext()
         context.name = "storeGlucose"
-        let clamped = clampToMinimum(glucose)
+        let clamped = clampToMinimum(dropFutureGlucose(glucose))
 
         try await context.perform {
             // Get new glucose values that don't exist yet
@@ -132,6 +132,16 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
             // Store CGM state if needed
             self.storeCGMState(clamped)
         }
+    }
+
+    /// Drops readings dated in the future, e.g. from a misparsed CGM backfill.
+    /// A stored future reading would become the sync date and block all new CGM data.
+    private func dropFutureGlucose(_ glucose: [BloodGlucose]) -> [BloodGlucose] {
+        let limit = Date.glucoseFutureLimit
+        let dropped = glucose.filter { $0.dateString > limit }
+        guard dropped.isNotEmpty else { return glucose }
+        warning(.cgm, "Dropped \(dropped.count) future-dated glucose readings: \(dropped.map(\.dateString))")
+        return glucose.filter { $0.dateString <= limit }
     }
 
     /// Clamps CGM-sourced glucose readings to a minimum of `Config.minimumGlucose`
@@ -357,7 +367,8 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         // Only CGM readings; a manual entry would filter out the next CGM reading
         fr.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             NSPredicate.predicateForOneDayAgo,
-            NSPredicate.cgmGlucose
+            NSPredicate.cgmGlucose,
+            NSPredicate.glucoseNotInFuture
         ])
         fr.propertiesToFetch = ["date"]
         fr.fetchLimit = 1
@@ -389,7 +400,8 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         // CGM plugins drop readings older than this, so manual entries must not count
         fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             NSPredicate.predicateForOneDayAgo,
-            NSPredicate.cgmGlucose
+            NSPredicate.cgmGlucose,
+            NSPredicate.glucoseNotInFuture
         ])
         fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \GlucoseStored.date, ascending: false)]
         fetchRequest.fetchLimit = 1
@@ -428,7 +440,10 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     }
 
     func fetchLatestGlucose(context: NSManagedObjectContext) throws -> GlucoseStored? {
-        let predicate = NSPredicate.predicateFor20MinAgo
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate.predicateFor20MinAgo,
+            NSPredicate.glucoseNotInFuture
+        ])
         return (try CoreDataStack.shared.fetchEntities(
             ofType: GlucoseStored.self,
             onContext: context,
@@ -451,7 +466,10 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         let results = try await CoreDataStack.shared.fetchEntitiesAsync(
             ofType: GlucoseStored.self,
             onContext: context,
-            predicate: NSPredicate(format: "date >= %@", cutoff as NSDate),
+            predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "date >= %@", cutoff as NSDate),
+                NSPredicate.glucoseNotInFuture
+            ]),
             key: "date",
             ascending: false,
             batchSize: 48

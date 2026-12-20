@@ -82,6 +82,11 @@ extension NSPredicate {
         return NSPredicate(format: "date >= %@", date as NSDate)
     }
 
+    static var glucoseForStatsTwoWeeks: NSPredicate {
+        let date = Date.twoWeeksAgo
+        return NSPredicate(format: "date >= %@", date as NSDate)
+    }
+
     static var glucoseNotYetUploadedToNightscout: NSPredicate {
         let date = Date.oneDayAgo
         return NSPredicate(format: "date >= %@ AND isUploadedToNS == %@", date as NSDate, false as NSNumber)
