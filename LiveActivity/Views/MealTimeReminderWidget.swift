@@ -33,12 +33,15 @@ import AlarmKit
                 Image(systemName: "fork.knife")
                     .foregroundStyle(context.attributes.tintColor)
             } compactTrailing: {
-                MealTimeReminderCountdownText(context: context)
-                    .monospacedDigit()
-                    .foregroundStyle(context.attributes.tintColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .frame(maxWidth: 44)
+                #if compiler(>=6.4)
+                    if #available(iOS 27.0, *) {
+                        MealTimeReminderLimitedWidthTrailing(context: context)
+                    } else {
+                        MealTimeReminderCompactCountdown(context: context)
+                    }
+                #else
+                    MealTimeReminderCompactCountdown(context: context)
+                #endif
             } minimal: {
                 Image(systemName: "fork.knife")
                     .foregroundStyle(context.attributes.tintColor)
@@ -82,6 +85,42 @@ import AlarmKit
 }
 
 // MARK: - Countdown
+
+@available(iOS 26.0, *) private struct MealTimeReminderCompactCountdown: View {
+    let context: ActivityViewContext<AlarmAttributes<MealTimeReminderMetadata>>
+
+    var body: some View {
+        MealTimeReminderCountdownText(context: context)
+            .monospacedDigit()
+            .foregroundStyle(context.attributes.tintColor)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: 44)
+    }
+}
+
+#if compiler(>=6.4)
+    @available(iOS 27.0, *) private struct MealTimeReminderLimitedWidthTrailing: View {
+        let context: ActivityViewContext<AlarmAttributes<MealTimeReminderMetadata>>
+        @Environment(\.isDynamicIslandLimitedInWidth) private var isLimitedInWidth
+
+        var body: some View {
+            if isLimitedInWidth, case let .countdown(countdown) = context.state.mode {
+                let start = countdown.fireDate.addingTimeInterval(-countdown.totalCountdownDuration)
+                ProgressView(timerInterval: start ... countdown.fireDate, countsDown: true) {
+                    EmptyView()
+                } currentValueLabel: {
+                    EmptyView()
+                }
+                .progressViewStyle(.circular)
+                .tint(context.attributes.tintColor)
+                .frame(width: 24, height: 24)
+            } else {
+                MealTimeReminderCompactCountdown(context: context)
+            }
+        }
+    }
+#endif
 
 @available(iOS 26.0, *) private struct MealTimeReminderCountdownText: View {
     let context: ActivityViewContext<AlarmAttributes<MealTimeReminderMetadata>>
