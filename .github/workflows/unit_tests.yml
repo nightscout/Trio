@@ -86,8 +86,14 @@ jobs:
       DERIVED_DATA: "~/Library/Developer/Xcode/DerivedData"
 
     steps:
+      # Restart the shared simulator service under the selected Xcode, or
+      # xcodebuild may not see the simulators.
       - name: Select Xcode version
-        run: sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+          xcrun simctl shutdown all || true
+          sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+          xcrun simctl list runtimes
 
       - name: Checkout code
         uses: actions/checkout@v5
