@@ -1089,6 +1089,21 @@
         }
       }
     },
+    "Enable uploading of the CGM readings in between Trio's 5-minute readings." : {
+      "comment" : "Short hint for Upload 1-Minute Glucose"
+    },
+    "Follower apps made for 5-minute readings may then show smaller deltas, and their alarms for fast drops may not fire." : {
+      "comment" : "Help text for Upload 1-Minute Glucose: effect on follower apps"
+    },
+    "Requires Allow Uploading to Nightscout and Upload Glucose. Supported for FreeStyle Libre 3 and 3+." : {
+      "comment" : "Help text for Upload 1-Minute Glucose: requirements"
+    },
+    "Upload 1-Minute Glucose" : {
+      "comment" : "Nightscout upload setting: upload the CGM minute readings in between Trio's 5-minute readings"
+    },
+    "Your CGM measures every minute, but Trio uses about every fifth reading. This uploads the readings in between to Nightscout, marked as device Trio-LibreLoop-1min, so Nightscout shows a reading every minute. Trio's algorithm, alarms and statistics keep using the 5-minute readings." : {
+      "comment" : "Help text for Upload 1-Minute Glucose"
+    },
     " " : {
       "localizations" : {
         "bg" : {
