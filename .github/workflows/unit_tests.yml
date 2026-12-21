@@ -272,8 +272,6 @@ jobs:
       - name: Run tests
         id: run_tests
         timeout-minutes: 30
-        env:
-          TEST_RUNNER_TZ: Europe/Berlin
         run: |
           set -o pipefail
           _start=$(date +%s)
