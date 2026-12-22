@@ -103,6 +103,11 @@ enum ScheduledBasalInference {
         return rateChanges
     }
 
+    /// The profile rate in effect at `date`.
+    static func scheduledRate(at date: Date, in profile: [BasalProfileEntry]) -> Decimal? {
+        findBasalRateForOffset(for: minutesOfDay(date), in: profile)
+    }
+
     private static func minutesOfDay(_ date: Date) -> Int {
         let components = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (components.hour ?? 0) * 60 + (components.minute ?? 0)

@@ -320,6 +320,31 @@ import Testing
         #expect(abs((tidepoolBolus?.programmedAmount ?? 0) - 5.0) < 0.0001, "Programmed units")
     }
 
+    @Test("Pod, set and reservoir changes reach the Tidepool uploader") func testComponentChangesReachTidepool() async throws {
+        let date = Date().addingTimeInterval(-30.minutes.timeInterval)
+        let types: [LoopKit.PumpEventType] = [
+            .replaceComponent(componentType: .pump),
+            .replaceComponent(componentType: .infusionSet),
+            .prime,
+            .rewind
+        ]
+        try await storage.storePumpEvents(
+            types.enumerated().map { index, type in
+                LoopKit.NewPumpEvent(
+                    date: date.addingTimeInterval(Double(index) * 60),
+                    dose: nil,
+                    raw: Data("change-\(index)".utf8),
+                    title: "Change \(index)",
+                    type: type
+                )
+            },
+            replacePendingEvents: false
+        )
+
+        let pending = try await storage.getPumpHistoryNotYetUploadedToTidepool()
+        #expect(pending.sorted { $0.timestamp < $1.timestamp }.map(\.type) == [.nsSiteChange, .nsSiteChange, .prime, .rewind])
+    }
+
     @Test("Nightscout payload marks boluses programmed on the pump") func testNightscoutPayloadCarriesPumpUIFlag() async throws {
         let date = Date().addingTimeInterval(-30.minutes.timeInterval)
         try await storage.storePumpEvents(

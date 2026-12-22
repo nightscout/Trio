@@ -141,6 +141,8 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
 
     @PersistedProperty(key: "TidepoolState") var rawTidepoolManager: Service.RawValue?
     @PersistedProperty(key: "TidepoolLoginRequired") var persistedLoginRequired: Bool?
+    /// Scheduled basal and suspensions have no row to flag, so the end of the last uploaded span is kept instead.
+    @PersistedProperty(key: "TidepoolBasalGapsUploadedUntil") var basalGapsUploadedUntil: Date?
 
     init(resolver: Resolver) {
         self.resolver = resolver
@@ -266,8 +268,8 @@ extension BaseTidepoolManager: RemoteDataServiceDelegate {
         []
     }
 
-    /// Empty on purpose: a non-empty history makes `DoseEntry.annotated(with:)` hit a `preconditionFailure`
-    /// for temp basals with unit `.units`, which is how Trio builds them.
+    /// Empty on purpose: Trio sets each dose's scheduled rate itself, and splits scheduled basal at
+    /// profile boundaries before uploading it.
     func getBasalHistory(startDate _: Date, endDate _: Date) async throws -> [AbsoluteScheduleValue<Double>] {
         []
     }
@@ -444,25 +446,25 @@ extension BaseTidepoolManager {
         do {
             let context = CoreDataStack.shared.newTaskContext()
             context.name = "uploadDose"
-            // Fetch all temp basal entries from Core Data for the last 24 hours
+            // The whole last day: temp basals need their predecessor, gaps need everything around them
             let results = try await CoreDataStack.shared.fetchEntitiesAsync(
                 ofType: PumpEventStored.self,
                 onContext: context,
-                predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
-                    NSPredicate.pumpHistoryLast24h,
-                    NSPredicate(format: "tempBasal != nil")
-                ]),
+                predicate: NSPredicate.pumpHistoryLast24h,
                 key: "timestamp",
                 ascending: true,
                 batchSize: 50
             )
+            let profile = basalProfile()
+            let uploadedUntil = basalGapsUploadedUntil
 
             // Build the upload payloads in the task context, then upload off the queue.
-            let (insulinDoseEvents, pumpEvents): ([DoseEntry], [PersistedPumpEvent]) = try await context
+            let (insulinDoseEvents, gapDoses, pumpEvents): ([DoseEntry], [DoseEntry], [PersistedPumpEvent]) = try await context
                 .perform {
-                    guard let existingTempBasalEntries = results as? [PumpEventStored] else {
+                    guard let history = results as? [PumpEventStored] else {
                         throw CoreDataError.fetchError(function: #function, file: #file)
                     }
+                    let existingTempBasalEntries = history.filter { $0.tempBasal?.isScheduledBasal == false }
 
                     let insulinDoseEvents: [DoseEntry] = events.reduce([]) { result, event in
                         var result = result
@@ -471,7 +473,11 @@ extension BaseTidepoolManager {
                             result
                                 .append(
                                     contentsOf: self
-                                        .processTempBasalEvent(event, existingTempBasalEntries: existingTempBasalEntries)
+                                        .processTempBasalEvent(
+                                            event,
+                                            existingTempBasalEntries: existingTempBasalEntries,
+                                            profile: profile
+                                        )
                                 )
                         case .bolus:
                             guard let amount = event.amount else { return result }
@@ -498,51 +504,34 @@ extension BaseTidepoolManager {
                         return result
                     }
 
-                    debug(.tidepool, "Uploading \(insulinDoseEvents.count) dose entries to Tidepool")
+                    let gapDoses = self.gapDoses(in: history, profile: profile, uploadedUntil: uploadedUntil)
 
-                    let pumpEvents: [PersistedPumpEvent] = events.compactMap { event -> PersistedPumpEvent? in
-                        if let pumpEventType = event.type.mapEventTypeToPumpEventType() {
-                            let dose: DoseEntry? = switch pumpEventType {
-                            case .suspend:
-                                DoseEntry(suspendDate: event.timestamp, automatic: true)
-                            case .resume:
-                                DoseEntry(resumeDate: event.timestamp, automatic: true)
-                            default:
-                                nil
-                            }
+                    debug(
+                        .tidepool,
+                        "Uploading \(insulinDoseEvents.count) dose entries and \(gapDoses.count) basal gaps to Tidepool"
+                    )
 
-                            return PersistedPumpEvent(
-                                date: event.timestamp,
-                                persistedDate: event.timestamp,
-                                dose: dose,
-                                isUploaded: true,
-                                objectIDURL: URL(string: "x-coredata:///PumpEvent/\(event.id)")!,
-                                raw: event.id.data(using: .utf8),
-                                title: event.note,
-                                type: pumpEventType
-                            )
-                        } else {
-                            return nil
-                        }
-                    }
-
-                    return (insulinDoseEvents, pumpEvents)
+                    return (insulinDoseEvents, gapDoses, TidepoolBasalTimeline.siteChangeEvents(from: events))
                 }
 
             let doseResult = await TidepoolUploadSerializer.awaitUpload("dose") {
-                try await tidepoolService.uploadDoseData(created: insulinDoseEvents, deleted: [])
+                try await tidepoolService.uploadDoseData(created: insulinDoseEvents + gapDoses, deleted: [])
             }
             switch doseResult {
             case .success:
-                info(.tidepool, "Uploaded \(insulinDoseEvents.count) dose entries to Tidepool")
+                info(.tidepool, "Uploaded \(insulinDoseEvents.count + gapDoses.count) dose entries to Tidepool")
                 let insulinEvents = events.filter {
                     $0.type == .tempBasal || $0.type == .tempBasalDuration || $0.type == .bolus
                 }
                 await updateInsulinAsUploaded(insulinEvents)
+                if let lastGapEnd = gapDoses.map(\.endDate).max() {
+                    basalGapsUploadedUntil = lastGapEnd
+                }
             case let .failure(error):
                 warning(.tidepool, "Tidepool upload of \(insulinDoseEvents.count) dose entries failed", error: error)
             }
 
+            guard !pumpEvents.isEmpty else { return }
             guard await uploadSerializer.isCurrent(generation) else { return }
 
             let pumpResult = await TidepoolUploadSerializer.awaitUpload("pumpEvents") {
@@ -551,7 +540,7 @@ extension BaseTidepoolManager {
             switch pumpResult {
             case .success:
                 info(.tidepool, "Uploaded \(pumpEvents.count) pump events to Tidepool")
-                let pumpEventsToMark = events.filter { $0.type.mapEventTypeToPumpEventType() != nil }
+                let pumpEventsToMark = events.filter { [.nsSiteChange, .prime, .rewind].contains($0.type) }
                 await updateInsulinAsUploaded(pumpEventsToMark)
             case let .failure(error):
                 warning(.tidepool, "Tidepool upload of \(pumpEvents.count) pump events failed", error: error)
@@ -631,136 +620,92 @@ extension BaseTidepoolManager {
 
     private func processTempBasalEvent(
         _ event: PumpHistoryEvent,
-        existingTempBasalEntries: [PumpEventStored]
+        existingTempBasalEntries: [PumpEventStored],
+        profile: [BasalProfileEntry]
     ) -> [DoseEntry] {
-        var insulinDoseEvents: [DoseEntry] = []
+        // Caller (performDoseUpload) already executes within context.perform, so we run directly here
+        guard let duration = event.duration, let rate = event.amount,
+              let index = existingTempBasalEntries.firstIndex(where: { $0.id == event.id })
+        else { return [] }
 
-        // Caller (uploadDose) already executes within context.perform, so we run directly here
-        guard let duration = event.duration, let amount = event.amount,
-              let currentBasalRate = getCurrentBasalRate()
-        else {
-            return insulinDoseEvents
-        }
-        // pump-reported delivery wins; rate x duration is the fallback
-        let value = event.deliveredUnits ?? (Decimal(duration) / 60.0) * amount
+        var doses: [DoseEntry] = []
 
-        // Find the corresponding temp basal entry in existingTempBasalEntries
-        if let matchingEntryIndex = existingTempBasalEntries.firstIndex(where: { $0.timestamp == event.timestamp }) {
-            // Check for a predecessor (the entry before the matching entry)
-            let predecessorIndex = matchingEntryIndex - 1
-            if predecessorIndex >= 0 {
-                let predecessorEntry = existingTempBasalEntries[predecessorIndex]
-                if let predecessorTimestamp = predecessorEntry.timestamp,
-                   let predecessorEntrySyncIdentifier = predecessorEntry.id
-                {
-                    let predecessorEndDate = predecessorTimestamp
-                        .addingTimeInterval(TimeInterval(
-                            Int(predecessorEntry.tempBasal?.duration ?? 0) *
-                                60
-                        )) // parse duration to minutes
-
-                    // If the predecessor's end date is later than the current event's start date, adjust it
-                    if predecessorEndDate > event.timestamp {
-                        let adjustedEndDate = event.timestamp
-                        let adjustedDuration = adjustedEndDate.timeIntervalSince(predecessorTimestamp)
-                        // a finalized row already reports what the truncated span delivered
-                        let adjustedDeliveredUnits = predecessorEntry.tempBasal?.deliveredUnits
-                            .map { Double(truncating: $0) }
-                            ?? (adjustedDuration / 3600) * Double(truncating: predecessorEntry.tempBasal?.rate ?? 0)
-
-                        // Create updated predecessor dose entry
-                        let updatedPredecessorEntry = DoseEntry(
-                            type: .tempBasal,
-                            startDate: predecessorTimestamp,
-                            endDate: adjustedEndDate,
-                            value: adjustedDeliveredUnits,
-                            unit: .units,
-                            decisionId: nil,
-                            deliveredUnits: adjustedDeliveredUnits,
-                            syncIdentifier: predecessorEntrySyncIdentifier,
-                            insulinType: insulinType(for: predecessorEntry.insulinType),
-                            automatic: true,
-                            manuallyEntered: false,
-                            isMutable: false
-                        )
-                        // Add the updated predecessor entry to the result
-                        insulinDoseEvents.append(updatedPredecessorEntry)
-                    }
-                }
+        // A predecessor that claims to run past this event ended when this one started
+        if index > 0 {
+            let predecessor = existingTempBasalEntries[index - 1]
+            if let id = predecessor.id, let start = predecessor.timestamp, let tempBasal = predecessor.tempBasal,
+               Self.endDate(of: tempBasal, startingAt: start) > event.timestamp
+            {
+                doses.append(TidepoolBasalTimeline.tempBasalDose(
+                    id: id,
+                    start: start,
+                    end: event.timestamp,
+                    rate: tempBasal.rate as Decimal? ?? 0,
+                    // a finalized row already reports what the truncated span delivered
+                    deliveredUnits: tempBasal.deliveredUnits as Decimal?,
+                    insulinType: insulinType(for: predecessor.insulinType),
+                    profile: profile
+                ))
             }
-
-            // Create a new dose entry for the current event
-            let currentEndDate = event.timestamp.addingTimeInterval(TimeInterval(minutes: Double(duration)))
-            let newDoseEntry = DoseEntry(
-                type: .tempBasal,
-                startDate: event.timestamp,
-                endDate: currentEndDate,
-                value: Double(value),
-                unit: .units,
-                decisionId: nil,
-                deliveredUnits: Double(value),
-                syncIdentifier: event.id,
-                scheduledBasalRate: LoopQuantity(
-                    unit: .internationalUnitsPerHour,
-                    doubleValue: Double(currentBasalRate.rate)
-                ),
-                insulinType: insulinType(for: event),
-                automatic: true,
-                manuallyEntered: false,
-                isMutable: false
-            )
-            // Add the new event entry to the result
-            insulinDoseEvents.append(newDoseEntry)
         }
 
-        return insulinDoseEvents
+        doses.append(TidepoolBasalTimeline.tempBasalDose(
+            id: event.id,
+            start: event.timestamp,
+            end: existingTempBasalEntries[index].tempBasal.map { Self.endDate(of: $0, startingAt: event.timestamp) }
+                ?? event.timestamp.addingTimeInterval(TimeInterval(duration * 60)),
+            rate: rate,
+            deliveredUnits: event.deliveredUnits,
+            insulinType: insulinType(for: event),
+            profile: profile
+        ))
+        return doses
     }
 
-    private func getCurrentBasalRate() -> BasalProfileEntry? {
-        let now = Date()
-        let calendar = Calendar.current
+    /// Rows stored before the end date was persisted only have whole minutes.
+    private static func endDate(of tempBasal: TempBasalStored, startingAt start: Date) -> Date {
+        tempBasal.endDate ?? start.addingTimeInterval(TimeInterval(tempBasal.duration) * 60)
+    }
 
-        let basalEntries = storage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
-            ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
-            ?? []
+    /// Scheduled basal and suspensions between the temp basals in `history`. Runs in the history's context.
+    private func gapDoses(
+        in history: [PumpEventStored],
+        profile: [BasalProfileEntry],
+        uploadedUntil: Date?
+    ) -> [DoseEntry] {
+        // external insulin is entered in the app and says nothing about the pump
+        guard let knownUntil = history.last(where: { $0.bolus?.isExternal != true })?.timestamp else { return [] }
 
-        var currentRate: BasalProfileEntry = basalEntries[0]
-
-        for (index, entry) in basalEntries.enumerated() {
-            guard let entryTime = TherapySettingsUtil.parseTime(entry.start) else {
-                warning(.settings, "Basal profile entry has invalid start time \(entry.start)")
-                continue
-            }
-
-            let entryComponents = calendar.dateComponents([.hour, .minute, .second], from: entryTime)
-            let entryStartTime = calendar.date(
-                bySettingHour: entryComponents.hour!,
-                minute: entryComponents.minute!,
-                second: entryComponents.second!,
-                of: now
-            )!
-
-            let entryEndTime: Date
-            if index < basalEntries.count - 1,
-               let nextEntryTime = TherapySettingsUtil.parseTime(basalEntries[index + 1].start)
-            {
-                let nextEntryComponents = calendar.dateComponents([.hour, .minute, .second], from: nextEntryTime)
-                entryEndTime = calendar.date(
-                    bySettingHour: nextEntryComponents.hour!,
-                    minute: nextEntryComponents.minute!,
-                    second: nextEntryComponents.second!,
-                    of: now
-                )!
-            } else {
-                entryEndTime = calendar.date(byAdding: .day, value: 1, to: entryStartTime)!
-            }
-
-            if now >= entryStartTime, now < entryEndTime {
-                currentRate = entry
+        let events: [ScheduledBasalInference.TimelineEvent] = history.compactMap { row in
+            guard let start = row.timestamp else { return nil }
+            switch row.type {
+            case PumpEventStored.EventType.tempBasal.rawValue:
+                guard let tempBasal = row.tempBasal else { return nil }
+                // a schedule report asserts a rate, not a span
+                let end = tempBasal.isScheduledBasal ? start : Self.endDate(of: tempBasal, startingAt: start)
+                return .init(start: start, end: end, kind: .tempBasal)
+            case PumpEventStored.EventType.pumpSuspend.rawValue:
+                return .init(start: start, kind: .suspend)
+            case PumpEventStored.EventType.pumpResume.rawValue:
+                return .init(start: start, kind: .resume)
+            default:
+                return nil
             }
         }
 
-        return currentRate
+        return TidepoolBasalTimeline.gapDoses(
+            events: events,
+            profile: profile,
+            uploadedUntil: uploadedUntil,
+            knownUntil: knownUntil,
+            insulinType: insulinType(for: nil as String?)
+        )
+    }
+
+    private func basalProfile() -> [BasalProfileEntry] {
+        storage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
+            ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
+            ?? []
     }
 }
 
