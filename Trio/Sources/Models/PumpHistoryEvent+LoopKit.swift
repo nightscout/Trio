@@ -32,6 +32,10 @@ extension EventType {
     }
 }
 
+extension InsulinModelSnapshot {
+    var insulinType: InsulinType? { typeIdentifier.flatMap(InsulinType.init(identifier:)) }
+}
+
 extension InsulinType {
     /// Stable string identity for persistence; raw Int values must not be stored.
     var identifier: String {

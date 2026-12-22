@@ -23,9 +23,7 @@ extension PumpHistoryEvent {
             isSMB: isSMB,
             isExternal: isExternal,
             insulin: nil,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration
+            insulinModel: insulinModel
         )
     }
 }
@@ -48,9 +46,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: isSMB,
             isExternal: isExternal,
             insulin: insulin,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration,
+            insulinModel: insulinModel,
             omitFromTempHistory: omitFromTempHistory
         )
     }
@@ -72,9 +68,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: isSMB,
             isExternal: isExternal,
             insulin: insulin,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration,
+            insulinModel: insulinModel,
             omitFromTempHistory: omitFromTempHistory
         )
     }
@@ -96,9 +90,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: isSMB,
             isExternal: isExternal,
             insulin: insulin,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration,
+            insulinModel: insulinModel,
             omitFromTempHistory: omitFromTempHistory
         )
     }
@@ -120,9 +112,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: isSMB,
             isExternal: isExternal,
             insulin: insulin,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration,
+            insulinModel: insulinModel,
             omitFromTempHistory: omitFromTempHistory
         )
     }
@@ -144,9 +134,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: isSMB,
             isExternal: isExternal,
             insulin: insulin,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration,
+            insulinModel: insulinModel,
             omitFromTempHistory: omitFromTempHistory
         )
     }
@@ -170,9 +158,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: nil,
             isExternal: nil,
             insulin: nil,
-            insulinType: nil,
-            peakTime: nil,
-            actionDuration: nil
+            insulinModel: nil
         )
     }
 
@@ -193,9 +179,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: nil,
             isExternal: nil,
             insulin: nil,
-            insulinType: nil,
-            peakTime: nil,
-            actionDuration: nil,
+            insulinModel: nil,
             omitFromTempHistory: omitFromTempHistory
         )
     }
@@ -204,9 +188,7 @@ extension ComputedPumpHistoryEvent {
     static func tempBolus(
         timestamp: Date,
         insulin: Decimal,
-        insulinType: String?,
-        peakTime: Decimal?,
-        actionDuration: Decimal?
+        insulinModel: InsulinModelSnapshot?
     ) -> ComputedPumpHistoryEvent {
         ComputedPumpHistoryEvent(
             id: UUID().uuidString,
@@ -224,9 +206,7 @@ extension ComputedPumpHistoryEvent {
             isSMB: nil,
             isExternal: nil,
             insulin: insulin,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration,
+            insulinModel: insulinModel,
             isTempBolus: true
         )
     }
@@ -266,9 +246,8 @@ extension ComputedPumpHistoryEvent {
             isSMB: isSMB,
             isExternal: isExternal,
             insulin: insulin,
-            insulinType: insulinType,
-            peakTime: peakTime,
-            actionDuration: actionDuration
+            insulinModel: insulinType == nil && peakTime == nil && actionDuration == nil ? nil :
+                InsulinModelSnapshot(typeIdentifier: insulinType, peakTime: peakTime, actionDuration: actionDuration)
         )
     }
 }

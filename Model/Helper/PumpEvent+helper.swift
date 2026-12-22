@@ -158,6 +158,20 @@ extension NSPredicate {
     }
 }
 
+// MARK: - Insulin model
+
+extension PumpEventStored {
+    /// nil for rows saved before snapshots existed
+    var insulinModel: InsulinModelSnapshot? {
+        guard insulinType != nil || peakTime != nil || actionDuration != nil else { return nil }
+        return InsulinModelSnapshot(
+            typeIdentifier: insulinType,
+            peakTime: peakTime as Decimal?,
+            actionDuration: actionDuration as Decimal?
+        )
+    }
+}
+
 // MARK: - Native mapping
 
 extension PumpEventStored {
@@ -187,9 +201,7 @@ extension PumpEventStored {
             duration: 0,
             isSMB: bolus.isSMB,
             isExternal: bolus.isExternal,
-            insulinType: insulinType,
-            peakTime: peakTime as Decimal?,
-            actionDuration: actionDuration as Decimal?
+            insulinModel: insulinModel
         )
     }
 
@@ -217,9 +229,7 @@ extension PumpEventStored {
             timestamp: timestamp,
             rate: Decimal(algorithmValue: rate.doubleValue),
             temp: tempBasal.tempType.flatMap { Trio.TempType(rawValue: $0) },
-            insulinType: insulinType,
-            peakTime: peakTime as Decimal?,
-            actionDuration: actionDuration as Decimal?
+            insulinModel: insulinModel
         )
     }
 

@@ -434,9 +434,7 @@ struct IobHistory {
             return ComputedPumpHistoryEvent.tempBolus(
                 timestamp: timestamp,
                 insulin: tempBolusSize,
-                insulinType: tempBasal.insulinType,
-                peakTime: tempBasal.peakTime,
-                actionDuration: tempBasal.actionDuration
+                insulinModel: tempBasal.insulinModel
             )
         }
     }

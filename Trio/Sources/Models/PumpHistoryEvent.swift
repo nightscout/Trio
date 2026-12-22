@@ -1,5 +1,21 @@
 import Foundation
 
+/// Dose-time snapshot of the insulin model. Foundation-only, so the algorithm package compiles it.
+struct InsulinModelSnapshot: Codable, Equatable {
+    /// `InsulinType.identifier`; nil when the insulin is unknown
+    let typeIdentifier: String?
+    /// Minutes; nil falls back to the profile peak
+    let peakTime: Decimal?
+    /// Hours; nil falls back to the profile DIA
+    let actionDuration: Decimal?
+
+    init(typeIdentifier: String?, peakTime: Decimal? = nil, actionDuration: Decimal? = nil) {
+        self.typeIdentifier = typeIdentifier
+        self.peakTime = peakTime
+        self.actionDuration = actionDuration
+    }
+}
+
 struct PumpHistoryEvent: JSON, Equatable, Identifiable {
     let id: String
     let type: EventType
@@ -19,10 +35,8 @@ struct PumpHistoryEvent: JSON, Equatable, Identifiable {
     let isScheduledBasal: Bool?
     let deliveredUnits: Decimal?
     let programmedAmount: Decimal?
-    let insulinType: String?
-    /// Dose-time snapshot of the insulin model: peak in minutes, action duration in hours
-    let peakTime: Decimal?
-    let actionDuration: Decimal?
+    /// nil for events saved before snapshots existed: the profile curve applies
+    let insulinModel: InsulinModelSnapshot?
 
     init(
         id: String,
@@ -43,9 +57,7 @@ struct PumpHistoryEvent: JSON, Equatable, Identifiable {
         isScheduledBasal: Bool? = nil,
         deliveredUnits: Decimal? = nil,
         programmedAmount: Decimal? = nil,
-        insulinType: String? = nil,
-        peakTime: Decimal? = nil,
-        actionDuration: Decimal? = nil
+        insulinModel: InsulinModelSnapshot? = nil
     ) {
         self.id = id
         self.type = type
@@ -65,9 +77,7 @@ struct PumpHistoryEvent: JSON, Equatable, Identifiable {
         self.isScheduledBasal = isScheduledBasal
         self.deliveredUnits = deliveredUnits
         self.programmedAmount = programmedAmount
-        self.insulinType = insulinType
-        self.peakTime = peakTime
-        self.actionDuration = actionDuration
+        self.insulinModel = insulinModel
     }
 }
 
@@ -121,8 +131,6 @@ extension PumpHistoryEvent {
         case isScheduledBasal
         case deliveredUnits
         case programmedAmount
-        case insulinType
-        case peakTime
-        case actionDuration
+        case insulinModel
     }
 }

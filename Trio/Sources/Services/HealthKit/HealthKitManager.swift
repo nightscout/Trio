@@ -574,7 +574,7 @@ final class BaseHealthKitManager: HealthKitManager, Injectable {
                 HKMetadataKeySyncIdentifier: event.id,
                 HKMetadataKeySyncVersion: 1,
                 HKMetadataKeyInsulinDeliveryReason: deliveryReason.rawValue
-            ].merging(insulinTypeMetadata(event.insulinType, isExternal: event.isExternal ?? false)) { $1 }
+            ].merging(insulinTypeMetadata(event.insulinModel?.typeIdentifier, isExternal: event.isExternal ?? false)) { $1 }
         )
 
         return sample

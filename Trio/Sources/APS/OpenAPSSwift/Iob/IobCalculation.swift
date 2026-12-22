@@ -184,7 +184,7 @@ enum IobCalculation {
         for event in treatments {
             guard let insulin = event.insulin else { continue }
             var eventDia = dia
-            if let storedDia = event.actionDuration {
+            if let storedDia = event.insulinModel?.actionDuration {
                 if storedDia > 0 {
                     eventDia = storedDia
                 } else {
@@ -196,7 +196,7 @@ enum IobCalculation {
             }
             // the exponential constants are only defined for 0 < peak < end/2
             var peak = profilePeak
-            if let storedPeak = event.peakTime.map({ Double($0) }) {
+            if let storedPeak = (event.insulinModel?.peakTime).map({ Double($0) }) {
                 if storedPeak > 0, storedPeak < Double(eventDia) * 30 {
                     peak = storedPeak
                 } else {

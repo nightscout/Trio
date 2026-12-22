@@ -61,7 +61,7 @@ extension History.RootView {
                 )
                 .foregroundColor(.secondary)
                 if bolus.isExternal {
-                    if let insulinName = item.insulinType.flatMap({ InsulinType(identifier: $0) })?.title {
+                    if let insulinName = item.insulinModel?.insulinType?.brandName {
                         Text(insulinName).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Text(String(localized: "External", comment: "External Insulin")).foregroundColor(.secondary)

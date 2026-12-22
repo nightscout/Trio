@@ -122,7 +122,7 @@ extension Treatments {
 
         var externalInsulin: Bool = false
 
-        static let externalInsulinTypes: [InsulinType] = [.novolog, .humalog, .apidra, .fiasp, .lyumjev]
+        static let externalInsulinTypes: [InsulinType] = DeviceCatalog.defaultAllowedInsulinTypes
         private static let lastExternalInsulinTypeKey = "Treatments.lastExternalInsulinTypeIdentifier"
         var externalInsulinType: InsulinType?
         var shouldBlockExternalInsulinWithoutType: Bool { externalInsulin && amount > 0 && externalInsulinType == nil }
@@ -723,7 +723,12 @@ extension Treatments {
 
         /// - Returns: `true` once the external dose has been logged.
         @discardableResult func addExternalInsulin() async -> Bool {
-            guard amount > 0, let insulinType = externalInsulinType else {
+            guard amount > 0 else {
+                showModal(for: nil)
+                return false
+            }
+            guard let insulinType = externalInsulinType else {
+                warning(.bolus, "External insulin not logged: no insulin type selected")
                 showModal(for: nil)
                 return false
             }

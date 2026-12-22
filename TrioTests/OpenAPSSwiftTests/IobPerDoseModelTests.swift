@@ -172,16 +172,12 @@ import Testing
             type: .bolus,
             timestamp: Date(),
             amount: 2.5,
-            insulinType: "lyumjev",
-            peakTime: 55,
-            actionDuration: 6
+            insulinModel: InsulinModelSnapshot(typeIdentifier: "lyumjev", peakTime: 55, actionDuration: 6)
         )
 
         let computed = event.computedEvent()
 
-        #expect(computed.insulinType == "lyumjev")
-        #expect(computed.peakTime == 55)
-        #expect(computed.actionDuration == 6)
+        #expect(computed.insulinModel == event.insulinModel)
     }
 
     /// Expected values computed from the oref exponential formulas outside of Trio:
@@ -266,12 +262,12 @@ import Testing
         let fromSuspend = tempBoluses.filter { ($0.insulin ?? 0) < 0 }
 
         #expect(!fromTempBasal.isEmpty)
-        #expect(fromTempBasal.allSatisfy { $0.peakTime == 55 && $0.actionDuration == 5 })
+        #expect(fromTempBasal.allSatisfy { $0.insulinModel?.peakTime == 55 && $0.insulinModel?.actionDuration == 5 })
         // the zero temps injected for a suspend have no insulin model and fall back to the profile
         #expect(!fromSuspend.isEmpty)
-        #expect(fromSuspend.allSatisfy { $0.peakTime == nil && $0.actionDuration == nil })
+        #expect(fromSuspend.allSatisfy { $0.insulinModel == nil })
         // the bolus carries no snapshot of its own
-        #expect(treatments.contains { $0.insulin == 1.5 && $0.peakTime == nil })
+        #expect(treatments.contains { $0.insulin == 1.5 && $0.insulinModel == nil })
 
         // the faster model on the temp basal leaves less of it active than the profile's model
         let profileModelTreatments = treatments.map {

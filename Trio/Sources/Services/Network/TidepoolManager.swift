@@ -626,9 +626,9 @@ extension BaseTidepoolManager {
     private func insulinType(for event: PumpHistoryEvent) -> InsulinType? {
         // external doses are not the pump's insulin, so don't fall back to its type
         if event.isExternal == true {
-            return event.insulinType.flatMap { InsulinType(identifier: $0) }
+            return event.insulinModel?.insulinType
         }
-        return insulinType(for: event.insulinType)
+        return insulinType(for: event.insulinModel?.typeIdentifier)
     }
 
     private func processTempBasalEvent(
