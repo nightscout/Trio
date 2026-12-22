@@ -18,21 +18,22 @@ protocol MinuteGlucoseUploader: AnyObject {
     func attach(to cgmManager: CGMManagerUI?)
 }
 
+/// LibreLoop delivers state observer callbacks on the main thread, so queueing and scheduling
+/// all happen on the main actor. The network upload is awaited inside a `Task`, which suspends
+/// without blocking the main thread.
+@MainActor
 final class BaseMinuteGlucoseUploader: MinuteGlucoseUploader, Injectable {
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var nightscoutManager: NightscoutManager!
 
-    // Accessed on `processQueue` only.
-    private let processQueue = DispatchQueue(label: "BaseMinuteGlucoseUploader.processQueue")
     private var queue = MinuteGlucoseQueue()
     private var uploadInFlight = false
     private var consecutiveFailures = 0
     private var nextAttemptAt = Date.distantPast
 
-    // Accessed on the main thread only.
     private weak var observedManager: LibreLoopCGMManager?
 
-    init(resolver: Resolver) {
+    nonisolated init(resolver: Resolver) {
         injectServices(resolver)
     }
 
@@ -40,9 +41,11 @@ final class BaseMinuteGlucoseUploader: MinuteGlucoseUploader, Injectable {
         settingsManager.settings.uploadMinuteGlucose
     }
 
-    func attach(to cgmManager: CGMManagerUI?) {
+    /// `PluginSource` can set `cgmManager` off the main thread; observer bookkeeping
+    /// happens on the main actor.
+    nonisolated func attach(to cgmManager: CGMManagerUI?) {
         let libreLoop = cgmManager as? LibreLoopCGMManager
-        DispatchQueue.main.async { [weak self] in
+        Task { @MainActor [weak self] in
             guard let self, self.observedManager !== libreLoop else { return }
             self.observedManager?.removeStateObserver(self)
             self.observedManager = libreLoop
@@ -51,45 +54,40 @@ final class BaseMinuteGlucoseUploader: MinuteGlucoseUploader, Injectable {
     }
 
     private func enqueue(_ reading: BloodGlucose) {
-        dispatchPrecondition(condition: .onQueue(processQueue))
         guard queue.enqueue(reading) else { return }
         uploadIfNeeded()
     }
 
     private func uploadIfNeeded() {
-        dispatchPrecondition(condition: .onQueue(processQueue))
         guard isEnabled, !uploadInFlight, Date() >= nextAttemptAt else { return }
         let batch = queue.nextBatch()
         guard !batch.isEmpty else { return }
 
         uploadInFlight = true
-        Task { [weak self, nightscoutManager] in
-            let result: Result<Bool, Error>
+        Task { @MainActor [weak self, nightscoutManager] in
             do {
-                result = try await .success(nightscoutManager?.uploadMinuteGlucose(batch) ?? false)
+                let maybeSent = try await nightscoutManager?.uploadMinuteGlucose(batch)
+                self?.finishUpload(batch: batch, sent: maybeSent ?? false)
             } catch {
-                result = .failure(error)
+                self?.finishUpload(batch: batch, sent: false, error: error)
             }
-            self?.processQueue.async { self?.finishUpload(batch: batch, result: result) }
         }
     }
 
-    private func finishUpload(batch: [BloodGlucose], result: Result<Bool, Error>) {
-        dispatchPrecondition(condition: .onQueue(processQueue))
+    private func finishUpload(batch: [BloodGlucose], sent: Bool, error: Error? = nil) {
         uploadInFlight = false
-        switch result {
-        case .success(true):
+        if let error {
+            consecutiveFailures += 1
+            nextAttemptAt = Date().addingTimeInterval(MinuteGlucoseQueue.backoff(afterFailures: consecutiveFailures))
+            warning(.nightscout, "Upload of \(batch.count) minute glucose readings failed, will retry", error: error)
+        } else if sent {
             queue.markUploaded(batch)
             consecutiveFailures = 0
             nextAttemptAt = .distantPast
             uploadIfNeeded() // continue with the backlog, if any
-        case .success(false):
+        } else {
             // Nightscout upload or glucose upload is off: keep the readings and look again later.
             nextAttemptAt = Date().addingTimeInterval(MinuteGlucoseQueue.backoff(afterFailures: 5))
-        case let .failure(error):
-            consecutiveFailures += 1
-            nextAttemptAt = Date().addingTimeInterval(MinuteGlucoseQueue.backoff(afterFailures: consecutiveFailures))
-            warning(.nightscout, "Upload of \(batch.count) minute glucose readings failed, will retry", error: error)
         }
     }
 }
@@ -108,13 +106,15 @@ extension BaseMinuteGlucoseUploader: LibreLoopStateObserver {
               !sample.wasForwarded, sample.forwardSkipReason != nil
         else { return }
 
+        // The ID scheme matches the `syncIdentifier` LibreLoop assigns to the samples it forwards,
+        // so a given minute keeps one identity regardless of which path handled it.
         let reading = MinuteGlucoseQueue.reading(
             id: "libreloop-\(state.sensorSerial ?? "unknown")-\(sample.lifeCount)",
             mgdl: Int(sample.valueMgDL),
             date: sample.date,
             trend: Self.trendType(for: sample.trend)
         )
-        processQueue.async { [weak self] in self?.enqueue(reading) }
+        enqueue(reading)
     }
 
     /// LibreLoop's trend in LoopKit terms, as LibreLoop reports it for the readings it forwards.
