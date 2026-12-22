@@ -102,14 +102,7 @@ enum IobCalculation {
     }
 
     /// Only valid for exponential curves; `lookupPeak` only returns nil for bilinear
-    static func curveConstants(dia: Decimal, profile: Profile) throws -> CurveConstants {
-        guard let peak = lookupPeak(
-            curve: profile.curve,
-            useCustomPeakTime: profile.useCustomPeakTime,
-            insulinPeakTime: profile.insulinPeakTime
-        ) else {
-            throw IobError.bilinearCurveNotSupported
-        }
+    static func curveConstants(peak: Double, dia: Decimal) -> CurveConstants {
         let end = Double(dia) * 60
         let tau = peak * (1 - peak / end) / (1 - 2 * peak / end)
         let a = 2 * tau / end
@@ -135,15 +128,24 @@ enum IobCalculation {
         return IobCalculationResult(activityContrib: activityContrib, iobContrib: iobContrib)
     }
 
+    fileprivate typealias PreparedEntry = (timestamp: Date, insulin: Double, constants: CurveConstants)
+
+    /// The insulin model of one dose: its own snapshot where it has one, the profile elsewhere
+    private struct CurveKey: Hashable {
+        let peak: Double
+        let dia: Decimal
+    }
+
     /// Treatments preprocessed once for repeated `iobTotal` calls at different time points.
     /// Entries keep the original (sorted) order; nil-insulin events are dropped because
     /// they never contribute to any accumulator.
     struct PreparedIobInputs {
-        fileprivate let entries: [(timestamp: Date, insulin: Double)]
+        fileprivate let entries: [PreparedEntry]
         fileprivate let treatments: [ComputedPumpHistoryEvent]
         fileprivate let dia: Decimal
+        /// widest DIA over the entries; each entry's own `end` still bounds its contribution
         fileprivate let diaSeconds: Double
-        fileprivate let constants: CurveConstants?
+        fileprivate let isBilinear: Bool
     }
 
     /// `treatments` must be sorted ascending by timestamp (calcTempTreatments output is)
@@ -158,23 +160,76 @@ enum IobCalculation {
             zip(treatments, treatments.dropFirst()).allSatisfy { $0.timestamp <= $1.timestamp },
             "iobTotal treatments must be sorted ascending"
         )
-        let constants = profile.curve == .bilinear ? nil : try curveConstants(dia: dia, profile: profile)
-        let entries = treatments.compactMap { event in
-            event.insulin.map { (timestamp: event.timestamp, insulin: Double($0)) }
+        var diaSeconds = Double(dia * 60 * 60)
+        guard profile.curve != .bilinear else {
+            return PreparedIobInputs(
+                entries: [],
+                treatments: treatments,
+                dia: dia,
+                diaSeconds: diaSeconds,
+                isBilinear: true
+            )
+        }
+        guard let profilePeak = lookupPeak(
+            curve: profile.curve,
+            useCustomPeakTime: profile.useCustomPeakTime,
+            insulinPeakTime: profile.insulinPeakTime
+        ) else {
+            throw IobError.bilinearCurveNotSupported
+        }
+
+        var cache: [CurveKey: CurveConstants] = [:]
+        var entries: [PreparedEntry] = []
+        entries.reserveCapacity(treatments.count)
+        for event in treatments {
+            guard let insulin = event.insulin else { continue }
+            var eventDia = dia
+            if let storedDia = event.actionDuration {
+                if storedDia > 0 {
+                    eventDia = storedDia
+                } else {
+                    warning(.algorithm, "Dose action duration \(storedDia) h invalid, using profile DIA \(dia) h")
+                }
+            }
+            if eventDia < 5 {
+                eventDia = 5
+            }
+            // the exponential constants are only defined for 0 < peak < end/2
+            var peak = profilePeak
+            if let storedPeak = event.peakTime.map({ Double($0) }) {
+                if storedPeak > 0, storedPeak < Double(eventDia) * 30 {
+                    peak = storedPeak
+                } else {
+                    warning(
+                        .algorithm,
+                        "Dose peak \(storedPeak) min invalid for DIA \(eventDia) h, using profile peak \(profilePeak) min"
+                    )
+                }
+            }
+            let key = CurveKey(peak: peak, dia: eventDia)
+            let constants: CurveConstants
+            if let cached = cache[key] {
+                constants = cached
+            } else {
+                constants = curveConstants(peak: key.peak, dia: key.dia)
+                cache[key] = constants
+                diaSeconds = max(diaSeconds, Double(eventDia * 60 * 60))
+            }
+            entries.append((timestamp: event.timestamp, insulin: Double(insulin), constants: constants))
         }
         return PreparedIobInputs(
             entries: entries,
             treatments: treatments,
             dia: dia,
-            diaSeconds: Double(dia * 60 * 60),
-            constants: constants
+            diaSeconds: diaSeconds,
+            isBilinear: false
         )
     }
 
     /// First index whose timestamp makes `predicate` false — entries are sorted, so
     /// this is a binary-searched partition point
     private static func partitionPoint(
-        of entries: [(timestamp: Date, insulin: Double)],
+        of entries: [PreparedEntry],
         while predicate: (Date) -> Bool
     ) -> Int {
         var low = 0
@@ -196,7 +251,7 @@ enum IobCalculation {
 
     static func iobTotal(prepared: PreparedIobInputs, profile: Profile, time now: Date) throws -> IobTotal {
         // bilinear keeps the per-treatment path so its throw behavior is unchanged
-        guard let constants = prepared.constants else {
+        guard !prepared.isBilinear else {
             return try bilinearIobTotal(treatments: prepared.treatments, profile: profile, dia: prepared.dia, now: now)
         }
 
@@ -215,7 +270,7 @@ enum IobCalculation {
 
         for entry in prepared.entries[start ..< end] {
             let minsAgo = (now.timeIntervalSince(entry.timestamp) / 60.0).rounded()
-            let tIOB = contributions(insulin: entry.insulin, minsAgo: minsAgo, constants: constants)
+            let tIOB = contributions(insulin: entry.insulin, minsAgo: minsAgo, constants: entry.constants)
             iob += tIOB.iobContrib
             activity += tIOB.activityContrib
             if tIOB.iobContrib != 0 {

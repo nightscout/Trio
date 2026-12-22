@@ -20,6 +20,9 @@ struct PumpHistoryEvent: JSON, Equatable, Identifiable {
     let deliveredUnits: Decimal?
     let programmedAmount: Decimal?
     let insulinType: String?
+    /// Dose-time snapshot of the insulin model: peak in minutes, action duration in hours
+    let peakTime: Decimal?
+    let actionDuration: Decimal?
 
     init(
         id: String,
@@ -40,7 +43,9 @@ struct PumpHistoryEvent: JSON, Equatable, Identifiable {
         isScheduledBasal: Bool? = nil,
         deliveredUnits: Decimal? = nil,
         programmedAmount: Decimal? = nil,
-        insulinType: String? = nil
+        insulinType: String? = nil,
+        peakTime: Decimal? = nil,
+        actionDuration: Decimal? = nil
     ) {
         self.id = id
         self.type = type
@@ -61,6 +66,8 @@ struct PumpHistoryEvent: JSON, Equatable, Identifiable {
         self.deliveredUnits = deliveredUnits
         self.programmedAmount = programmedAmount
         self.insulinType = insulinType
+        self.peakTime = peakTime
+        self.actionDuration = actionDuration
     }
 }
 
@@ -115,5 +122,7 @@ extension PumpHistoryEvent {
         case deliveredUnits
         case programmedAmount
         case insulinType
+        case peakTime
+        case actionDuration
     }
 }

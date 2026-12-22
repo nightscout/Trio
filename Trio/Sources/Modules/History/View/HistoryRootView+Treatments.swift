@@ -1,4 +1,5 @@
 import CoreData
+import LoopKit
 import SwiftUI
 
 extension History.RootView {
@@ -60,6 +61,9 @@ extension History.RootView {
                 )
                 .foregroundColor(.secondary)
                 if bolus.isExternal {
+                    if let insulinName = item.insulinType.flatMap({ InsulinType(identifier: $0) })?.title {
+                        Text(insulinName).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     Text(String(localized: "External", comment: "External Insulin")).foregroundColor(.secondary)
                 }
                 if bolus.isProgrammedByPumpUI {

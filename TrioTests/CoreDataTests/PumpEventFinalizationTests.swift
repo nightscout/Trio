@@ -51,7 +51,8 @@ import Testing
         syncIdentifier: String?,
         isMutable: Bool,
         automatic: Bool = true,
-        wasProgrammedByPumpUI: Bool = false
+        wasProgrammedByPumpUI: Bool = false,
+        insulinType: LoopKit.InsulinType? = .lyumjev
     ) -> LoopKit.NewPumpEvent {
         LoopKit.NewPumpEvent(
             date: date,
@@ -65,7 +66,7 @@ import Testing
                 description: nil,
                 syncIdentifier: syncIdentifier,
                 scheduledBasalRate: nil,
-                insulinType: .lyumjev,
+                insulinType: insulinType,
                 automatic: automatic,
                 manuallyEntered: false,
                 isMutable: isMutable,
@@ -83,7 +84,8 @@ import Testing
         rate: Double,
         deliveredUnits: Double? = nil,
         syncIdentifier: String?,
-        isMutable: Bool
+        isMutable: Bool,
+        insulinType: LoopKit.InsulinType? = .lyumjev
     ) -> LoopKit.NewPumpEvent {
         LoopKit.NewPumpEvent(
             date: start,
@@ -98,7 +100,7 @@ import Testing
                 description: nil,
                 syncIdentifier: syncIdentifier,
                 scheduledBasalRate: nil,
-                insulinType: .lyumjev,
+                insulinType: insulinType,
                 automatic: true,
                 manuallyEntered: false,
                 isMutable: isMutable
@@ -382,13 +384,124 @@ import Testing
     }
 
     @Test("External doses expose no insulin type to uploaders") func testExternalDoseHasNoInsulinType() async throws {
-        await storage.storeExternalInsulinEvent(amount: 2.0, timestamp: Date().addingTimeInterval(-10.minutes.timeInterval))
+        await storage.storeExternalInsulinEvent(
+            amount: 2.0,
+            timestamp: Date().addingTimeInterval(-10.minutes.timeInterval),
+            insulinType: nil
+        )
 
         let tidepool = try await storage.getPumpHistoryNotYetUploadedToTidepool()
         let health = try await storage.getPumpHistoryNotYetUploadedToHealth()
         #expect(tidepool.first?.insulinType == nil, "External insulin is not the pump's insulin")
         #expect(tidepool.first?.isExternal == true)
         #expect(health.first?.isExternal == true, "Health needs this to suppress the pump-type fallback")
+    }
+
+    @Test("Typed external doses carry their own insulin type to every uploader") func testTypedExternalDoseUploads() async throws {
+        await storage.storeExternalInsulinEvent(
+            amount: 2.0,
+            timestamp: Date().addingTimeInterval(-10.minutes.timeInterval),
+            insulinType: .lyumjev
+        )
+
+        let tidepool = try await storage.getPumpHistoryNotYetUploadedToTidepool()
+        let health = try await storage.getPumpHistoryNotYetUploadedToHealth()
+        let nightscout = try await storage.getPumpHistoryNotYetUploadedToNightscout()
+        #expect(tidepool.first?.insulinType == "lyumjev")
+        #expect(health.first?.insulinType == "lyumjev")
+        #expect(nightscout.first?.insulinType == InsulinType.lyumjev.brandName)
+    }
+
+    @Test("Untyped external doses send no insulin type to Nightscout") func testUntypedExternalDoseNightscout() async throws {
+        await storage.storeExternalInsulinEvent(
+            amount: 2.0,
+            timestamp: Date().addingTimeInterval(-10.minutes.timeInterval),
+            insulinType: nil
+        )
+
+        let nightscout = try await storage.getPumpHistoryNotYetUploadedToNightscout()
+        #expect(nightscout.count == 1)
+        #expect(nightscout.first?.insulinType == nil)
+    }
+
+    @Test(
+        "Pump boluses, SMBs and temp basals send their stored insulin type to Nightscout"
+    ) func testPumpDosesNightscoutInsulinType() async throws {
+        let date = Date().addingTimeInterval(-30.minutes.timeInterval)
+        try await storage.storePumpEvents(
+            [
+                bolusEvent(date: date, units: 2.0, deliveredUnits: 2.0, syncIdentifier: "ns-type-bolus", isMutable: false),
+                bolusEvent(
+                    date: date.addingTimeInterval(1.minutes.timeInterval),
+                    units: 0.3,
+                    deliveredUnits: 0.3,
+                    syncIdentifier: "ns-type-smb",
+                    isMutable: false,
+                    automatic: true
+                ),
+                tempBasalEvent(
+                    start: date,
+                    end: date.addingTimeInterval(30.minutes.timeInterval),
+                    rate: 1.0,
+                    syncIdentifier: "ns-type-tbr",
+                    isMutable: false
+                )
+            ],
+            replacePendingEvents: false
+        )
+
+        let nightscout = try await storage.getPumpHistoryNotYetUploadedToNightscout()
+        #expect(nightscout.count == 3)
+        #expect(nightscout.allSatisfy { $0.insulinType == InsulinType.lyumjev.brandName })
+    }
+
+    @Test("Pump doses and suspends without a stored type send none to Nightscout") func testUntypedRowsNightscoutInsulinType(
+    ) async throws {
+        let date = Date().addingTimeInterval(-30.minutes.timeInterval)
+        try await storage.storePumpEvents(
+            [
+                bolusEvent(date: date, units: 2.0, deliveredUnits: 2.0, syncIdentifier: "ns-none-bolus", isMutable: false),
+                tempBasalEvent(
+                    start: date,
+                    end: date.addingTimeInterval(30.minutes.timeInterval),
+                    rate: 1.0,
+                    syncIdentifier: "ns-none-tbr",
+                    isMutable: false
+                )
+            ],
+            replacePendingEvents: false
+        )
+        try await testContext.perform {
+            for row in try testContext.fetch(PumpEventStored.fetchRequest()) {
+                row.insulinType = nil
+            }
+            let suspend = PumpEventStored(context: testContext)
+            suspend.id = UUID().uuidString
+            suspend.timestamp = date
+            suspend.type = PumpEvent.pumpSuspend.rawValue
+            suspend.insulinType = LoopKit.InsulinType.lyumjev.identifier
+            suspend.isUploadedToNS = false
+            try testContext.save()
+        }
+
+        let nightscout = try await storage.getPumpHistoryNotYetUploadedToNightscout()
+        #expect(nightscout.count == 3)
+        #expect(nightscout.allSatisfy { $0.insulinType == nil }, "Suspends never carry a type")
+        #expect(nightscout.allSatisfy { !$0.rawJSON.contains("insulinType") }, "Nil is omitted, not sent as null")
+    }
+
+    @Test("Apple Health metadata carries Trio's and Loop's insulin type keys") func testHealthInsulinTypeMetadata() {
+        let typed = AppleHealthConfig.insulinTypeMetadata(.afrezza)
+        #expect(typed[AppleHealthConfig.TrioInsulinType] as? String == LoopKit.InsulinType.afrezza.title)
+        #expect(typed[AppleHealthConfig.loopKitInsulinType] as? String == "Afrezza")
+        #expect(AppleHealthConfig.loopKitInsulinType == MetadataKeyInsulinType)
+
+        let lyumjev = AppleHealthConfig.insulinTypeMetadata(.lyumjev)
+        #expect(lyumjev[AppleHealthConfig.loopKitInsulinType] as? String == "Lyumjev")
+
+        let untyped = AppleHealthConfig.insulinTypeMetadata(nil)
+        #expect(untyped[AppleHealthConfig.TrioInsulinType] as? String == "")
+        #expect(untyped[AppleHealthConfig.loopKitInsulinType] == nil)
     }
 
     @Test("Finalized rows are frozen against later reports") func testFinalizedRowIsFrozen() async throws {
@@ -831,7 +944,11 @@ import Testing
     }
 
     @Test("External insulin is born finalized with a sync identifier") func testExternalInsulinBornFinal() async throws {
-        await storage.storeExternalInsulinEvent(amount: 1.5, timestamp: Date().addingTimeInterval(-5.minutes.timeInterval))
+        await storage.storeExternalInsulinEvent(
+            amount: 1.5,
+            timestamp: Date().addingTimeInterval(-5.minutes.timeInterval),
+            insulinType: nil
+        )
 
         let events = try await fetchAllEvents()
         #expect(events.count == 1)
@@ -844,6 +961,94 @@ import Testing
         #expect(row?.insulinType == nil, "Insulin type is unknown for doses external to the pump")
         #expect(row?.actionDuration == nil, "External doses don't snapshot the pump insulin model")
         #expect(row?.peakTime == nil, "External doses don't snapshot the pump insulin model")
+    }
+
+    @Test("Typed subcutaneous external dose stores its type and curve snapshot") func testExternalTypedSnapshot() async throws {
+        let settings = resolver.resolve(SettingsManager.self)!
+        let now = Date()
+        await storage.storeExternalInsulinEvent(
+            amount: 1.0,
+            timestamp: now.addingTimeInterval(-5.minutes.timeInterval),
+            insulinType: .novolog
+        )
+        await storage.storeExternalInsulinEvent(
+            amount: 1.0,
+            timestamp: now.addingTimeInterval(-6.minutes.timeInterval),
+            insulinType: .lyumjev
+        )
+
+        let events = try await fetchAllEvents()
+        let novolog = events.first { $0.insulinType == LoopKit.InsulinType.novolog.identifier }
+        let lyumjev = events.first { $0.insulinType == LoopKit.InsulinType.lyumjev.identifier }
+        #expect(novolog?.peakTime as? Decimal == 75, "Rapid-acting curve peak")
+        #expect(lyumjev?.peakTime as? Decimal == 55, "Ultra-rapid curve peak, default because it is not the configured curve")
+        #expect(novolog?.actionDuration as? Decimal == settings.pumpSettings.insulinActionCurve)
+        #expect(lyumjev?.actionDuration as? Decimal == settings.pumpSettings.insulinActionCurve)
+
+        let history = try await testContext.perform { events.flatMap { $0.toPumpHistoryEvents() } }
+        let event = history.first { $0.insulinType == LoopKit.InsulinType.lyumjev.identifier }
+        #expect(event?.isExternal == true)
+        #expect(event?.peakTime == 55)
+        #expect(event?.actionDuration == settings.pumpSettings.insulinActionCurve)
+    }
+
+    @Test("Custom peak applies only to the configured curve") func testExternalCustomPeakOnlyForConfiguredCurve() async throws {
+        // SettingsManager is not a singleton here; a fresh storage reads the saved preferences
+        let fileStorage = resolver.resolve(FileStorage.self)!
+        let original = resolver.resolve(SettingsManager.self)!.preferences
+        defer { fileStorage.save(original, as: OpenAPS.Settings.preferences) }
+        var prefs = original
+        prefs.curve = .rapidActing
+        prefs.useCustomPeakTime = true
+        prefs.insulinPeakTime = 90
+        fileStorage.save(prefs, as: OpenAPS.Settings.preferences)
+        let customStorage = BasePumpHistoryStorage(resolver: resolver, contextProvider: { testContext })
+
+        await customStorage.storeExternalInsulinEvent(
+            amount: 1.0,
+            timestamp: Date().addingTimeInterval(-5.minutes.timeInterval),
+            insulinType: .humalog
+        )
+        await customStorage.storeExternalInsulinEvent(
+            amount: 1.0,
+            timestamp: Date().addingTimeInterval(-6.minutes.timeInterval),
+            insulinType: .fiasp
+        )
+
+        let events = try await fetchAllEvents()
+        #expect(events.first { $0.insulinType == LoopKit.InsulinType.humalog.identifier }?.peakTime as? Decimal == 90)
+        #expect(events.first { $0.insulinType == LoopKit.InsulinType.fiasp.identifier }?.peakTime as? Decimal == 55)
+    }
+
+    @Test("Pump bolus and temp basal snapshots reach the oref events") func testPumpSnapshotsInHistoryEvents() async throws {
+        let date = Date().addingTimeInterval(-30.minutes.timeInterval)
+        try await storage.storePumpEvents(
+            [
+                bolusEvent(date: date, units: 1.0, deliveredUnits: 1.0, syncIdentifier: "bolus-hist", isMutable: false),
+                tempBasalEvent(
+                    start: date.addingTimeInterval(5.minutes.timeInterval),
+                    end: date.addingTimeInterval(20.minutes.timeInterval),
+                    rate: 1.2,
+                    deliveredUnits: 0.3,
+                    syncIdentifier: "temp-hist",
+                    isMutable: false
+                )
+            ],
+            replacePendingEvents: false
+        )
+
+        let settings = resolver.resolve(SettingsManager.self)!
+        let events = try await fetchAllEvents()
+        let history = try await testContext.perform { events.flatMap { $0.toPumpHistoryEvents() } }
+        let bolus = history.first { $0.type == .bolus }
+        let rate = history.first { $0.type == .tempBasal }
+        let duration = history.first { $0.type == .tempBasalDuration }
+        for event in [bolus, rate] {
+            #expect(event?.insulinType == LoopKit.InsulinType.lyumjev.identifier)
+            #expect(event?.peakTime == 75)
+            #expect(event?.actionDuration == settings.pumpSettings.insulinActionCurve)
+        }
+        #expect(duration?.peakTime == nil, "The duration entry only carries a number; the rate entry carries the model")
     }
 
     @Test("Suspends and resumes flow into pump history for TDD") func testSuspendResumeInPumpHistory() async throws {

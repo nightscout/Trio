@@ -186,7 +186,10 @@ extension PumpEventStored {
             amount: Decimal(algorithmValue: amount.doubleValue),
             duration: 0,
             isSMB: bolus.isSMB,
-            isExternal: bolus.isExternal
+            isExternal: bolus.isExternal,
+            insulinType: insulinType,
+            peakTime: peakTime as Decimal?,
+            actionDuration: actionDuration as Decimal?
         )
     }
 
@@ -213,7 +216,10 @@ extension PumpEventStored {
             type: .tempBasal,
             timestamp: timestamp,
             rate: Decimal(algorithmValue: rate.doubleValue),
-            temp: tempBasal.tempType.flatMap { Trio.TempType(rawValue: $0) }
+            temp: tempBasal.tempType.flatMap { Trio.TempType(rawValue: $0) },
+            insulinType: insulinType,
+            peakTime: peakTime as Decimal?,
+            actionDuration: actionDuration as Decimal?
         )
     }
 

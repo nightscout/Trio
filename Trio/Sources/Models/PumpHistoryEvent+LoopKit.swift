@@ -45,6 +45,33 @@ extension InsulinType {
         }
     }
 
+    /// Subcutaneous insulin model of this type; nil where none applies (afrezza is inhaled).
+    var insulinCurve: InsulinCurve? {
+        switch self {
+        case .apidra,
+             .humalog,
+             .novolog:
+            return .rapidActing
+        case .fiasp,
+             .lyumjev:
+            return .ultraRapid
+        case .afrezza:
+            return nil
+        }
+    }
+
+    /// Value Loop writes under its insulin type metadata key; LoopKit keeps it internal.
+    var healthKitRepresentation: String {
+        switch self {
+        case .novolog: return "Novolog"
+        case .humalog: return "Humalog"
+        case .apidra: return "Apidra"
+        case .fiasp: return "Fiasp"
+        case .lyumjev: return "Lyumjev"
+        case .afrezza: return "Afrezza"
+        }
+    }
+
     init?(identifier: String) {
         guard let match = InsulinType.allCases.first(where: { $0.identifier == identifier }) else { return nil }
         self = match

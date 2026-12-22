@@ -44,6 +44,15 @@ public enum AppleHealthConfig {
 
     // MetaDataKey of Trio data in HealthStore
     static let TrioInsulinType = "Trio Insulin Type"
+
+    // Same key and values as Loop writes, so other apps recognize the insulin
+    static let loopKitInsulinType = "com.loopkit.InsulinKit.MetadataKeyInsulinType"
+
+    static func insulinTypeMetadata(_ insulinType: InsulinType?) -> [String: Any] {
+        var metadata: [String: Any] = [TrioInsulinType: insulinType?.title ?? ""]
+        if let insulinType { metadata[loopKitInsulinType] = insulinType.healthKitRepresentation }
+        return metadata
+    }
 }
 
 final class BaseHealthKitManager: HealthKitManager, Injectable {
@@ -514,12 +523,12 @@ final class BaseHealthKitManager: HealthKitManager, Injectable {
     /// Insulin type recorded with the dose; the pump's current type is only a
     /// fallback for rows stored before it was persisted per event. External
     /// doses are not the pump's insulin, so they get no fallback.
-    private func insulinTypeTitle(_ storedIdentifier: String?, isExternal: Bool = false) -> String {
+    private func insulinTypeMetadata(_ storedIdentifier: String?, isExternal: Bool = false) -> [String: Any] {
         if let storedIdentifier, let insulinType = InsulinType(identifier: storedIdentifier) {
-            return insulinType.title
+            return AppleHealthConfig.insulinTypeMetadata(insulinType)
         }
-        guard !isExternal else { return "" }
-        return deviceDataManager?.pumpManager?.status.insulinType?.title ?? ""
+        guard !isExternal else { return AppleHealthConfig.insulinTypeMetadata(nil) }
+        return AppleHealthConfig.insulinTypeMetadata(deviceDataManager?.pumpManager?.status.insulinType)
     }
 
     // Helper function to create a HealthKit sample from a PumpHistoryEvent
@@ -564,9 +573,8 @@ final class BaseHealthKitManager: HealthKitManager, Injectable {
                 HKMetadataKeyExternalUUID: event.id,
                 HKMetadataKeySyncIdentifier: event.id,
                 HKMetadataKeySyncVersion: 1,
-                HKMetadataKeyInsulinDeliveryReason: deliveryReason.rawValue,
-                AppleHealthConfig.TrioInsulinType: insulinTypeTitle(event.insulinType, isExternal: event.isExternal ?? false)
-            ]
+                HKMetadataKeyInsulinDeliveryReason: deliveryReason.rawValue
+            ].merging(insulinTypeMetadata(event.insulinType, isExternal: event.isExternal ?? false)) { $1 }
         )
 
         return sample
@@ -623,9 +631,8 @@ final class BaseHealthKitManager: HealthKitManager, Injectable {
                     HKMetadataKeyExternalUUID: predecessorEntryId,
                     HKMetadataKeySyncIdentifier: predecessorEntryId,
                     HKMetadataKeySyncVersion: 2, // set the version # to 2, as we update an entry. initial version is 1.
-                    HKMetadataKeyInsulinDeliveryReason: HKInsulinDeliveryReason.basal.rawValue,
-                    AppleHealthConfig.TrioInsulinType: insulinTypeTitle(predecessorEntry.insulinType)
-                ]
+                    HKMetadataKeyInsulinDeliveryReason: HKInsulinDeliveryReason.basal.rawValue
+                ].merging(insulinTypeMetadata(predecessorEntry.insulinType)) { $1 }
             )
 
             // Create and return the HealthKit sample for the adjusted event

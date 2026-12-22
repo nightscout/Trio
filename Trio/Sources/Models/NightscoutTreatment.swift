@@ -26,6 +26,8 @@ struct NightscoutTreatment: JSON, Hashable, Equatable {
     var isProgrammedByPumpUI: Bool?
     /// Name of the profile a `Profile Switch` activates.
     var profile: String? = nil
+    /// Brand name of an external dose's insulin, as Loop sends for its boluses.
+    var insulinType: String? = nil
 
     static let local = "Trio"
 
@@ -66,5 +68,6 @@ extension NightscoutTreatment {
         case fpuID
         case isProgrammedByPumpUI
         case profile
+        case insulinType
     }
 }
