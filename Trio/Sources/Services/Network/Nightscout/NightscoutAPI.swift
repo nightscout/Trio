@@ -94,7 +94,7 @@ extension NightscoutAPI {
             let (data, _) = try await URLSession.shared.data(for: request)
             let glucose = try JSONCoding.decoder.decode([BloodGlucose].self, from: data)
             // Minute readings uploaded by `MinuteGlucoseUploader` are for followers only; Trio never takes them back in.
-            return glucose.filter { !MinuteGlucoseQueue.isMinuteReading($0) }.map {
+            return glucose.filter { !$0.isMinuteReading }.map {
                 var reading = $0
                 reading.glucose = $0.sgv ?? $0.mbg
                 return reading

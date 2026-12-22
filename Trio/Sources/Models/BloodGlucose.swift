@@ -175,6 +175,11 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
     var transmitterID: String? = nil
     /// Nightscout `device` field: which uploader sent the entry. Trio's own entries leave it empty.
     var device: String? = nil
+    /// `device` marker on the minute glucose readings `MinuteGlucoseUploader` sends to Nightscout
+    /// for follower apps. Trio's own entries never carry it, and `NightscoutAPI` leaves them out
+    /// when reading glucose back.
+    static let minuteReadingDevice = "Trio-LibreLoop-1min"
+    var isMinuteReading: Bool { device == Self.minuteReadingDevice }
     var isStateValid: Bool { sgv ?? 0 >= 39 && noise ?? 1 != 4 }
 
     // TODO: remove this custom Equatable/Hashable. Keying identity on `dateString` is a footgun:

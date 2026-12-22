@@ -27,7 +27,7 @@ import Testing
         #expect(value.direction == .flat)
         #expect(value.device == "Trio-LibreLoop-1min")
         #expect(value.date == 1_800_000_000_000)
-        #expect(MinuteGlucoseQueue.isMinuteReading(value))
+        #expect(value.isMinuteReading)
     }
 
     @Test("Timestamps use the same millisecond rounding as Trio's own uploads") func dateMilliseconds() {
@@ -60,7 +60,7 @@ import Testing
         let own = BloodGlucose(sgv: 110, direction: .flat, date: 1_800_000_000_000, dateString: start, glucose: 110, type: "sgv")
         let object = try #require(try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(own)) as? [String: Any])
         #expect(object["device"] == nil)
-        #expect(!MinuteGlucoseQueue.isMinuteReading(own))
+        #expect(!own.isMinuteReading)
     }
 
     @Test("Entries read from Nightscout keep device, so minute readings can be left out") func nightscoutFilter() throws {
@@ -71,7 +71,7 @@ import Testing
         """#.utf8)
         let entries = try JSONCoding.decoder.decode([BloodGlucose].self, from: json)
         #expect(entries.map(\.device) == ["Trio-LibreLoop-1min", nil, "xDrip-DexcomG6"])
-        #expect(entries.filter { !MinuteGlucoseQueue.isMinuteReading($0) }.map(\.legacyId) == ["b", "c"])
+        #expect(entries.filter { !$0.isMinuteReading }.map(\.legacyId) == ["b", "c"])
     }
 
     // MARK: - Queue

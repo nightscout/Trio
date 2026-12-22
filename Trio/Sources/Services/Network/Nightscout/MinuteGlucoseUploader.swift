@@ -132,8 +132,6 @@ extension BaseMinuteGlucoseUploader: LibreLoopStateObserver {
 
 /// Minute readings waiting for upload: oldest first, without duplicates, at most 24 h while Nightscout is unreachable.
 struct MinuteGlucoseQueue {
-    /// `device` of every uploaded minute reading; Trio's own entries have no `device`.
-    static let deviceName = "Trio-LibreLoop-1min"
     static let maxEntries = 1440
     static let batchLimit = 100
     /// LibreLoop notifies on every state change, not only on new readings.
@@ -152,12 +150,8 @@ struct MinuteGlucoseQueue {
             dateString: date,
             glucose: mgdl,
             type: "sgv",
-            device: deviceName
+            device: BloodGlucose.minuteReadingDevice
         )
-    }
-
-    static func isMinuteReading(_ glucose: BloodGlucose) -> Bool {
-        glucose.device == deviceName
     }
 
     /// Delay before the next attempt after `failures` consecutive failures: 1, 2, 4, 8 min, capped at 15 min.
