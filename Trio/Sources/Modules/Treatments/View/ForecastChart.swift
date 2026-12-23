@@ -228,7 +228,11 @@ struct ForecastChart: View {
             parts.append(String(localized: "latest", comment: "Accessibility") + " \(format(Int(latest.glucose))) \(unitLabel)")
         }
         if let eventualBG {
-            parts.append(String(localized: "forecast eventually", comment: "Accessibility") + " \(format(eventualBG)) \(unitLabel)")
+            parts
+                .append(
+                    String(localized: "forecast eventually", comment: "Accessibility") +
+                        " \(format(eventualBG)) \(unitLabel)"
+                )
         }
         return parts.joined(separator: ", ")
     }
