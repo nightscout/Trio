@@ -56,7 +56,7 @@
 	branch = trio
 [submodule "SyaiKit"]
 	path = SyaiKit
-	url = https://github.com/nightscout/SyaiKit
+	url = https://github.com/ETolboom/SyaiKit
 	branch = trio
 [submodule "G6SensorKit"]
 	path = G6SensorKit
