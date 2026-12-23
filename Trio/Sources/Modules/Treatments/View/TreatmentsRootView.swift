@@ -75,6 +75,8 @@ extension Treatments {
             return formatter
         }
 
+        private var isCustomTime: Bool { abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0 }
+
         /// Handles macro input (carb, fat, protein) in a debounced fashion.
         func handleDebouncedInput() {
             debounce?.cancel()
@@ -170,14 +172,33 @@ extension Treatments {
             )
         }
 
-        /// "Remind Me to Eat" row: a checkbox that reveals preset buttons (the values configured
-        /// in settings) on the left and a minutes wheel for fine control on the right.
-        /// The checkbox starts unchecked every time the calculator opens.
+        private var externalInsulinToggle: some View {
+            Toggle(isOn: $state.externalInsulin) { Text("External Insulin") }
+                .toggleStyle(CheckboxToggleStyle())
+        }
+
+        /// "External Insulin" and "Remind Me to Eat" in one row, stacked where they don't fit.
+        /// The reminder reveals preset buttons (the values configured in settings) on the left and a
+        /// minutes wheel for fine control on the right. Its checkbox starts unchecked every time the calculator opens.
         @ViewBuilder private func mealTimeReminderRow() -> some View {
-            HStack {
-                Text("Remind Me to Eat")
-                Spacer()
-                Toggle("", isOn: remindMeToEatBinding).toggleStyle(CheckboxToggleStyle())
+            let remindToggle = Toggle(isOn: remindMeToEatBinding) { Text("Remind Me to Eat") }
+                .toggleStyle(CheckboxToggleStyle())
+
+            // subheadline in one row: at body size both labels need ~330 pt, a 6.1" iPhone row has ~321 pt
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    externalInsulinToggle
+                    Spacer(minLength: 8)
+                    Divider().frame(height: 22)
+                    Spacer(minLength: 8)
+                    remindToggle
+                }
+                .font(.subheadline)
+                VStack(alignment: .leading, spacing: 12) {
+                    externalInsulinToggle
+                    remindToggle
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onChange(of: state.mealTimeReminderMinutes) {
                 // Ask for the alarm permission only when the user actually arms a reminder.
@@ -504,12 +525,9 @@ extension Treatments {
 
             if state.mealTimeReminderEnabled {
                 mealTimeReminderRow()
-            }
-
-            HStack {
-                Text("External Insulin")
-                Spacer()
-                Toggle("", isOn: $state.externalInsulin).toggleStyle(CheckboxToggleStyle())
+            } else {
+                externalInsulinToggle
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
 
@@ -520,7 +538,8 @@ extension Treatments {
                         List {
                             Section {
                                 ForecastChart(state: state)
-                                    .padding(.vertical)
+                                    // fixed insets: iOS 26 grew the default row insets, which doubled the space around the chart
+                                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                             }.listRowBackground(Color.chart)
 
                             Section {
@@ -559,12 +578,20 @@ extension Treatments {
                                     }
 
                                     Spacer()
-                                    if !pushed {
+                                    if !pushed, !isCustomTime {
                                         Button {
                                             pushed = true
                                         } label: { Text("Now") }.buttonStyle(.borderless).foregroundColor(.secondary)
                                             .padding(.trailing, 5)
                                     } else {
+                                        Button {
+                                            state.date = state.defaultDate
+                                            pushed = false
+                                        }
+                                        label: { Image(systemName: "arrow.uturn.backward.circle.fill") }.tint(.blue)
+                                            .buttonStyle(.borderless)
+                                            .accessibilityLabel(Text("Reset time to now"))
+
                                         Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
                                         label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
                                             .accessibilityLabel(Text("15 minutes earlier"))
@@ -575,19 +602,20 @@ extension Treatments {
                                             displayedComponents: [.hourAndMinute]
                                         ).controlSize(.mini)
                                             .labelsHidden()
-                                            .onChange(of: state.date) { _, _ in
-                                                // Trigger simulation when date changes to update forecasts for backdated carbs
-                                                Task {
-                                                    // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
-                                                    await state.updateForecasts()
-                                                    state.insulinCalculated = await state.calculateInsulin()
-                                                }
-                                            }
                                         Button {
                                             state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
                                         }
                                         label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
                                             .accessibilityLabel(Text("15 minutes later"))
+                                    }
+                                }
+                                // on the row, not the picker: the reset removes the picker in the same change
+                                .onChange(of: state.date) { _, _ in
+                                    // Trigger simulation when date changes to update forecasts for backdated carbs
+                                    Task {
+                                        // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
+                                        await state.updateForecasts()
+                                        state.insulinCalculated = await state.calculateInsulin()
                                     }
                                 }
 
@@ -603,8 +631,7 @@ extension Treatments {
                             treatmentButton
                         }
                         .listSectionSpacing(sectionSpacing)
-                        // iOS's default on iPhone; iPhone Duo defaults to 0, which put the first row under the sheet's bar
-                        .contentMargins(.top, 35, for: .scrollContent)
+                        .contentMargins(.top, 8, for: .scrollContent)
                         .onChange(of: focusedField) { _, newValue in
                             scrollFocusedFieldIntoView(newValue, proxy: proxy)
                         }
@@ -631,9 +658,8 @@ extension Treatments {
                     CustomProgressView(text: progressText.displayName)
                 }
             }
-            .padding(.top)
-            .ignoresSafeArea(edges: .top)
-            .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme))
+            // The list keeps its safe area: ignoring it put the first row under the navigation bar.
+            .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme).ignoresSafeArea())
             .blur(radius: state.showInfo ? 3 : 0)
             .navigationTitle("Treatments")
             .navigationBarTitleDisplayMode(.inline)
@@ -741,9 +767,11 @@ extension Treatments {
 
             return Section {
                 if shouldDisplayBolusProgress {
+                    // Same row, height, shadow and clip as the button below, which it takes the place of.
                     bolusInProgressView
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(bolusInProgressBackground)
+                        .shadow(radius: 3)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                 } else {
                     Button {
                         if bolusWarning.shouldConfirm {
@@ -758,7 +786,7 @@ extension Treatments {
                         .font(.headline)
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: 35)
+                        .frame(height: Self.treatmentButtonHeight)
                     }
                     .disabled(disableTaskButton)
                     .listRowBackground(treatmentButtonBackground)
@@ -791,9 +819,12 @@ extension Treatments {
             }
         }
 
+        /// Height of the treatment button, and of the bolus progress card that takes its place.
+        private static let treatmentButtonHeight: CGFloat = 35
+
         /// Card-style in-progress visualizer matching Home's `bolusView` look:
         /// insulin-tinted background, cross.vial.fill icon, "Bolusing" + "X of Y U" text,
-        /// xmark.app cancel, gradient progress bar overlaid at the bottom.
+        /// xmark.app cancel. The progress bar is part of the row background, see `bolusInProgressBackground`.
         @ViewBuilder private var bolusInProgressView: some View {
             let progress = state.bolusProgress ?? 0
             let bolusTotal = state.lastPumpBolus?.bolus?.amount as Decimal?
@@ -807,62 +838,49 @@ extension Treatments {
             }()
             let bolusLabel = state.bolusStatus == .inProgress ? String(localized: "Bolusing") : String(localized: "Initiating…")
 
-            ZStack {
-                // background card
-                RoundedRectangle(cornerRadius: 15)
-                    .fill(
-                        colorScheme == .dark
-                            ? Color(red: 0.03921568627, green: 0.133333333, blue: 0.2156862745)
-                            : Color.insulin.opacity(0.2)
-                    )
-                    .frame(height: 56)
-                    .shadow(
-                        color: colorScheme == .dark
-                            ? Color(red: 0.02745098039, green: 0.1098039216, blue: 0.1411764706)
-                            : Color.black.opacity(0.33),
-                        radius: 3
-                    )
+            HStack {
+                Image(systemName: "cross.vial.fill")
+                    .font(.system(size: 20))
 
-                // bolus content
-                HStack {
-                    Image(systemName: "cross.vial.fill")
-                        .font(.system(size: 25))
+                Spacer()
 
-                    Spacer()
-
-                    VStack {
-                        Text(bolusLabel)
-                            .font(.subheadline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(bolusString)
-                            .font(.caption)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                // one line, so it fits the button's height
+                Text("\(bolusLabel) · \(bolusString)")
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 5)
 
-                    Spacer()
+                Spacer()
 
-                    if state.bolusStatus == .inProgress {
-                        Button { state.cancelBolus() } label: {
-                            Image(systemName: "xmark.app")
-                                .font(.system(size: 25))
-                        }.tint(Color.tabBar)
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Cancel bolus")
-                    } else if state.bolusStatus == .initiating {
-                        ProgressView()
-                    }
+                if state.bolusStatus == .inProgress {
+                    Button { state.cancelBolus() } label: {
+                        Image(systemName: "xmark.app")
+                            .font(.system(size: 20))
+                    }.tint(Color.tabBar)
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Cancel bolus")
+                } else if state.bolusStatus == .initiating {
+                    ProgressView()
                 }
-                .padding(.horizontal, 10)
-                .padding(.trailing, 8)
             }
-            .padding(.horizontal, 10)
+            .frame(height: Self.treatmentButtonHeight)
+        }
+
+        /// The row background has the button's full shape, so the bar hugs its bottom edge as in Home's `bolusView`.
+        private var bolusInProgressBackground: some View {
+            (
+                colorScheme == .dark
+                    ? Color(red: 0.03921568627, green: 0.133333333, blue: 0.2156862745)
+                    : Color.insulin.opacity(0.2)
+            )
             .overlay(alignment: .bottom) {
-                BolusProgressBar(progress: progress)
-                    .padding(.horizontal, 18)
+                BolusProgressBar(progress: state.bolusProgress ?? 0)
+                    // Home uses 18; the row's corners are rounder, the bar would stick out of them
+                    .padding(.horizontal, 28)
                     .padding(.bottom, 1)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 15))
         }
 
         private var taskButtonLabel: some View {
