@@ -1,6 +1,8 @@
 import CoreData
 import Foundation
 import LoopKit
+import MockKit
+import MockKitUI
 import Swinject
 import Testing
 
@@ -112,6 +114,43 @@ import Testing
             try testContext.fetch(PumpEventStored.fetchRequest())
         }
     }
+
+    #if targetEnvironment(simulator)
+    @Test("Omnipod setup and removal keep the bolus increment in sync")
+    @MainActor func testOmnipodBolusIncrement() async throws {
+        let stateFile = PersistedProperty<LoopKit.PumpManager.RawValue>(key: "PumpManagerState")
+        try #require(!FileManager.default.fileExists(atPath: stateFile.storageURL.path))
+        try #require(UserDefaults.standard.legacyPumpManagerRawValue == nil)
+
+        let files = InMemoryFileStorage()
+        let key = OpenAPS.Settings.preferences
+        files.save(Preferences(), as: key)
+        let container = Container(defaultObjectScope: .container)
+        let assemblies: [Assembly] = [StorageAssembly(), ServiceAssembly(), APSAssembly(), TestAssembly(testContext: testContext)]
+        _ = Assembler(assemblies, container: container)
+        container.register(FileStorage.self) { _ in files }
+        container.register(TrioAlertManager.self) { _ in SpyAlertManager() }
+        container.register(DeviceLogStore.self) { _ in DeviceLogStore(preflight: { _ in false }) }
+        let services = container.synchronize()
+        let settings = try #require(services.resolve(SettingsManager.self))
+        let devices = BaseDeviceDataManager(resolver: services)
+
+        func expectIncrement(_ value: Decimal, at location: SourceLocation = #_sourceLocation) {
+            #expect(settings.preferences.bolusIncrement == value, sourceLocation: location)
+            #expect(files.retrieve(key, as: Preferences.self)?.bolusIncrement == value, sourceLocation: location)
+        }
+
+        let state = MockPumpManagerState(deliverableIncrements: .omnipod, insulinType: .lyumjev)
+        let pump = try #require(MockPumpManager(rawState: ["state": state.rawValue]))
+        expectIncrement(0.10)
+        devices.pumpManager = pump
+        expectIncrement(0.05)
+        settings.updateInsulinCurve(pump.status.insulinType)
+        expectIncrement(0.05)
+        await devices.pumpManagerWantsDeletion(pump)
+        expectIncrement(0.10)
+    }
+    #endif
 
     // MARK: - Mutable lifecycle
 
