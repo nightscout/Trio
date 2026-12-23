@@ -268,8 +268,8 @@ extension BaseTidepoolManager: RemoteDataServiceDelegate {
         []
     }
 
-    /// Empty on purpose: Trio sets each dose's scheduled rate itself, and splits scheduled basal at
-    /// profile boundaries before uploading it.
+    /// Empty on purpose: a non-empty history makes `DoseEntry.annotated(with:)` hit a `preconditionFailure`
+    /// for temp basals with unit `.units`, which is how Trio builds them.
     func getBasalHistory(startDate _: Date, endDate _: Date) async throws -> [AbsoluteScheduleValue<Double>] {
         []
     }

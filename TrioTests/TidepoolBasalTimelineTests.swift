@@ -31,13 +31,21 @@ import Testing
 
     // MARK: - Temp basals
 
-    @Test("A temp too short for a pod pulse keeps its programmed rate") func testShortTempKeepsRate() {
+    @Test("A temp too short for a pod pulse uploads no insulin") func testShortTempUploadsDelivery() {
         let dose = TidepoolBasalTimeline.tempBasalDose(
             id: "temp", start: time(9), end: time(9, 5), rate: 0.5, deliveredUnits: 0, insulinType: nil, profile: profile
         )
-        #expect(dose.unitsPerHour == 0.5, "The rate must not be derived from delivered pulses")
+        #expect(dose.unitsPerHour == 0, "Tidepool totals basal from this rate")
         #expect(dose.deliveredUnits == 0)
-        #expect(dose.unit == .unitsPerHour)
+        #expect(dose.unit == .units)
+    }
+
+    @Test("The uploaded rate adds up to what the pump delivered") func testRateMatchesDelivery() {
+        let dose = TidepoolBasalTimeline.tempBasalDose(
+            id: "temp", start: time(9), end: time(9, 15), rate: 0.3, deliveredUnits: 0.05, insulinType: nil, profile: profile
+        )
+        #expect(abs(dose.unitsPerHour - 0.2) < 0.0001)
+        #expect(abs(dose.unitsPerHour * dose.duration / 3600 - 0.05) < 0.0001)
     }
 
     @Test("Without a pump report, delivery is rate times duration") func testInferredDelivery() {
@@ -45,6 +53,7 @@ import Testing
             id: "temp", start: time(9), end: time(9, 30), rate: 1.2, deliveredUnits: nil, insulinType: nil, profile: profile
         )
         #expect(abs((dose.deliveredUnits ?? 0) - 0.6) < 0.0001)
+        #expect(abs(dose.unitsPerHour - 1.2) < 0.0001)
     }
 
     @Test("The suppressed rate is the one scheduled when the temp ran") func testSuppressedRateAtStart() {

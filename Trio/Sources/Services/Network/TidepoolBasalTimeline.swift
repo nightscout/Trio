@@ -4,10 +4,10 @@ import LoopKit
 /// Builds the basal and site change records Tidepool needs beyond the pump's own dose rows.
 /// Pure functions, so the rules are testable without a Tidepool session.
 enum TidepoolBasalTimeline {
-    /// A temp basal as Loop reports it: the programmed rate, plus what the pump delivered.
+    /// A temp basal as the insulin the pump delivered; `rate` is only the fallback without a pump report.
     ///
-    /// `value` must be the rate. Pods report delivery in whole 0.05 U pulses, so a rate derived from
-    /// delivered units reads 0 U/h for short temp basals that did run.
+    /// `value` must be delivered units. Tidepool totals basal as rate x duration and ignores
+    /// `deliveredUnits`, so the programmed rate would count insulin a pod never delivered.
     static func tempBasalDose(
         id: String,
         start: Date,
@@ -18,14 +18,15 @@ enum TidepoolBasalTimeline {
         profile: [BasalProfileEntry]
     ) -> DoseEntry {
         let hours = max(0, end.timeIntervalSince(start)) / 3600
+        let delivered = deliveredUnits.map { Double($0) } ?? Double(rate) * hours
         return DoseEntry(
             type: .tempBasal,
             startDate: start,
             endDate: max(start, end),
-            value: Double(rate),
-            unit: .unitsPerHour,
+            value: delivered,
+            unit: .units,
             decisionId: nil,
-            deliveredUnits: deliveredUnits.map { Double($0) } ?? Double(rate) * hours,
+            deliveredUnits: delivered,
             syncIdentifier: id,
             scheduledBasalRate: ScheduledBasalInference.scheduledRate(at: start, in: profile).map(quantity),
             insulinType: insulinType,
