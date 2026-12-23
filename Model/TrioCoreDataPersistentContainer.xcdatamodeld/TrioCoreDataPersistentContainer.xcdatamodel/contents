@@ -223,9 +223,6 @@
         <fetchIndex name="byTimestamp">
             <fetchIndexElement property="timestamp" type="Binary" order="descending"/>
         </fetchIndex>
-        <fetchIndex name="byDoseId">
-            <fetchIndexElement property="doseId" type="Binary" order="ascending"/>
-        </fetchIndex>
         <fetchIndex name="bySyncIdentifier">
             <fetchIndexElement property="syncIdentifier" type="Binary" order="ascending"/>
         </fetchIndex>
