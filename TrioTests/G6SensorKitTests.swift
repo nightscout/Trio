@@ -42,15 +42,15 @@ private enum G6Fixture {
     }
 
     /// The export as the watch receives it: through a binary property list, without its time (AppleWatchManager).
-    static func wire(_ configuration: SharedDeviceConfiguration) throws -> SharedDeviceConfiguration {
-        let sent = SharedDeviceConfiguration(
+    static func wire(_ configuration: SharedPluginConfiguration) throws -> SharedPluginConfiguration {
+        let sent = SharedPluginConfiguration(
             managerIdentifier: configuration.managerIdentifier,
             asOf: .distantPast,
             state: configuration.state
         )
         let data = try PropertyListSerialization.data(fromPropertyList: sent.rawValue, format: .binary, options: 0)
         let raw = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
-        return try #require(SharedDeviceConfiguration(rawValue: raw))
+        return try #require(SharedPluginConfiguration(rawValue: raw))
     }
 
     /// The watch rebuilds only when this differs (WatchCGMHost compares the states as NSDictionary).
@@ -342,7 +342,7 @@ private enum G6Fixture {
             ("an empty state", [:])
         ]
         for (name, state) in cases {
-            let configuration = SharedDeviceConfiguration(managerIdentifier: "G6SensorKit", asOf: Date(), state: state)
+            let configuration = SharedPluginConfiguration(managerIdentifier: "G6SensorKit", asOf: Date(), state: state)
             #expect(NativeG6Manager(adopting: configuration, localState: nil) == nil, "\(name)")
         }
     }

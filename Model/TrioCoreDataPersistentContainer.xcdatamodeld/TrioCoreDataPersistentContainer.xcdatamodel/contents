@@ -146,9 +146,11 @@
         <attribute name="reservoir" optional="YES" attributeType="Decimal" defaultValueString="0.0"/>
         <attribute name="scheduledBasal" optional="YES" attributeType="Decimal" defaultValueString="0.0"/>
         <attribute name="sensitivityRatio" optional="YES" attributeType="Decimal" defaultValueString="0.0"/>
+        <attribute name="smbDoseId" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="smbToDeliver" optional="YES" attributeType="Decimal" defaultValueString="0.0"/>
         <attribute name="temp" optional="YES" attributeType="String"/>
         <attribute name="tempBasal" optional="YES" attributeType="Decimal" defaultValueString="0.0"/>
+        <attribute name="tempBasalDoseId" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="threshold" optional="YES" attributeType="Decimal" defaultValueString="0.0"/>
         <attribute name="timestamp" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="timestampEnacted" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
@@ -204,6 +206,7 @@
     </entity>
     <entity name="PumpEventStored" representedClassName="PumpEventStored" syncable="YES">
         <attribute name="actionDuration" optional="YES" attributeType="Decimal"/>
+        <attribute name="doseId" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="id" optional="YES" attributeType="String"/>
         <attribute name="insulinType" optional="YES" attributeType="String"/>
         <attribute name="isMutable" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
@@ -219,6 +222,9 @@
         <relationship name="tempBasal" optional="YES" maxCount="1" deletionRule="Cascade" destinationEntity="TempBasalStored" inverseName="pumpEvent" inverseEntity="TempBasalStored"/>
         <fetchIndex name="byTimestamp">
             <fetchIndexElement property="timestamp" type="Binary" order="descending"/>
+        </fetchIndex>
+        <fetchIndex name="byDoseId">
+            <fetchIndexElement property="doseId" type="Binary" order="ascending"/>
         </fetchIndex>
         <fetchIndex name="bySyncIdentifier">
             <fetchIndexElement property="syncIdentifier" type="Binary" order="ascending"/>

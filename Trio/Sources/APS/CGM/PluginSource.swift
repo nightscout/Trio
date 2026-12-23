@@ -32,7 +32,6 @@ final class PluginSource: GlucoseSource {
         self.glucoseManager = glucoseManager
 
         cgmManager = glucoseManager.cgmManager
-        cgmManager?.delegateQueue = processQueue
         cgmManager?.cgmManagerDelegate = self
         // didSet doesn't fire from the defining class's own init.
         publishCGMStatus()
@@ -198,10 +197,8 @@ extension PluginSource: CGMManagerDelegate {
         }
     }
 
-    func startDateToFilterNewData(for _: CGMManager) -> Date? {
-        dispatchPrecondition(condition: .onQueue(processQueue))
-
-        return glucoseStorage.lastGlucoseDate()
+    func startDateToFilterNewData(for _: CGMManager) async -> Date? {
+        await processQueue.perform { self.glucoseStorage.lastGlucoseDate() }
     }
 
     func cgmManagerDidUpdateState(_ cgmManager: CGMManager) {
