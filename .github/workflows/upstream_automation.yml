@@ -97,6 +97,9 @@ jobs:
             while IFS= read -r f; do
               [ -z "$f" ] && continue
               case "$f" in
+                # The test workflows themselves always run the tests.
+                .github/workflows/unit_tests.yml|.github/workflows/upstream_automation.yml)
+                  echo "Test workflow change: $f"; code=true; break ;;
                 # Same patterns as the old paths-ignore:
                 # '**.md', '**/README', '**.yml', '**.txt'
                 *.md|*.yml|*.txt|README|*/README) ;;

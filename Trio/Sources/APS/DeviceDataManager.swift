@@ -111,7 +111,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
                 )
                 modifiedPreferences
                     .bolusIncrement = bolusIncrement > 0 ? bolusIncrement : 0.1
-                storage.save(modifiedPreferences, as: OpenAPS.Settings.preferences)
+                settingsManager.preferences = modifiedPreferences
 
                 // Ensure the pump manager's delivery limits always reflect the user's
                 // current settings. Without this, the active pump manager instance
@@ -181,7 +181,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
                 // Reset bolusIncrement setting to default value, which is 0.1 U
                 var modifiedPreferences = settingsManager.preferences
                 modifiedPreferences.bolusIncrement = 0.1
-                storage.save(modifiedPreferences, as: OpenAPS.Settings.preferences)
+                settingsManager.preferences = modifiedPreferences
                 // Remove OpenAPS_Battery entries
                 Task {
                     let context = CoreDataStack.shared.newTaskContext()
@@ -209,6 +209,10 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     }
 
     @PersistedProperty(key: "PumpManagerState") var rawPumpManager: PumpManager.RawValue?
+
+    /// The pump manager the user deleted, read and written on processQueue only. Its state updates
+    /// can still arrive after deletion, and saving one would bring the pump back at the next launch.
+    private weak var deletedPumpManager: AnyObject?
 
     @SyncAccess private var lastPumpHeartbeatRequest: PumpHeartbeatRequest?
     @SyncAccess private var cgmProvidesBLEHeartbeat = false
@@ -385,6 +389,10 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     }
 
     func pumpManagerDidUpdateState(_ pumpManager: PumpManager) {
+        if let deletedPumpManager, deletedPumpManager === (pumpManager as AnyObject) {
+            debug(.pump, "Ignoring a state update from the deleted pump manager")
+            return
+        }
         rawPumpManager = pumpManager.rawValue
         if self.pumpManager == nil, let newPumpManager = pumpManager as? PumpManagerUI {
             self.pumpManager = newPumpManager
@@ -540,10 +548,16 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         }
     }
 
-    func pumpManagerWantsDeletion(_: PumpManager) async {
+    func pumpManagerWantsDeletion(_ deletedManager: PumpManager) async {
         await withCheckedContinuation { continuation in
             processQueue.async {
+                self.deletedPumpManager = deletedManager as AnyObject
                 self.pumpManager = nil
+                // pumpManager's didSet keeps the saved state, so a manager that fails to decode at launch
+                // is not wiped. A deletion is the one case that must clear it, or the pump comes back
+                // at the next launch.
+                self.rawPumpManager = nil
+                UserDefaults.standard.clearLegacyPumpManagerRawValue()
                 self.broadcaster.notify(PumpDeactivatedObserver.self, on: self.processQueue) {
                     $0.pumpDeactivatedDidChange()
                 }
