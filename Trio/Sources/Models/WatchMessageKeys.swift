@@ -56,6 +56,7 @@ enum WatchMessageKeys {
     static let maxProtein = "maxProtein"
     static let bolusIncrement = "bolusIncrement"
     static let confirmBolusFaster = "confirmBolusFaster"
+    static let watchUsageMode = "watchUsageMode"
 
     static let lowGlucoseLimit = "lowGlucoseLimit"
     static let highGlucoseLimit = "highGlucoseLimit"
@@ -78,6 +79,11 @@ enum WatchMessageKeys {
     static let watchSensorConfiguration = "watchSensorConfiguration"
     /// The CGM's Read on Apple Watch; independent of whether the phone's CGM manager is loaded yet.
     static let watchReadsSensor = "watchReadsSensor"
+    static let watchNightscout = "watchNightscout"
+    /// Watch to phone, as application context: the watch's battery for the device status.
+    static let watchBattery = "watchBattery"
+    /// Phone to watch: Settings › Apple Watch › Watch Battery to Nightscout.
+    static let watchBatteryToNightscout = "watchBatteryToNightscout"
     /// mg/dL bounds, target and color scheme the watch colors its own readings by.
     static let glucoseRangeLow = "glucoseRangeLow"
     static let glucoseRangeHigh = "glucoseRangeHigh"

@@ -6,15 +6,7 @@ import Testing
 @Suite("Container Resolution Tests", .serialized) struct ContainerResolutionTests {
     private static func makeResolver() async throws -> Resolver {
         let coreDataStack = try await CoreDataStack.createForTests()
-        return Assembler([
-            StorageAssembly(),
-            ServiceAssembly(),
-            APSAssembly(),
-            NetworkAssembly(),
-            UIAssembly(),
-            SecurityAssembly(),
-            TestAssembly(testContext: coreDataStack.newTaskContext())
-        ]).resolver
+        return await TrioApp.makeResolver(adding: [TestAssembly(testContext: coreDataStack.newTaskContext())])
     }
 
     @Test("Every eagerly loaded service resolves") func testEagerServiceGraph() async throws {
@@ -61,5 +53,21 @@ import Testing
             resolver.resolve(CarbEntryMutationService.self) as AnyObject ===
                 resolver.resolve(CarbEntryMutationService.self) as AnyObject
         )
+    }
+
+    @Test(
+        "Factories receive the synchronized resolver, so stored resolvers are locked"
+    ) @MainActor func testFactoriesReceiveSynchronizedResolver() throws {
+        let resolver = TrioApp.makeResolver(adding: [FactoryResolverProbe()])
+        let factoryResolver = try #require(resolver.resolve(Resolver.self, name: "factoryResolver"))
+        #expect(factoryResolver as AnyObject === resolver as AnyObject)
+    }
+}
+
+/// Hands back the resolver Swinject passes to factories as `r`
+private final class FactoryResolverProbe: Assembly {
+    func assemble(container: Container) {
+        // transient: a cached instance would be the container stored inside itself (retain cycle)
+        container.register(Resolver.self, name: "factoryResolver") { r in r }.inObjectScope(.transient)
     }
 }

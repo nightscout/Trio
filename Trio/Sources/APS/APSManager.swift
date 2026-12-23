@@ -240,8 +240,7 @@ final class BaseAPSManager: APSManager, Injectable {
         set { settingsManager.settings = newValue }
     }
 
-    /// The profile manager depends on this manager, so it is resolved on first use, through the app's locked resolver:
-    /// the loop runs on several threads, and Swinject's container is not safe to use from more than one at a time.
+    /// The profile manager depends on this manager, so it is resolved on first use instead of injected.
     private var therapyProfileManager: TherapyProfileManager? {
         therapyProfileManagerLock.lock()
         defer { therapyProfileManagerLock.unlock() }
@@ -615,9 +614,11 @@ final class BaseAPSManager: APSManager, Injectable {
             }
 
             if let determination = determination {
+                let whyNoForecast = determination.eventualBG == nil ? ", reason: \(determination.reason)" : ""
                 info(
                     .loop,
-                    "Determination: eventual BG \(determination.eventualBG.map { "\($0) mg/dL" } ?? "none"), temp basal \(determination.rate.map { "\($0) U/h for \(determination.duration ?? 0) min" } ?? "none"), SMB \(determination.units ?? 0) U"
+                    "Determination: eventual BG \(determination.eventualBG.map { "\($0) mg/dL" } ?? "none"), temp basal \(determination.rate.map { "\($0) U/h for \(determination.duration ?? 0) min" } ?? "none"), SMB \(determination.units ?? 0) U" +
+                        whyNoForecast
                 )
                 // Capture weak self in closure
                 await MainActor.run { [weak self] in

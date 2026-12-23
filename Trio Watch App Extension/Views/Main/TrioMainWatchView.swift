@@ -164,33 +164,39 @@ struct TrioMainWatchView: View {
                 }
 
                 ToolbarItemGroup(placement: .bottomBar) {
-                    Button {
-                        showingOverrideSheet = true
-                    } label: {
-                        Image(systemName: "clock.arrow.2.circlepath")
-                            .foregroundStyle(Color.primary, isOverrideActive ? Color.primary : Color.purple)
+                    if state.watchUsageMode.allowsAdjustments {
+                        Button {
+                            showingOverrideSheet = true
+                        } label: {
+                            Image(systemName: "clock.arrow.2.circlepath")
+                                .foregroundStyle(Color.primary, isOverrideActive ? Color.primary : Color.purple)
+                        }
+                        .tint(isOverrideActive ? Color.purple : nil)
+                        .disabled(isWatchStateDated || isSessionUnreachable)
                     }
-                    .tint(isOverrideActive ? Color.purple : nil)
-                    .disabled(isWatchStateDated || isSessionUnreachable)
 
-                    Button {
-                        showingTreatmentMenuSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .foregroundStyle(Color.bgDarkerDarkBlue)
+                    if state.watchUsageMode.allowsTreatments {
+                        Button {
+                            showingTreatmentMenuSheet = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .foregroundStyle(Color.bgDarkerDarkBlue)
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(WatchOSButtonStyle(deviceType: state.deviceType))
+                        .disabled(isWatchStateDated || isSessionUnreachable)
                     }
-                    .controlSize(.large)
-                    .buttonStyle(WatchOSButtonStyle(deviceType: state.deviceType))
-                    .disabled(isWatchStateDated || isSessionUnreachable)
 
-                    Button {
-                        showingTempTargetSheet = true
-                    } label: {
-                        Image(systemName: "target")
-                            .foregroundStyle(isTempTargetActive ? Color.primary : Color.loopGreen.opacity(0.75))
+                    if state.watchUsageMode.allowsAdjustments {
+                        Button {
+                            showingTempTargetSheet = true
+                        } label: {
+                            Image(systemName: "target")
+                                .foregroundStyle(isTempTargetActive ? Color.primary : Color.loopGreen.opacity(0.75))
+                        }
+                        .tint(isTempTargetActive ? Color.loopGreen.opacity(0.75) : nil)
+                        .disabled(isWatchStateDated || isSessionUnreachable)
                     }
-                    .tint(isTempTargetActive ? Color.loopGreen.opacity(0.75) : nil)
-                    .disabled(isWatchStateDated || isSessionUnreachable)
                 }
             }
             .fullScreenCover(isPresented: $showingTreatmentMenuSheet) {
@@ -265,6 +271,18 @@ struct TrioMainWatchView: View {
                     navigationPath = NavigationPath()
                 }
             }
+            .onChange(of: state.watchUsageMode) { _, newMode in
+                // Close screens for actions the new mode no longer allows, instead of letting the user
+                // complete them only to have the phone reject the request
+                if !newMode.allowsTreatments {
+                    showingTreatmentMenuSheet = false
+                    navigationPath.removeLast(navigationPath.count)
+                }
+                if !newMode.allowsAdjustments {
+                    showingOverrideSheet = false
+                    showingTempTargetSheet = false
+                }
+            }
         }
         .ignoresSafeArea()
         .onReceive(Self.ticker) { now = $0 }
@@ -273,7 +291,8 @@ struct TrioMainWatchView: View {
     private func updateRotation(for trend: String?) {
         switch trend {
         case "DoubleUp",
-             "SingleUp":
+             "SingleUp",
+             "TripleUp":
             rotationDegrees = -90
         case "FortyFiveUp":
             rotationDegrees = -45
@@ -282,7 +301,8 @@ struct TrioMainWatchView: View {
         case "FortyFiveDown":
             rotationDegrees = 45
         case "DoubleDown",
-             "SingleDown":
+             "SingleDown",
+             "TripleDown":
             rotationDegrees = 90
         default:
             rotationDegrees = 0

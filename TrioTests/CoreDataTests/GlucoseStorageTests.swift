@@ -243,6 +243,53 @@ import Testing
         #expect(backfilled?.count == 1, "Backfilled CGM reading near a manual entry should be stored")
     }
 
+    @Test("Future-dated glucose is not stored") func testFutureGlucoseIsDropped() async throws {
+        // Given a valid reading, one within clock-drift tolerance, and two years ahead as a misparsed backfill produces
+        let now = Date()
+        let future = now.addingTimeInterval(3 * 365 * 24 * 3600)
+        try await storage.storeGlucose([
+            BloodGlucose(direction: .flat, date: 800, dateString: now.addingTimeInterval(-60), glucose: 121),
+            BloodGlucose(direction: .flat, date: 801, dateString: now.addingTimeInterval(60), glucose: 122),
+            BloodGlucose(direction: .flat, date: 802, dateString: future, glucose: 400)
+        ])
+        try await storage.backfillGlucose([
+            BloodGlucose(direction: .flat, date: 803, dateString: future.addingTimeInterval(300), glucose: 400)
+        ])
+
+        // Then only the future-dated readings are dropped
+        let stored = try await coreDataStack.fetchEntitiesAsync(
+            ofType: GlucoseStored.self,
+            onContext: testContext,
+            predicate: NSPredicate(format: "glucose IN %@", [121, 122, 400]),
+            key: "date",
+            ascending: true
+        ) as? [GlucoseStored]
+        #expect(stored?.map(\.glucose) == [121, 122], "Future-dated readings should be dropped")
+    }
+
+    @Test("A stored future reading does not block new CGM data") func testStoredFutureGlucoseIsIgnored() async throws {
+        // Given a valid CGM reading and a corrupt one stored before the fix
+        let cgmDate = Date().addingTimeInterval(-5 * 60)
+        try await storage.storeGlucose([
+            BloodGlucose(direction: .flat, date: 810, dateString: cgmDate, glucose: 115)
+        ])
+        try await testContext.perform {
+            let corrupt = GlucoseStored(context: testContext)
+            corrupt.id = UUID()
+            corrupt.date = Date().addingTimeInterval(3 * 365 * 24 * 3600)
+            corrupt.glucose = 400
+            corrupt.isManual = false
+            try testContext.save()
+        }
+
+        // Then sync dates and the algorithm input ignore it
+        #expect(abs(storage.syncDate().timeIntervalSince(cgmDate)) < 1)
+        let lastDate = try #require(storage.lastGlucoseDate())
+        #expect(abs(lastDate.timeIntervalSince(cgmDate)) < 1)
+        let forAlgorithm = try await storage.getGlucoseForAlgorithm(shouldSmoothGlucose: false, fetchHours: 1)
+        #expect(!forAlgorithm.contains { $0.glucose == 400 }, "Algorithm input should exclude future readings")
+    }
+
     private func insertManualGlucose(_ glucose: Int16, at date: Date) async throws {
         try await testContext.perform {
             let manualGlucose = GlucoseStored(context: testContext)

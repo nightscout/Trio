@@ -80,33 +80,26 @@ extension CGMSettings {
                         if cgmCurrent.type == .nightscout {
                             nightscoutSection
                         } else if cgmCurrent.type == .xdrip {
-                            xDripConfigurationSection
+                            XDrip4iOSSettingsView(
+                                state: state,
+                                cgmCurrent: cgmCurrent,
+                                openApp: openApp
+                            )
                         } else if cgmCurrent.type == .simulator {
                             simulatorConfigurationSection
                         }
 
-                        if let appURL = cgmCurrent.type.appURL {
+                        if cgmCurrent.type != .xdrip, let appURL = cgmCurrent.type.appURL {
                             Section {
-                                Button {
-                                    UIApplication.shared.open(appURL, options: [:]) { success in
-                                        if !success {
-                                            warnOpenFailed(
-                                                identifier: "cgm.app.open.failed",
-                                                title: String(localized: "Open failed"),
-                                                body: String(localized: "Unable to open the app")
-                                            )
-                                        }
-                                    }
-                                }
-
-                                label: {
+                                Button { openApp(appURL) } label: {
                                     Label(
                                         "Open \(cgmCurrent.displayName)",
                                         systemImage: "waveform.path.ecg.rectangle"
                                     ).font(.title3)
-                                        .padding() }
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                                    .buttonStyle(.bordered)
+                                        .padding()
+                                }
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .buttonStyle(.bordered)
                             }.listRowBackground(Color.clear)
                         }
                     }
@@ -144,6 +137,18 @@ extension CGMSettings {
                     if cgmCurrent.type == .simulator {
                         initializeSimulatorSettings()
                     }
+                }
+            }
+        }
+
+        private func openApp(_ url: URL) {
+            UIApplication.shared.open(url, options: [:]) { success in
+                if !success {
+                    warnOpenFailed(
+                        identifier: "cgm.app.open.failed",
+                        title: String(localized: "Open failed"),
+                        body: String(localized: "Unable to open the app")
+                    )
                 }
             }
         }
@@ -198,47 +203,6 @@ extension CGMSettings {
                     .listRowBackground(Color.clear)
                 }
             }
-        }
-
-        var xDripConfigurationSection: some View {
-            Section(
-                header: Text("Configuration"),
-                content: {
-                    VStack(alignment: .leading) {
-                        if let cgmTransmitterDeviceAddress = UserDefaults.standard
-                            .cgmTransmitterDeviceAddress
-                        {
-                            Text("CGM address :").padding(.top)
-                            Text(cgmTransmitterDeviceAddress)
-                        } else {
-                            Text("CGM is not used as heartbeat.").padding(.top)
-                        }
-
-                        HStack(alignment: .center) {
-                            Text(
-                                "A heartbeat tells Trio to start a loop cycle. This is required for closed loop."
-                            )
-                            .font(.footnote)
-                            .foregroundStyle(Color.secondary)
-                            .lineLimit(nil)
-                            Spacer()
-                        }.padding(.vertical)
-
-                        if let link = cgmCurrent.type.externalLink {
-                            Button {
-                                UIApplication.shared.open(link, options: [:], completionHandler: nil)
-                            } label: {
-                                HStack {
-                                    Text("About this source")
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-            ).listRowBackground(Color.chart)
         }
 
         var simulatorConfigurationSection: some View {

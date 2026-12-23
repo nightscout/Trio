@@ -37,6 +37,7 @@ extension Notification.Name {
     let initState = InitState()
 
     @State private var appState = AppState()
+    @StateObject private var icons = Icons()
     @State private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
     @State private var showLoadingView = true
     @State private var showLoadingError = false
@@ -46,28 +47,25 @@ extension Notification.Name {
     @State private var showTherapySettingsRecovery: Bool = false
     @State private var showTherapySettingsConfirmation: Bool = false
 
-    // Dependencies Assembler
-    // contain all dependencies Assemblies
-    // TODO: Remove static key after update "Use Dependencies" logic
-    private static var assembler = Assembler([
-        StorageAssembly(),
-        ServiceAssembly(),
-        APSAssembly(),
-        NetworkAssembly(),
-        UIAssembly(),
-        SecurityAssembly()
-    ], parent: nil, defaultObjectScope: .container)
-
-    // Simple thread-safe wrapper
-    private static let resolverLock = NSRecursiveLock()
-
     var resolver: Resolver {
         TrioApp.resolver
     }
 
-    static var resolver: Resolver {
-        // Return a simple wrapper that adds locking
-        LockedResolver(resolver: assembler.resolver, lock: resolverLock)
+    static let resolver = makeResolver()
+
+    /// Swinject passes the synchronized resolver to every factory as `r`, so stored resolvers are locked too.
+    /// `extra` goes last so its registrations replace the app's; tests use it to swap in their CoreData stack.
+    static func makeResolver(adding extra: [Assembly] = []) -> Resolver {
+        let container = Container(defaultObjectScope: .container)
+        _ = Assembler([
+            StorageAssembly(),
+            ServiceAssembly(),
+            APSAssembly(),
+            NetworkAssembly(),
+            UIAssembly(),
+            SecurityAssembly()
+        ] + extra, container: container)
+        return container.synchronize()
     }
 
     private func loadServices() {
@@ -422,7 +420,7 @@ extension Notification.Name {
                                 coreDataStack.persistentContainer.viewContext
                             )
                             .environment(appState)
-                            .environmentObject(Icons())
+                            .environmentObject(icons)
                             .onOpenURL(perform: handleURL)
                     }
                 } else if onboardingManager.shouldShowOnboarding {
@@ -440,7 +438,7 @@ extension Notification.Name {
                         .preferredColorScheme(colorScheme(for: colorSchemePreference) ?? nil)
                         .environment(\.managedObjectContext, coreDataStack.persistentContainer.viewContext)
                         .environment(appState)
-                        .environmentObject(Icons())
+                        .environmentObject(icons)
                         .onOpenURL(perform: handleURL)
                 }
             }

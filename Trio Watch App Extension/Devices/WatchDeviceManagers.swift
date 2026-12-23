@@ -1,3 +1,4 @@
+import G6SensorKit
 import G7SensorKit
 import LoopKit
 
@@ -28,7 +29,8 @@ protocol WatchReadableCGM: CGMManager & DeviceConfigurationSharing {
 /// Keyed by each manager's `pluginIdentifier`, which is what its export carries. Stated, as Trio's device catalog
 /// does: LoopKit exposes it only per instance.
 let watchCGMManagersByIdentifier: [String: any WatchReadableCGM.Type] = [
-    "G7CGMManager": G7CGMManager.self
+    "G7CGMManager": G7CGMManager.self,
+    "G6SensorKit": G6CGMManager.self
 ]
 
 /// A CGM manager built from another controller's export and this watch's saved `localState`.
@@ -99,6 +101,52 @@ extension G7CGMManager: WatchReadableCGM {
              .warmup: return true
         default: return hasTemporarySensorIssue
         }
+    }
+}
+
+extension G6CGMManager: WatchReadableCGM {
+    var watchSensorStateText: String? {
+        switch connectionPhase {
+        case .awaitingPairing: return String(localized: "Pairing: keep Trio open, accept the request")
+        case .searching where !isPaired: return String(localized: "Searching for the transmitter")
+        default: break
+        }
+        if state.isSensorFailed { return String(localized: "Sensor failed") }
+        guard state.sensorStartDate != nil else {
+            return state.isTransmitterExpired ? String(localized: "Transmitter expired") : nil
+        }
+        if state.isInWarmup { return String(localized: "Sensor warmup") }
+        if watchSensorHasEnded { return String(localized: "Sensor expired") }
+        return nil
+    }
+
+    var watchSensorNote: String? { nil }
+
+    var watchWarmupEndsAt: Date? { state.isInWarmup ? state.warmupEndDate : nil }
+
+    var watchHasSensorProblem: Bool { watchSensorHasEnded || state.isInWarmup }
+
+    var watchSensorHasEnded: Bool {
+        if state.isSensorFailed || state.isTransmitterExpired { return true }
+        guard let expiration = state.sensorExpirationDate else { return false }
+        return expiration <= Date()
+    }
+
+    static func sameSensor(_ a: [String: Any], _ b: [String: Any]) -> Bool {
+        ["transmitterID", "transmitterSlot"].allSatisfy { key in
+            switch (a[key] as AnyObject?, b[key] as AnyObject?) {
+            case (nil, nil): return true
+            case let (x?, y?): return x.isEqual(y)
+            default: return false
+            }
+        }
+    }
+
+    // The kit's log lines (category-prefixed) carry its connect and its session errors.
+    static func watchLinkIsUp(afterLog message: String) -> Bool? {
+        if message.hasSuffix("Connected to transmitter") { return true }
+        if message.contains("Session error") { return false }
+        return nil
     }
 }
 
