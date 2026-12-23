@@ -136,6 +136,11 @@ struct ForecastChart: View {
             }
 
             if let selectedGlucose {
+                // in the display unit, or in mmol/L the dots land above the chart
+                let selectedValue = state.units == .mgdL
+                    ? Decimal(selectedGlucose.glucose)
+                    : Decimal(selectedGlucose.glucose).asMmolL
+
                 RuleMark(x: .value("Selection", selectedGlucose.date ?? Date.now, unit: .minute))
                     .foregroundStyle(Color.tabBar)
                     .lineStyle(.init(lineWidth: 2))
@@ -148,7 +153,7 @@ struct ForecastChart: View {
 
                 PointMark(
                     x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    y: .value("Value", selectedValue)
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 15, height: 15))
@@ -163,7 +168,7 @@ struct ForecastChart: View {
 
                 PointMark(
                     x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    y: .value("Value", selectedValue)
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 6, height: 6))
