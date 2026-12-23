@@ -20,6 +20,7 @@ protocol GlucoseStorage {
     func getGlucoseForAlgorithm(shouldSmoothGlucose: Bool, fetchHours: Decimal) async throws -> [BloodGlucose]
     func getGlucoseNotYetUploadedToNightscout() async throws -> [BloodGlucose]
     func getCGMStateNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
+    func markCGMStateUploadedToNightscout(_ treatments: [NightscoutTreatment]) async
     func getGlucoseNotYetUploadedToHealth() async throws -> [BloodGlucose]
     func getManualGlucoseNotYetUploadedToHealth() async throws -> [BloodGlucose]
     func getGlucoseNotYetUploadedToTidepool() async throws -> [StoredGlucoseSample]
@@ -608,6 +609,17 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
 
         let (alreadyUploadedValues, allValuesSet) = await (alreadyUploaded, allValues)
         return Array(Set(allValuesSet).subtracting(Set(alreadyUploadedValues)))
+    }
+
+    /// Remembers uploaded sensor changes for as long as `cgmState` holds them.
+    func markCGMStateUploadedToNightscout(_ treatments: [NightscoutTreatment]) async {
+        storage.transaction { storage in
+            let file = OpenAPS.Nightscout.uploadedCGMState
+            let alreadyUploaded = storage.retrieve(file, as: [NightscoutTreatment].self) ?? []
+            let allValues = storage.retrieve(OpenAPS.Monitor.cgmState, as: [NightscoutTreatment].self) ?? []
+            let uploaded = Set(alreadyUploaded).union(treatments)
+            storage.save(allValues.filter { uploaded.contains($0) }, as: file)
+        }
     }
 
     // Fetch glucose that is not uploaded to Nightscout yet

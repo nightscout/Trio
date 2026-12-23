@@ -290,6 +290,53 @@ import Testing
         #expect(!forAlgorithm.contains { $0.glucose == 400 }, "Algorithm input should exclude future readings")
     }
 
+    @Test("An uploaded sensor change is not pending again") func testUploadedCGMStateIsNotPending() async throws {
+        let files = [OpenAPS.Monitor.cgmState, OpenAPS.Nightscout.uploadedCGMState]
+        let fileStorage = BaseFileStorage()
+        let saved = files.map { fileStorage.retrieveRaw($0) }
+        files.forEach { fileStorage.remove($0) }
+        defer {
+            for (file, content) in zip(files, saved) {
+                if let content {
+                    fileStorage.save(content, as: file)
+                } else {
+                    fileStorage.remove(file)
+                }
+            }
+        }
+
+        // Given a sensor change that has not been uploaded
+        let now = Date()
+        let firstStart = now.addingTimeInterval(-10 * 24 * 3600 + 0.6784)
+        try await storage.storeGlucose([
+            BloodGlucose(
+                direction: .flat, date: 820, dateString: now.addingTimeInterval(-300), glucose: 117,
+                activationDate: firstStart, sessionStartDate: firstStart, transmitterID: "first"
+            )
+        ])
+        let pending = try await storage.getCGMStateNotYetUploadedToNightscout()
+        #expect(pending.map(\.notes) == ["first activated on \(firstStart)"])
+
+        // When it is marked as uploaded
+        await storage.markCGMStateUploadedToNightscout(pending)
+
+        // Then it is no longer pending
+        #expect(try await storage.getCGMStateNotYetUploadedToNightscout().isEmpty)
+
+        // And only the next sensor change is, even when it started a day ago
+        let secondStart = now.addingTimeInterval(-26 * 3600)
+        try await storage.storeGlucose([
+            BloodGlucose(
+                direction: .flat, date: 821, dateString: now, glucose: 118,
+                activationDate: secondStart, sessionStartDate: secondStart, transmitterID: "second"
+            )
+        ])
+        let next = try await storage.getCGMStateNotYetUploadedToNightscout()
+        #expect(next.map(\.notes) == ["second activated on \(secondStart)"])
+        await storage.markCGMStateUploadedToNightscout(next)
+        #expect(try await storage.getCGMStateNotYetUploadedToNightscout().isEmpty)
+    }
+
     private func insertManualGlucose(_ glucose: Int16, at date: Date) async throws {
         try await testContext.perform {
             let manualGlucose = GlucoseStored(context: testContext)
