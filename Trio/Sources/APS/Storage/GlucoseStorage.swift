@@ -19,8 +19,6 @@ protocol GlucoseStorage {
     func isGlucoseFresh() -> Bool
     func getGlucoseForAlgorithm(shouldSmoothGlucose: Bool, fetchHours: Decimal) async throws -> [BloodGlucose]
     func getGlucoseNotYetUploadedToNightscout() async throws -> [BloodGlucose]
-    func getCGMStateNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
-    func markCGMStateUploadedToNightscout(_ treatments: [NightscoutTreatment]) async
     func getGlucoseNotYetUploadedToHealth() async throws -> [BloodGlucose]
     func getManualGlucoseNotYetUploadedToHealth() async throws -> [BloodGlucose]
     func getGlucoseNotYetUploadedToTidepool() async throws -> [StoredGlucoseSample]
@@ -32,7 +30,7 @@ protocol GlucoseStorage {
 
 final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     private let processQueue = DispatchQueue(label: "BaseGlucoseStorage.processQueue")
-    @Injected() private var storage: FileStorage!
+    @Injected() private var sensorChangeStorage: SensorChangeStorage!
     @Injected() private var broadcaster: Broadcaster!
     @Injected() private var settingsManager: SettingsManager!
 
@@ -130,8 +128,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                 )
             }
 
-            // Store CGM state if needed
-            self.storeCGMState(clamped)
+            self.sensorChangeStorage.storeSensorChanges(from: clamped)
         }
     }
 
@@ -260,72 +257,6 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         entry.isUploadedToNS = false
         entry.isUploadedToHealth = false
         entry.isUploadedToTidepool = false
-    }
-
-    private func storeCGMState(_ glucose: [BloodGlucose]) {
-        storage.transaction { storage in
-            let file = OpenAPS.Monitor.cgmState
-            var treatments = storage.retrieve(file, as: [NightscoutTreatment].self) ?? []
-            var updated = false
-
-            for x in glucose {
-                guard let sessionStartDate = x.sessionStartDate else { continue }
-
-                // Skip if we already have a recent treatment
-                if let lastTreatment = treatments.last,
-                   let createdAt = lastTreatment.createdAt,
-                   abs(createdAt.timeIntervalSince(sessionStartDate)) < TimeInterval(60)
-                {
-                    continue
-                }
-
-                let notes = createCGMStateNotes(transmitterID: x.transmitterID, activationDate: x.activationDate)
-                let treatment = createCGMStateTreatment(sessionStartDate: sessionStartDate, notes: notes)
-
-                info(.cgm, "Recorded CGM sensor change at \(sessionStartDate)")
-                treatments.append(treatment)
-                updated = true
-            }
-
-            if updated {
-                storage.save(
-                    treatments.filter { $0.createdAt?.addingTimeInterval(30.days.timeInterval) ?? .distantPast > Date() },
-                    as: file
-                )
-            }
-        }
-    }
-
-    private func createCGMStateNotes(transmitterID: String?, activationDate: Date?) -> String {
-        var notes = ""
-        if let t = transmitterID {
-            notes = t
-        }
-        if let a = activationDate {
-            notes = "\(notes) activated on \(a)"
-        }
-        return notes
-    }
-
-    private func createCGMStateTreatment(sessionStartDate: Date, notes: String) -> NightscoutTreatment {
-        NightscoutTreatment(
-            duration: nil,
-            rawDuration: nil,
-            rawRate: nil,
-            absolute: nil,
-            rate: nil,
-            eventType: .nsSensorChange,
-            createdAt: sessionStartDate,
-            enteredBy: NightscoutTreatment.local,
-            bolus: nil,
-            insulin: nil,
-            notes: notes,
-            carbs: nil,
-            fat: nil,
-            protein: nil,
-            targetTop: nil,
-            targetBottom: nil
-        )
     }
 
     func addManualGlucose(glucose: Int) {
@@ -598,27 +529,6 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                     )
                 }
             }
-        }
-    }
-
-    func getCGMStateNotYetUploadedToNightscout() async -> [NightscoutTreatment] {
-        async let alreadyUploaded: [NightscoutTreatment] = storage
-            .retrieveAsync(OpenAPS.Nightscout.uploadedCGMState, as: [NightscoutTreatment].self) ?? []
-        async let allValues: [NightscoutTreatment] = storage
-            .retrieveAsync(OpenAPS.Monitor.cgmState, as: [NightscoutTreatment].self) ?? []
-
-        let (alreadyUploadedValues, allValuesSet) = await (alreadyUploaded, allValues)
-        return Array(Set(allValuesSet).subtracting(Set(alreadyUploadedValues)))
-    }
-
-    /// Remembers uploaded sensor changes for as long as `cgmState` holds them.
-    func markCGMStateUploadedToNightscout(_ treatments: [NightscoutTreatment]) async {
-        storage.transaction { storage in
-            let file = OpenAPS.Nightscout.uploadedCGMState
-            let alreadyUploaded = storage.retrieve(file, as: [NightscoutTreatment].self) ?? []
-            let allValues = storage.retrieve(OpenAPS.Monitor.cgmState, as: [NightscoutTreatment].self) ?? []
-            let uploaded = Set(alreadyUploaded).union(treatments)
-            storage.save(allValues.filter { uploaded.contains($0) }, as: file)
         }
     }
 

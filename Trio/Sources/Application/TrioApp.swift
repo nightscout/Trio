@@ -513,6 +513,7 @@ extension Notification.Name {
             .batchDeleteOlderThan(OrefDetermination.self, dateKey: "deliverAt", days: 90)
         async let batteryDeletion: () = coreDataStack.batchDeleteOlderThan(OpenAPS_Battery.self, dateKey: "date", days: 90)
         async let pumpStatusDeletion: () = resolver.resolve(PumpStatusStorage.self)!.deleteStatuses(olderThan: 90)
+        async let sensorChangeDeletion: () = resolver.resolve(SensorChangeStorage.self)!.deleteSensorChanges(olderThan: 90)
         async let carbEntryDeletion: () = coreDataStack.batchDeleteOlderThan(CarbEntryStored.self, dateKey: "date", days: 90)
         async let forecastDeletion: () = coreDataStack.batchDeleteOlderThan(Forecast.self, dateKey: "date", days: 2)
         async let forecastValueDeletion: () = coreDataStack.batchDeleteOlderThan(
@@ -538,6 +539,7 @@ extension Notification.Name {
         try await determinationDeletion
         try await batteryDeletion
         await pumpStatusDeletion
+        await sensorChangeDeletion
         try await carbEntryDeletion
         try await forecastDeletion
         try await forecastValueDeletion
