@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import LoopKit
 import Swinject
 import Testing
 @testable import Trio
@@ -268,6 +269,36 @@ import Testing
         }
         #expect(try await rowCount(TherapyProfileStored.self) == 0)
         #expect(try await rowCount(ScheduledProfileSwitchStored.self) == 0)
+    }
+
+    @Test("A pump is set up with the stored basal rates") func basalScheduleForPumpSetup() async throws {
+        let sport = TherapyProfileFixtures.profile("Sport", basal: [(0, 0.5), (21600, 0.65), (79200, 0.55)])
+        var stored = StoredTherapyProfiles(activeProfileName: "Sport", inactiveProfiles: [])
+        stored.activeProfileValues = sport
+        try await storage.storeProfiles(stored)
+
+        let schedule = try storage.requireBasalRateSchedule()
+        #expect(schedule.items.map(\.startTime) == [0, 21600, 79200])
+        #expect(schedule.items.map(\.value) == [0.5, 0.65, 0.55])
+    }
+
+    @Test(
+        "Before therapy settings are first stored, a pump is set up with the bundled defaults"
+    ) func basalScheduleBeforeFirstStore() throws {
+        let schedule = try storage.requireBasalRateSchedule()
+        #expect(schedule.items.count == TrioTherapyProfile.bundledDefaults.basal.count)
+    }
+
+    @Test("While the profiles are blocked, there is no basal schedule to set a pump up with") func basalScheduleWhileBlocked(
+    ) async throws {
+        var stored = StoredTherapyProfiles(activeProfileName: "Default", inactiveProfiles: [])
+        stored.activeProfileValues = TherapyProfileFixtures.profile("Default")
+        try await storage.storeProfiles(stored)
+        storage.blockProfiles(.legacyImportUnconfirmed)
+
+        #expect(throws: TherapyProfileStorageError.legacyImportUnconfirmed) {
+            try storage.requireBasalRateSchedule()
+        }
     }
 }
 

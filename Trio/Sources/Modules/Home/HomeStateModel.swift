@@ -79,6 +79,7 @@ extension Home {
         var settingHalfBasalTarget: Decimal = 160
         var percentage: Int = 100
         var shouldDisplayPumpSetupSheet = false
+        var showPumpSetupUnavailable = false
         var shouldDisplayCGMSetupSheet = false
         var errorMessage: String?
         var errorDate: Date?
@@ -789,7 +790,16 @@ extension Home {
             }
         }
 
+        /// Reads the basal schedule as the setup opens, so the pump is set up with the rates in use. When they cannot
+        /// be read, the setup does not open: the pump would be set up with other rates.
         func addPump(_ entry: PumpCatalogEntry) {
+            do {
+                pumpInitialSettings.basalSchedule = try provider.basalScheduleForPumpSetup()
+            } catch {
+                warning(.pump, "Pump setup not opened: the therapy settings could not be read", error: error)
+                showPumpSetupUnavailable = true
+                return
+            }
             setupPumpEntry = entry
             shouldDisplayPumpSetupSheet = true
         }

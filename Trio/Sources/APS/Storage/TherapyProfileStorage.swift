@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import LoopKit
 
 /// The active profile's values are the therapy settings oref and the app use.
 struct StoredTherapyProfiles: Equatable, Sendable {
@@ -146,6 +147,21 @@ extension TherapyProfileStorage {
     /// Nil until therapy settings are first stored, and when they cannot be read.
     var storedLiveSettings: TrioTherapyProfile? {
         (try? storedProfiles())?.activeProfile
+    }
+
+    /// The basal schedule a pump is set up with. Throws rather than hand the pump other rates than the ones in use when
+    /// the therapy settings cannot be read, and `incompleteSettings` when they hold no basal rates.
+    func requireBasalRateSchedule() throws -> BasalRateSchedule {
+        let items = try requireLiveSettings().basalProfileEntries.map {
+            RepeatingScheduleValue(
+                startTime: TimeInterval($0.minutes * 60),
+                value: Double($0.rate).roundedDouble(toPlaces: 3)
+            )
+        }
+        guard let schedule = BasalRateSchedule(dailyItems: items) else {
+            throw TherapyProfileStorageError.incompleteSettings
+        }
+        return schedule
     }
 }
 

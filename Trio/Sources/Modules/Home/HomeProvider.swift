@@ -1,4 +1,5 @@
 import Foundation
+import LoopKit
 import LoopKitUI
 import SwiftDate
 
@@ -31,6 +32,10 @@ extension Home {
 
         func getBasalProfile() async -> [BasalProfileEntry] {
             therapyProfileStorage.liveSettings.basalProfileEntries
+        }
+
+        func basalScheduleForPumpSetup() throws -> BasalRateSchedule {
+            try therapyProfileStorage.requireBasalRateSchedule()
         }
 
         func getBGTargets() async -> BGTargets {

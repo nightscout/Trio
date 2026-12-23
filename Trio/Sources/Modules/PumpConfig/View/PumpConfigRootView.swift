@@ -114,6 +114,16 @@ extension PumpConfig {
                     )
                 }
             }
+            .alert(
+                String(localized: "Pump Setup Unavailable"),
+                isPresented: $state.showPumpSetupUnavailable
+            ) {
+                Button(String(localized: "OK"), role: .cancel) {}
+            } message: {
+                Text(
+                    "The pump cannot be set up because your therapy settings could not be read. Check your therapy settings and try again."
+                )
+            }
             .sheet(isPresented: $shouldDisplayHint) {
                 SettingInputHintView(
                     hintDetent: $hintDetent,

@@ -27,5 +27,5 @@ protocol PumpConfigProvider: Provider {
     func setPumpManager(_: PumpManagerUI)
     var pumpDisplayState: AnyPublisher<PumpDisplayState?, Never> { get }
     func pumpSettings() -> PumpSettings
-    func getBasalProfile() async -> [BasalProfileEntry]
+    func basalScheduleForPumpSetup() throws -> BasalRateSchedule
 }

@@ -1113,6 +1113,12 @@
     "therapy settings" : {
 
     },
+    "Pump Setup Unavailable" : {
+
+    },
+    "The pump cannot be set up because your therapy settings could not be read. Check your therapy settings and try again." : {
+
+    },
     "A therapy profile with this name already exists." : {
 
     },
