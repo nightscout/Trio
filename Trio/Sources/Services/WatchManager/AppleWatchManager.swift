@@ -290,7 +290,8 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                         options: 0
                     )
                 }
-                watchState.watchNightscout = self.watchNightscoutCredentials()
+                // only to a watch that reads the sensor: a watch without readings of its own has nothing to upload
+                watchState.watchNightscout = watchState.watchReadsSensor ? self.watchNightscoutCredentials() : nil
 
                 guard let latestGlucose = glucoseObjects.first else {
                     return watchState
@@ -998,14 +999,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         let mode = settingsManager.settings.watchUsageMode
         guard mode[keyPath: permission] else {
             info(.watch, "Rejected watch \(action) request in watch usage mode \(mode.rawValue)")
-            sendAcknowledgment(
-                toWatch: false,
-                message: String(
-                    localized: "Not allowed by the Watch Usage Mode in Trio settings.",
-                    comment: "Failure message sent to watch when the watch usage mode does not allow the requested action"
-                ),
-                ackCode: .genericFailure
-            )
+            sendAcknowledgment(toWatch: false, message: WatchUsageMode.notAllowedMessage, ackCode: .genericFailure)
             return false
         }
         return true

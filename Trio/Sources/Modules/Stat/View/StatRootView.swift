@@ -22,7 +22,7 @@ extension Stat {
 
         private var intervalOptions: [Stat.StateModel.StatsTimeIntervalWithToday] {
             state.selectedGlucoseChartType == .percentileByDay || state.selectedGlucoseChartType == .distributionByDay
-                ? [.week, .month, .total] : Stat.StateModel.StatsTimeIntervalWithToday.allCases
+                ? [.week, .twoWeeks, .month, .total] : Stat.StateModel.StatsTimeIntervalWithToday.allCases
         }
 
         var body: some View {
@@ -170,7 +170,8 @@ extension Stat {
                         let interval: Stat.StateModel.StatsTimeInterval = {
                             switch state.selectedIntervalForGlucoseStats {
                             case .month,
-                                 .total:
+                                 .total,
+                                 .twoWeeks:
                                 return Stat.StateModel.StatsTimeInterval(
                                     rawValue: state.selectedIntervalForGlucoseStats.rawValue
                                 )!

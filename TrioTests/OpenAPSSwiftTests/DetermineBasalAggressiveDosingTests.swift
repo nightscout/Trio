@@ -642,6 +642,8 @@ import Testing
     @Test("should not bolus if within SMB interval") func testSMBInterval() throws {
         var profile = Profile()
         profile.currentBasal = 1.0
+        profile.maxBasal = 5.0 // the SMB low temp is now capped at maxSafeBasal, which needs these
+        profile.maxDailyBasal = 1.0
         profile.maxSMBBasalMinutes = 30
         profile.smbDeliveryRatio = 0.5
         profile.bolusIncrement = 0.1
@@ -730,6 +732,61 @@ import Testing
         )
 
         #expect(result.shouldSetTempBasal == false)
+    }
+
+    // The SMB low temp does not go through TempBasalFunctions.setTempBasal, so it needs its own cap.
+    // Scheduled basal 1.0, Max Basal 1.0, adjusted basal 1.2 (sensitivity ratio 1.2).
+    // worstCase = (100 - 99.4) / 40 = 0.015 U -> durationRequired = round(60 * 0.015 / 1.0) = 1 min
+    // rate = 1.2 * (30 - 1) / 30 = 1.16 U/h > maxSafeBasal 1.0
+    @Test("SMB low temp must never exceed maxSafeBasal") func testSmbLowTempCappedAtMaxSafeBasal() throws {
+        var profile = Profile()
+        profile.currentBasal = 1.0
+        profile.maxBasal = 1.0
+        profile.maxDailyBasal = 1.0
+        profile.currentBasalSafetyMultiplier = 4
+        profile.maxDailySafetyMultiplier = 3
+        profile.maxSMBBasalMinutes = 30
+        profile.smbDeliveryRatio = 0.5
+        profile.bolusIncrement = 0.1
+        profile.sens = 40
+        profile.targetBg = 100
+
+        let dummyIobWithZeroTemp = IobResult.IobWithZeroTemp(
+            iob: 0,
+            activity: 0,
+            basaliob: 0,
+            bolusiob: 0,
+            netbasalinsulin: 0,
+            bolusinsulin: 0,
+            time: Date()
+        )
+        let iobData = [IobResult(
+            iob: 0,
+            activity: 0,
+            basaliob: 0,
+            bolusiob: 0,
+            netbasalinsulin: 0,
+            bolusinsulin: 0,
+            time: Date(),
+            iobWithZeroTemp: dummyIobWithZeroTemp,
+            lastBolusTime: nil,
+            lastTemp: nil
+        )]
+
+        let result = try callDetermineSMBDelivery(
+            insulinRequired: 0.6,
+            currentGlucose: 180,
+            threshold: 70,
+            profile: profile,
+            iobData: iobData,
+            basal: 1.2,
+            naiveEventualGlucose: 99.4,
+            minIOBForecastedGlucose: 99.4
+        )
+
+        #expect(result.shouldSetTempBasal == true)
+        #expect(result.determination.duration == 30)
+        #expect((result.determination.rate ?? 0) <= 1.0)
     }
 
     private func callDetermineHighTempBasal(
@@ -1038,6 +1095,8 @@ import Testing
     ]) func testSetLowTemp(avgGlucose: Decimal, expectedRate: Decimal) throws {
         var profile = Profile()
         profile.currentBasal = 1.0
+        profile.maxBasal = 5.0 // the SMB low temp is now capped at maxSafeBasal, which needs these
+        profile.maxDailyBasal = 1.0
         profile.maxSMBBasalMinutes = 30
         profile.smbDeliveryRatio = 0.5
         profile.bolusIncrement = 0.1

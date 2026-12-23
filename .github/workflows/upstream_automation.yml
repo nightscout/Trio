@@ -12,7 +12,7 @@
 # used to produce two runs (unit tests + version bump) that were immediately
 # skipped, plus one skipped run per day for the stale-issue job. GitHub may
 # disable Actions on forks that accumulate inherited runs like these, which
-# also stops the fork's scheduled "Build Trio" run.
+# also stops the fork from running "Build Trio".
 #
 # With a single dispatcher:
 # - a fork gets at most ONE skipped run per event instead of one per workflow;
@@ -97,6 +97,9 @@ jobs:
             while IFS= read -r f; do
               [ -z "$f" ] && continue
               case "$f" in
+                # The test workflows themselves always run the tests.
+                .github/workflows/unit_tests.yml|.github/workflows/upstream_automation.yml)
+                  echo "Test workflow change: $f"; code=true; break ;;
                 # Same patterns as the old paths-ignore:
                 # '**.md', '**/README', '**.yml', '**.txt'
                 *.md|*.yml|*.txt|README|*/README) ;;
