@@ -75,8 +75,6 @@ extension Treatments {
             return formatter
         }
 
-        private var isCustomTime: Bool { abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0 }
-
         /// Handles macro input (carb, fat, protein) in a debounced fashion.
         func handleDebouncedInput() {
             debounce?.cancel()
@@ -550,20 +548,12 @@ extension Treatments {
                                     }
 
                                     Spacer()
-                                    if !pushed, !isCustomTime {
+                                    if !pushed {
                                         Button {
                                             pushed = true
                                         } label: { Text("Now") }.buttonStyle(.borderless).foregroundColor(.secondary)
                                             .padding(.trailing, 5)
                                     } else {
-                                        Button {
-                                            state.date = state.defaultDate
-                                            pushed = false
-                                        }
-                                        label: { Image(systemName: "arrow.uturn.backward.circle.fill") }.tint(.blue)
-                                            .buttonStyle(.borderless)
-                                            .accessibilityLabel(Text("Reset time to now"))
-
                                         Button { state.date = state.date.addingTimeInterval(-15.minutes.timeInterval) }
                                         label: { Image(systemName: "minus.circle") }.tint(.blue).buttonStyle(.borderless)
                                             .accessibilityLabel(Text("15 minutes earlier"))
@@ -574,20 +564,19 @@ extension Treatments {
                                             displayedComponents: [.hourAndMinute]
                                         ).controlSize(.mini)
                                             .labelsHidden()
+                                            .onChange(of: state.date) { _, _ in
+                                                // Trigger simulation when date changes to update forecasts for backdated carbs
+                                                Task {
+                                                    // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
+                                                    await state.updateForecasts()
+                                                    state.insulinCalculated = await state.calculateInsulin()
+                                                }
+                                            }
                                         Button {
                                             state.date = state.date.addingTimeInterval(15.minutes.timeInterval)
                                         }
                                         label: { Image(systemName: "plus.circle") }.tint(.blue).buttonStyle(.borderless)
                                             .accessibilityLabel(Text("15 minutes later"))
-                                    }
-                                }
-                                // on the row, not the picker: the reset removes the picker in the same change
-                                .onChange(of: state.date) { _, _ in
-                                    // Trigger simulation when date changes to update forecasts for backdated carbs
-                                    Task {
-                                        // `updateForecasts()` does update the `simulatedDetermination` of type `Determination?` var on the main thread, so I can use this to pass its cob value into the bolus calc manager
-                                        await state.updateForecasts()
-                                        state.insulinCalculated = await state.calculateInsulin()
                                     }
                                 }
 
