@@ -1089,6 +1089,30 @@
         }
       }
     },
+    "Your saved %@ could not be read." : {
+
+    },
+    "Your saved %@ are not valid." : {
+
+    },
+    "The therapy settings could not be saved correctly." : {
+
+    },
+    "basal rates" : {
+
+    },
+    "carb ratios" : {
+
+    },
+    "insulin sensitivities" : {
+
+    },
+    "glucose targets" : {
+
+    },
+    "therapy settings" : {
+
+    },
     "A therapy profile with this name already exists." : {
 
     },

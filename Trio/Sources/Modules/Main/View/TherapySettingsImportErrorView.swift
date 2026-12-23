@@ -90,7 +90,7 @@ extension Main {
 struct TherapySettingsImportErrorView_Previews: PreviewProvider {
     static var previews: some View {
         Main.TherapySettingsImportErrorView(
-            cause: "The therapy settings file settings/carb_ratios.json does not hold valid therapy settings.",
+            cause: "Your saved carb ratios are not valid.",
             onSetUp: {}
         )
     }

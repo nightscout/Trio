@@ -670,4 +670,20 @@ import Testing
         #expect(existingFiles(context) == settingsFiles)
         #expect(try await context.profileStorage.fetchProfiles() == .empty)
     }
+
+    @Test("The user's error text names the schedule in plain words, not the file") func errorTextWithoutFilePath() {
+        for name in TherapySettingsFiles.names {
+            for error in [LegacyTherapySettingsImportError.unreadableFile(name), .invalidFile(name)] {
+                let text = error.localizedDescription
+                #expect(!text.contains(name))
+                #expect(!text.contains(".json"))
+                #expect(!text.contains("/"))
+                #expect(text.contains(LegacyTherapySettingsImportError.scheduleName(forFile: name)))
+            }
+        }
+        #expect(
+            Set(TherapySettingsFiles.names.map(LegacyTherapySettingsImportError.scheduleName(forFile:))).count ==
+                TherapySettingsFiles.names.count
+        )
+    }
 }

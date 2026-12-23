@@ -5,14 +5,25 @@ enum LegacyTherapySettingsImportError: Error, LocalizedError, Equatable {
     case invalidFile(String)
     case notStoredAsRead
 
+    /// For the user: names the schedule in plain words. The file's path goes to the log where the error is thrown.
     var errorDescription: String? {
         switch self {
         case let .unreadableFile(name):
-            return "The therapy settings file \(name) is there but could not be read."
+            return String(localized: "Your saved \(Self.scheduleName(forFile: name)) could not be read.")
         case let .invalidFile(name):
-            return "The therapy settings file \(name) does not hold valid therapy settings."
+            return String(localized: "Your saved \(Self.scheduleName(forFile: name)) are not valid.")
         case .notStoredAsRead:
-            return "The therapy settings did not read back from the database as they were stored."
+            return String(localized: "The therapy settings could not be saved correctly.")
+        }
+    }
+
+    static func scheduleName(forFile name: String) -> String {
+        switch name {
+        case OpenAPS.Settings.basalProfile: return String(localized: "basal rates")
+        case OpenAPS.Settings.carbRatios: return String(localized: "carb ratios")
+        case OpenAPS.Settings.insulinSensitivities: return String(localized: "insulin sensitivities")
+        case OpenAPS.Settings.bgTargets: return String(localized: "glucose targets")
+        default: return String(localized: "therapy settings")
         }
     }
 }
@@ -70,9 +81,11 @@ enum TherapySettingsFiles {
         func read<Value: JSON>(_ name: String, as type: Value.Type) throws -> Value? {
             guard present.contains(name) else { return nil }
             guard fileStorage.retrieveRaw(name) != nil else {
+                warning(.storage, "Therapy settings file \(name) is there but could not be read")
                 throw LegacyTherapySettingsImportError.unreadableFile(name)
             }
             guard let value = fileStorage.retrieve(name, as: type) else {
+                warning(.storage, "Therapy settings file \(name) does not hold valid therapy settings")
                 throw LegacyTherapySettingsImportError.invalidFile(name)
             }
             return value
