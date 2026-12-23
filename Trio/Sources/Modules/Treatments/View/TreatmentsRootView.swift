@@ -172,33 +172,14 @@ extension Treatments {
             )
         }
 
-        private var externalInsulinToggle: some View {
-            Toggle(isOn: $state.externalInsulin) { Text("External Insulin") }
-                .toggleStyle(CheckboxToggleStyle())
-        }
-
-        /// "External Insulin" and "Remind Me to Eat" in one row, stacked where they don't fit.
-        /// The reminder reveals preset buttons (the values configured in settings) on the left and a
-        /// minutes wheel for fine control on the right. Its checkbox starts unchecked every time the calculator opens.
+        /// "Remind Me to Eat" row: a checkbox that reveals preset buttons (the values configured
+        /// in settings) on the left and a minutes wheel for fine control on the right.
+        /// The checkbox starts unchecked every time the calculator opens.
         @ViewBuilder private func mealTimeReminderRow() -> some View {
-            let remindToggle = Toggle(isOn: remindMeToEatBinding) { Text("Remind Me to Eat") }
-                .toggleStyle(CheckboxToggleStyle())
-
-            // subheadline in one row: at body size both labels need ~330 pt, a 6.1" iPhone row has ~321 pt
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 0) {
-                    externalInsulinToggle
-                    Spacer(minLength: 8)
-                    Divider().frame(height: 22)
-                    Spacer(minLength: 8)
-                    remindToggle
-                }
-                .font(.subheadline)
-                VStack(alignment: .leading, spacing: 12) {
-                    externalInsulinToggle
-                    remindToggle
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Text("Remind Me to Eat")
+                Spacer()
+                Toggle("", isOn: remindMeToEatBinding).toggleStyle(CheckboxToggleStyle())
             }
             .onChange(of: state.mealTimeReminderMinutes) {
                 // Ask for the alarm permission only when the user actually arms a reminder.
@@ -490,7 +471,7 @@ extension Treatments {
             }
 
             HStack {
-                Text("Bolus").accessibilityHidden(true)
+                Text("Bolus")
                 Spacer()
                 TextFieldWithToolBar(
                     text: $state.amount,
@@ -501,9 +482,7 @@ extension Treatments {
                     showArrows: true,
                     previousTextField: { focusedField = previousField(from: .bolus) },
                     nextTextField: { focusedField = nextField(from: .bolus) },
-                    unitsText: String(localized: "U", comment: "Units for bolus amount"),
-                    spokenLabel: String(localized: "Bolus"),
-                    cursorStartsAtEnd: true
+                    unitsText: String(localized: "U", comment: "Units for bolus amount")
                 ).focused($focusedField, equals: .bolus)
                     .onChange(of: state.amount) {
                         Task {
@@ -511,23 +490,16 @@ extension Treatments {
                         }
                     }
             }
-            .modifier(EntryFieldAccessibility(
-                name: String(localized: "Bolus"),
-                amount: state.amount,
-                unit: String(localized: "units", comment: "Insulin units, spoken"),
-                isEditing: focusedField == .bolus,
-                leading: 20,
-                trailing: 20,
-                edit: { focusedField = .bolus }
-            ))
-            .onTapGesture { focusedField = .bolus }
             .id(FocusedField.bolus)
 
             if state.mealTimeReminderEnabled {
                 mealTimeReminderRow()
-            } else {
-                externalInsulinToggle
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack {
+                Text("External Insulin")
+                Spacer()
+                Toggle("", isOn: $state.externalInsulin).toggleStyle(CheckboxToggleStyle())
             }
         }
 
@@ -767,11 +739,9 @@ extension Treatments {
 
             return Section {
                 if shouldDisplayBolusProgress {
-                    // Same row, height, shadow and clip as the button below, which it takes the place of.
                     bolusInProgressView
-                        .listRowBackground(bolusInProgressBackground)
-                        .shadow(radius: 3)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 } else {
                     Button {
                         if bolusWarning.shouldConfirm {
@@ -786,7 +756,7 @@ extension Treatments {
                         .font(.headline)
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: Self.treatmentButtonHeight)
+                        .frame(height: 35)
                     }
                     .disabled(disableTaskButton)
                     .listRowBackground(treatmentButtonBackground)
@@ -819,12 +789,9 @@ extension Treatments {
             }
         }
 
-        /// Height of the treatment button, and of the bolus progress card that takes its place.
-        private static let treatmentButtonHeight: CGFloat = 35
-
         /// Card-style in-progress visualizer matching Home's `bolusView` look:
         /// insulin-tinted background, cross.vial.fill icon, "Bolusing" + "X of Y U" text,
-        /// xmark.app cancel. The progress bar is part of the row background, see `bolusInProgressBackground`.
+        /// xmark.app cancel, gradient progress bar overlaid at the bottom.
         @ViewBuilder private var bolusInProgressView: some View {
             let progress = state.bolusProgress ?? 0
             let bolusTotal = state.lastPumpBolus?.bolus?.amount as Decimal?
@@ -838,49 +805,62 @@ extension Treatments {
             }()
             let bolusLabel = state.bolusStatus == .inProgress ? String(localized: "Bolusing") : String(localized: "Initiating…")
 
-            HStack {
-                Image(systemName: "cross.vial.fill")
-                    .font(.system(size: 20))
+            ZStack {
+                // background card
+                RoundedRectangle(cornerRadius: 15)
+                    .fill(
+                        colorScheme == .dark
+                            ? Color(red: 0.03921568627, green: 0.133333333, blue: 0.2156862745)
+                            : Color.insulin.opacity(0.2)
+                    )
+                    .frame(height: 56)
+                    .shadow(
+                        color: colorScheme == .dark
+                            ? Color(red: 0.02745098039, green: 0.1098039216, blue: 0.1411764706)
+                            : Color.black.opacity(0.33),
+                        radius: 3
+                    )
 
-                Spacer()
+                // bolus content
+                HStack {
+                    Image(systemName: "cross.vial.fill")
+                        .font(.system(size: 25))
 
-                // one line, so it fits the button's height
-                Text("\(bolusLabel) · \(bolusString)")
-                    .font(.subheadline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Spacer()
+
+                    VStack {
+                        Text(bolusLabel)
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(bolusString)
+                            .font(.caption)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     .padding(.leading, 5)
 
-                Spacer()
+                    Spacer()
 
-                if state.bolusStatus == .inProgress {
-                    Button { state.cancelBolus() } label: {
-                        Image(systemName: "xmark.app")
-                            .font(.system(size: 20))
-                    }.tint(Color.tabBar)
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Cancel bolus")
-                } else if state.bolusStatus == .initiating {
-                    ProgressView()
+                    if state.bolusStatus == .inProgress {
+                        Button { state.cancelBolus() } label: {
+                            Image(systemName: "xmark.app")
+                                .font(.system(size: 25))
+                        }.tint(Color.tabBar)
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Cancel bolus")
+                    } else if state.bolusStatus == .initiating {
+                        ProgressView()
+                    }
                 }
+                .padding(.horizontal, 10)
+                .padding(.trailing, 8)
             }
-            .frame(height: Self.treatmentButtonHeight)
-        }
-
-        /// The row background has the button's full shape, so the bar hugs its bottom edge as in Home's `bolusView`.
-        private var bolusInProgressBackground: some View {
-            (
-                colorScheme == .dark
-                    ? Color(red: 0.03921568627, green: 0.133333333, blue: 0.2156862745)
-                    : Color.insulin.opacity(0.2)
-            )
+            .padding(.horizontal, 10)
             .overlay(alignment: .bottom) {
-                BolusProgressBar(progress: state.bolusProgress ?? 0)
-                    // Home uses 18; the row's corners are rounder, the bar would stick out of them
-                    .padding(.horizontal, 28)
+                BolusProgressBar(progress: progress)
+                    .padding(.horizontal, 18)
                     .padding(.bottom, 1)
             }
+            .clipShape(RoundedRectangle(cornerRadius: 15))
         }
 
         private var taskButtonLabel: some View {
@@ -992,7 +972,6 @@ extension Treatments {
 private struct EntryFieldAccessibility: ViewModifier {
     var name: String
     var amount: Decimal
-    var unit = UnitSpelling.spoken("g")
     var isEditing: Bool
     /// How far the row's card or the divider is from the content, so the element fills its part of the row.
     var leading: CGFloat
@@ -1001,7 +980,7 @@ private struct EntryFieldAccessibility: ViewModifier {
 
     private var value: String {
         let textField = String(localized: "text field", comment: "Accessibility: spoken after the amount")
-        return "\(amount.formatted()) \(unit), \(textField)"
+        return "\(amount.formatted()) \(UnitSpelling.spoken("g")), \(textField)"
     }
 
     func body(content: Content) -> some View {
