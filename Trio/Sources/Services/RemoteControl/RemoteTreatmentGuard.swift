@@ -24,6 +24,7 @@ struct NightscoutObjectId: Equatable, Comparable {
 /// A candidate treatment is unknown to the sender when it is dated after the command's send time (a carb entry also
 /// not after now), or, when the command carries a valid marker and treatments are uploaded to Nightscout, when it was
 /// created after `_id` recording started and has no known Nightscout `_id` or an `_id` greater than the marker.
+/// A 0 g carb entry is not uploaded by Trio, so one without an `_id` counts as unknown only by the send-time rule.
 enum RemoteTreatmentGuard {
     static let lookback: TimeInterval = 6 * 60 * 60
     static let unknownInsulinThreshold: Decimal = 0.2
@@ -209,7 +210,7 @@ enum RemoteTreatmentGuard {
             return nil
         }
         guard let objectId = NightscoutObjectId(candidate.nightscoutId) else {
-            return .notUploaded
+            return candidate.amount > 0 ? .notUploaded : nil
         }
         return objectId > marker ? .uploadedAfterMarker : nil
     }
