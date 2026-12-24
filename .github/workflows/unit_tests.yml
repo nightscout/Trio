@@ -89,13 +89,13 @@ jobs:
         id: harmonize-cache-restore
         uses: actions/cache/restore@v5
         with:
-          path: TrioTests/HarmonizeRules/.build
-          key: ${{ runner.os }}-spm-harmonize-${{ hashFiles('TrioTests/HarmonizeRules/Package.swift', 'TrioTests/HarmonizeRules/Package.resolved') }}
+          path: HarmonizeRules/.build
+          key: ${{ runner.os }}-spm-harmonize-${{ hashFiles('HarmonizeRules/Package.swift', 'HarmonizeRules/Package.resolved') }}
           restore-keys: |
             ${{ runner.os }}-spm-harmonize-
 
       - name: Run the Harmonize rules
-        run: swift test --package-path TrioTests/HarmonizeRules 2>&1 | tee harmonize.log
+        run: swift test --package-path HarmonizeRules 2>&1 | tee harmonize.log
 
       # A test bundle with no tests in it passes, so check that the rules actually ran.
       - name: Check that the rules ran
@@ -109,8 +109,8 @@ jobs:
         if: always() && github.event_name == 'push' && steps.harmonize-cache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
-          path: TrioTests/HarmonizeRules/.build
-          key: ${{ runner.os }}-spm-harmonize-${{ hashFiles('TrioTests/HarmonizeRules/Package.swift', 'TrioTests/HarmonizeRules/Package.resolved') }}
+          path: HarmonizeRules/.build
+          key: ${{ runner.os }}-spm-harmonize-${{ hashFiles('HarmonizeRules/Package.swift', 'HarmonizeRules/Package.resolved') }}
 
       - name: Annotate Harmonize results
         if: always()

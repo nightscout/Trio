@@ -8,14 +8,15 @@ calls a function makes, what a project file lists. Nothing here compiles Trio, s
 Linux in about a minute, as the `harmonize` job in `.github/workflows/unit_tests.yml` does.
 
 ```sh
-swift test --package-path TrioTests/HarmonizeRules
-swift test --package-path TrioTests/HarmonizeRules --filter <RuleName>
+swift test --package-path HarmonizeRules
+swift test --package-path HarmonizeRules --filter <RuleName>
 ```
 
-The package sits beside the unit tests under `TrioTests/` but is part of neither `Trio.xcworkspace`
-nor the `TrioTests` target, so Xcode never resolves swift-syntax for the app. It is not at the
-repository root for the same reason `AlgorithmPackage` is not: a root `Package.swift` makes Xcode
-open the package instead of the workspace.
+The package is part of neither `Trio.xcworkspace` nor any target, so Xcode never resolves
+swift-syntax for the app. Keep it out of the project's folders (`TrioTests/`, `Trio/` and so on):
+Xcode adopts any package it finds inside them and then fails on the unpinned dependencies. It is a
+subdirectory for the same reason `AlgorithmPackage` is: a root `Package.swift` makes Xcode open the
+package instead of the workspace.
 
 ## Writing a rule
 
