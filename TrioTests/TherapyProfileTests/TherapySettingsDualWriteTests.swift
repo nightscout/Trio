@@ -168,6 +168,41 @@ import Testing
         }
     }
 
+    @Test("A file that cannot be written again at launch does not block the stored settings") func rewriteFailsAtLaunch(
+    ) async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try await context.profileStorage.fetchProfiles()
+        context.fileStorage.remove(OpenAPS.Settings.basalProfile)
+        context.fileStorage.failingWrites = [OpenAPS.Settings.basalProfile]
+
+        #expect(try await !importer(context).needsConfirmation())
+        #expect(try await !importer(context).importIfNeeded())
+
+        #expect(try await context.profileStorage.fetchProfiles() == stored)
+        #expect(try context.profileStorage.requireLiveSettings() == stored.activeProfile)
+        #expect(!context.fileStorage.exists(OpenAPS.Settings.basalProfile))
+
+        // The next launch writes the file once it can be written
+        context.fileStorage.failingWrites = []
+        #expect(try await !importer(context).importIfNeeded())
+        #expect(context.fileStorage.exists(OpenAPS.Settings.basalProfile))
+        #expect(try fromFiles(context).hasSameValues(as: try #require(stored.activeProfileValues)))
+    }
+
+    @Test("Without any file, a failed write at launch does not block the stored settings") func writeAllFailsAtLaunch() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let stored = try await context.profileStorage.fetchProfiles()
+        for name in TherapySettingsFiles.names {
+            context.fileStorage.remove(name)
+        }
+        context.fileStorage.failingWrites = [OpenAPS.Settings.carbRatios]
+
+        #expect(try await !importer(context).importIfNeeded())
+
+        #expect(try await context.profileStorage.fetchProfiles() == stored)
+        #expect(try context.profileStorage.requireLiveSettings() == stored.activeProfile)
+    }
+
     @Test("A file that cannot be written stops the save and leaves the files and Core Data as they were") func failedWrite(
     ) async throws {
         let context = try await TherapyProfileTestContext.make()

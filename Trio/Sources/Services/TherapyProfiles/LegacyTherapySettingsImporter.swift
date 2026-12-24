@@ -270,8 +270,9 @@ struct LegacyTherapySettingsImporter {
         let stored = try await profileStorage.fetchProfiles()
         guard !present.isEmpty else {
             if let active = stored.activeProfile {
-                try TherapySettingsFiles.write(active, to: fileStorage)
-                info(.storage, "Therapy settings files written from the stored active profile")
+                if rewriteFiles(active) {
+                    info(.storage, "Therapy settings files written from the stored active profile")
+                }
             } else {
                 debug(.storage, "No legacy therapy settings to import")
             }
@@ -323,12 +324,25 @@ struct LegacyTherapySettingsImporter {
 
         // A missing file, or one that holds other values than the confirmed ones, is written from the stored values.
         if present.count < Self.files.count || !TherapySettingsFiles.sameValues(fromFiles, live) {
-            try TherapySettingsFiles.write(live.renamed(activeName), to: fileStorage)
+            rewriteFiles(live.renamed(activeName))
         }
         if storesValues {
             info(.storage, "Imported legacy therapy settings from \(present.count) files")
         }
         return storesValues
+    }
+
+    /// Writes the settings files from the stored values. Returns false if they could not be written.
+    /// The files are only the copy an earlier version reads after a downgrade, the values in use are in Core Data.
+    /// So a failed write (e.g. disk full) is logged and does not stop the launch. The next launch writes them again.
+    @discardableResult private func rewriteFiles(_ settings: TrioTherapyProfile) -> Bool {
+        do {
+            try TherapySettingsFiles.write(settings, to: fileStorage)
+            return true
+        } catch {
+            warning(.storage, "Therapy settings files could not be written from the stored values", error: error)
+            return false
+        }
     }
 
     // MARK: - Recovery after a failed import
