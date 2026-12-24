@@ -152,7 +152,11 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                 newPumpEvent.isUploadedToHealth = false
                 newPumpEvent.isUploadedToTidepool = false
                 if let dose = event.dose {
-                    self.applyInsulinSnapshot(to: newPumpEvent, insulinType: dose.insulinType)
+                    let shouldDropInsulinType = dose.insulinType?.pumpAdministerable == false
+                    if shouldDropInsulinType {
+                        warning(.pump, "Pump reported an insulin type a pump cannot deliver. Dose stored without a type.")
+                    }
+                    self.applyInsulinSnapshot(to: newPumpEvent, insulinType: shouldDropInsulinType ? nil : dose.insulinType)
                 }
 
                 switch storedType {
@@ -342,6 +346,9 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             // an external dose is curved by its own type, not by the configured insulin
             if let curve = insulinType?.insulinCurve {
                 self.applyInsulinSnapshot(to: newPumpEvent, insulinType: insulinType, curve: curve)
+            } else if let insulinType {
+                // inhaled insulin has no subcutaneous model to snapshot: the type resolves its curve
+                newPumpEvent.insulinType = insulinType.identifier
             }
 
             // create bolus entry and specify relationship to pump event

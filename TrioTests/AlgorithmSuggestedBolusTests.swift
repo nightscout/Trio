@@ -44,11 +44,104 @@ import Testing
         for type in StateModel.externalInsulinTypes {
             #expect(StateModel.defaultExternalInsulinType(remembered: type.identifier, pump: nil) == type)
         }
+        #expect(StateModel.externalInsulinTypes.last == .afrezza)
     }
 
     @Test("A value stored as LoopKit's raw Int, or unknown text, is ignored") func legacyValue() {
         #expect(StateModel.defaultExternalInsulinType(remembered: "3", pump: nil) == nil)
         #expect(StateModel.defaultExternalInsulinType(remembered: "unknown", pump: .novolog) == .novolog)
+    }
+
+    @Test("Afrezza counts half its labelled dose, other insulins count in full") func countedInsulin() {
+        #expect(StateModel.countedInsulin(amount: 8, insulinType: .afrezza) == 8 * IobCalculation.Afrezza.potency)
+        #expect(StateModel.countedInsulin(amount: 8, insulinType: .afrezza) == 4)
+        #expect(StateModel.countedInsulin(amount: 8, insulinType: .fiasp) == 8)
+        #expect(StateModel.countedInsulin(amount: 8, insulinType: nil) == 8)
+    }
+
+    @Test("Dose resets when entering or leaving Afrezza") func doseReset() {
+        #expect(StateModel.amount(afterAfrezzaEntryChangedFrom: false, to: true, current: 3.3) == 4)
+        #expect(StateModel.amount(afterAfrezzaEntryChangedFrom: true, to: false, current: 12) == 0)
+        #expect(StateModel.amount(afterAfrezzaEntryChangedFrom: false, to: false, current: 3.3) == 3.3)
+        #expect(StateModel.amount(afterAfrezzaEntryChangedFrom: true, to: true, current: 12) == 12)
+    }
+
+    @Test("Only multiples of 4 U from 4 U are valid Afrezza doses") func validDose() {
+        for dose: Decimal in [4, 8, 12, 48, 52] { #expect(StateModel.isValidAfrezzaDose(dose)) }
+        for dose: Decimal in [0, 2, 3.3, 6, 13] { #expect(!StateModel.isValidAfrezzaDose(dose)) }
+    }
+
+    @Test("Above 48 U warns, 48 U does not, other insulins never") func largeDose() {
+        let state = StateModel()
+        state.externalInsulin = true
+        state.externalInsulinType = .afrezza
+        state.amount = 48
+        #expect(!state.shouldWarnAboutLargeAfrezzaDose)
+        state.amount = 52
+        #expect(state.shouldWarnAboutLargeAfrezzaDose)
+        state.externalInsulinType = .fiasp
+        #expect(!state.shouldWarnAboutLargeAfrezzaDose)
+    }
+
+    @Test("The external cap applies to the counted amount for Afrezza") func externalCap() {
+        let state = StateModel()
+        state.maxBolus = 10
+        state.externalInsulin = true
+        state.externalInsulinType = .afrezza
+        state.amount = 60
+        #expect(state.countedExternalAmount == 30)
+        #expect(!(state.countedExternalAmount > state.maxExternal))
+        state.amount = 64
+        #expect(state.countedExternalAmount > state.maxExternal)
+        state.externalInsulinType = .fiasp
+        state.amount = 64
+        #expect(state.countedExternalAmount == 64)
+    }
+
+    @Test("Afrezza entry needs External Insulin on and Afrezza selected") func isAfrezzaEntry() {
+        let state = StateModel()
+        state.externalInsulinType = .afrezza
+        #expect(!state.isAfrezzaEntry)
+        state.externalInsulin = true
+        #expect(state.isAfrezzaEntry)
+    }
+
+    @Test("The dose resets where the selection is set, not one render later") func resetOnSelection() {
+        let state = StateModel()
+        state.externalInsulinType = .fiasp
+        state.externalInsulin = true
+        state.amount = 3.3
+        state.externalInsulinType = .afrezza
+        #expect(state.amount == 4)
+        state.externalInsulinType = .humalog
+        #expect(state.amount == 0)
+        state.amount = 2
+        state.externalInsulinType = .fiasp
+        #expect(state.amount == 2)
+        state.externalInsulinType = .afrezza
+        state.externalInsulin = false
+        #expect(state.amount == 0)
+        state.amount = 5
+        state.externalInsulin = true
+        #expect(state.amount == 4)
+    }
+
+    /// The Recommendation row and its two toggles are hidden for an Afrezza entry; nothing they
+    /// feed may reach the dose that is logged or forecast.
+    @Test("Toggles left on before switching cannot change the Afrezza dose") func hiddenTogglesDoNotReachTheDose() {
+        let state = StateModel()
+        state.useSuperBolus = true
+        state.useFattyMealCorrectionFactor = true
+        state.insulinCalculated = 3.2
+        state.amount = 3.2
+        state.externalInsulin = true
+        state.externalInsulinType = .afrezza
+
+        #expect(state.amount == 4)
+        #expect(state.countedExternalAmount == 2)
+        state.useSuperBolus = false
+        state.insulinCalculated = 7.5
+        #expect(state.amount == 4, "Only the stepper writes an Afrezza dose")
     }
 
     @Test("Dose string: short form has no insulin name, full form has it") func doseString() {
