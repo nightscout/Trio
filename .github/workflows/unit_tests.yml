@@ -33,7 +33,10 @@ jobs:
       - name: Show Swift version
         run: swift --version
 
+      # The golden parity suite skips itself unless the process runs in the zone the goldens were recorded in.
       - name: Run algorithm tests
+        env:
+          TZ: Europe/Berlin
         run: time swift test --package-path AlgorithmPackage
 
       - name: Run glucose smoothing tests

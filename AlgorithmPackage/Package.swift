@@ -15,6 +15,10 @@ import PackageDescription
 // annotations on the generators and their input/output models cost
 // the app nothing; they exist for consumers of this package.
 //
+// That `public` surface carries no stability guarantee. It is not a
+// versioned API: declarations can change or disappear in any commit,
+// with no deprecation period, as the app's needs change.
+//
 // The module is named `OrefAlgorithm`, but the algorithm tests were
 // written for the app module and say `@testable import Trio`. Rather
 // than fork them, the test target passes `-module-alias
