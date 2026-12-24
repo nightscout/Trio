@@ -96,6 +96,34 @@ struct NightscoutUploadView: View {
                     Text("Requires Allow Uploading to Nightscout. Supported for Dexcom G6 and G7.")
                 }
             )
+
+            SettingInputSection(
+                decimalValue: $decimalPlaceholder,
+                booleanValue: $state.uploadMinuteGlucose,
+                shouldDisplayHint: $shouldDisplayHint,
+                selectedVerboseHint: Binding(
+                    get: { selectedVerboseHint },
+                    set: {
+                        selectedVerboseHint = $0.map { AnyView($0) }
+                        hintLabel = String(localized: "Upload 1-Minute Glucose")
+                        shouldDisplayHint = true
+                    }
+                ),
+                units: state.units,
+                type: .boolean,
+                label: String(localized: "Upload 1-Minute Glucose"),
+                miniHint: String(localized: "Enable uploading of the CGM readings in between Trio's 5-minute readings."),
+                verboseHint: VStack(alignment: .leading, spacing: 10) {
+                    Text("Default: OFF").bold()
+                    Text(
+                        "Your CGM measures every minute, but Trio uses about every fifth reading. This uploads the readings in between to Nightscout, marked as device Trio-LibreLoop-1min, so Nightscout shows a reading every minute. Trio's algorithm, alarms and statistics keep using the 5-minute readings."
+                    )
+                    Text(
+                        "Follower apps made for 5-minute readings may then show smaller deltas, and their alarms for fast drops may not fire."
+                    )
+                    Text("Requires Allow Uploading to Nightscout and Upload Glucose. Supported for FreeStyle Libre 3 and 3+.")
+                }
+            )
         }
         .listSectionSpacing(sectionSpacing)
         .sheet(isPresented: $shouldDisplayHint) {

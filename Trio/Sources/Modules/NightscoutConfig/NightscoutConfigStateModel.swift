@@ -25,6 +25,7 @@ extension NightscoutConfig {
         @Published var isDownloadEnabled = false // Allow downloads
         @Published var uploadGlucose = true // Upload Glucose
         @Published var uploadCGMSensorStates = false // Upload CGM Sensor States
+        @Published var uploadMinuteGlucose = false // Upload 1-Minute Glucose
         @Published var useLocalSource = false
         @Published var localPort: Decimal = 0
         @Published var units: GlucoseUnits = .mgdL
@@ -47,6 +48,7 @@ extension NightscoutConfig {
             subscribeSetting(\.localGlucosePort, on: $localPort.map(Int.init)) { localPort = Decimal($0) }
             subscribeSetting(\.uploadGlucose, on: $uploadGlucose, initial: { uploadGlucose = $0 })
             subscribeSetting(\.uploadCGMSensorStates, on: $uploadCGMSensorStates) { uploadCGMSensorStates = $0 }
+            subscribeSetting(\.uploadMinuteGlucose, on: $uploadMinuteGlucose) { uploadMinuteGlucose = $0 }
 
             isConnectedToNS = nightscoutAPI != nil
 

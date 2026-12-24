@@ -1028,6 +1028,12 @@ extension SettingsExport {
                 addSetting(
                     category: servicesCategory,
                     subcategory: nightscoutSubcategory,
+                    name: String(localized: "Upload 1-Minute Glucose"),
+                    value: trioSettings.uploadMinuteGlucose ? String(localized: "Enabled") : String(localized: "Disabled")
+                )
+                addSetting(
+                    category: servicesCategory,
+                    subcategory: nightscoutSubcategory,
                     name: String(localized: "Allow Fetching From Nightscout"),
                     value: trioSettings.isDownloadEnabled ? String(localized: "Enabled") : String(localized: "Disabled")
                 )

@@ -15,20 +15,30 @@ final class PluginSource: GlucoseSource {
     private let processQueue = DispatchQueue(label: "CGMPluginSource.processQueue")
     private let glucoseStorage: GlucoseStorage!
     private let deviceLogStore: DeviceLogStore
+    private let minuteGlucoseUploader: MinuteGlucoseUploader
     var glucoseManager: FetchGlucoseManager?
 
     let cgmDisplayState = CurrentValueSubject<CgmDisplayState?, Never>(nil)
     let cgmProgressHighlight = CurrentValueSubject<DeviceLifecycleProgress?, Never>(nil)
 
     var cgmManager: CGMManagerUI? {
-        didSet { publishCGMStatus() }
+        didSet {
+            publishCGMStatus()
+            minuteGlucoseUploader.attach(to: cgmManager)
+        }
     }
 
     var cgmHasValidSensorSession: Bool = false
 
-    init(glucoseStorage: GlucoseStorage, glucoseManager: FetchGlucoseManager, deviceLogStore: DeviceLogStore) {
+    init(
+        glucoseStorage: GlucoseStorage,
+        glucoseManager: FetchGlucoseManager,
+        deviceLogStore: DeviceLogStore,
+        minuteGlucoseUploader: MinuteGlucoseUploader
+    ) {
         self.glucoseStorage = glucoseStorage
         self.deviceLogStore = deviceLogStore
+        self.minuteGlucoseUploader = minuteGlucoseUploader
         self.glucoseManager = glucoseManager
 
         cgmManager = glucoseManager.cgmManager
@@ -36,6 +46,7 @@ final class PluginSource: GlucoseSource {
         cgmManager?.cgmManagerDelegate = self
         // didSet doesn't fire from the defining class's own init.
         publishCGMStatus()
+        minuteGlucoseUploader.attach(to: cgmManager)
     }
 
     /// Republishes the manager's lifecycle/highlight to the subjects.
