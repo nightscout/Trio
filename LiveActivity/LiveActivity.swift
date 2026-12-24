@@ -49,8 +49,6 @@ struct LiveActivity: Widget {
             .widgetURL(URL(string: "Trio://"))
             .keylineTint(glucoseColor)
             .contentMargins(.horizontal, 0, for: .minimal)
-            .contentMargins(.trailing, 0, for: .compactLeading)
-            .contentMargins(.leading, 0, for: .compactTrailing)
         }
 
         if #available(iOS 18.0, *) {
@@ -372,7 +370,6 @@ private extension LiveActivityAttributes.ContentState {
     }
 }
 
-@available(iOS 17.0, iOSApplicationExtension 17.0, *)
 #Preview("Simple", as: .content, using: LiveActivityAttributes.preview) {
     LiveActivity()
 } contentStates: {
@@ -384,7 +381,6 @@ private extension LiveActivityAttributes.ContentState {
     LiveActivityAttributes.ContentState.testExpired
 }
 
-@available(iOS 17.0, iOSApplicationExtension 17.0, *)
 #Preview("Detailed", as: .content, using: LiveActivityAttributes.preview) {
     LiveActivity()
 } contentStates: {

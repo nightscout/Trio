@@ -20,7 +20,13 @@ struct LiveActivityView: View {
     var body: some View {
         if isWatchOS, context.state.useDetailedViewWatchOS {
             VStack {
-                LiveActivityBGLabelWatchView(context: context, glucoseColor: glucoseColor)
+                HStack {
+                    LiveActivityBGLabelWatchView(context: context, glucoseColor: glucoseColor)
+                    Spacer()
+                    LiveActivityIOBLabelWatchView(context: context, additionalState: context.state.detailedViewState)
+                    Spacer()
+                    LiveActivityUpdatedLabelView(context: context, isDetailedLayout: true)
+                }
                 LiveActivityChartView(context: context, additionalState: context.state.detailedViewState)
                     .frame(maxWidth: UIScreen.main.bounds.width * 0.9)
             }
@@ -264,7 +270,9 @@ struct LiveActivityCompactLeadingView: View {
     var glucoseColor: Color
 
     var body: some View {
-        LiveActivityBGAndTrendView(context: context, size: .compact, glucoseColor: glucoseColor).padding(.leading, 4)
+        LiveActivityBGAndTrendView(context: context, size: .compact, glucoseColor: glucoseColor)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
     }
 }
 
@@ -274,6 +282,8 @@ struct LiveActivityCompactTrailingView: View {
 
     var body: some View {
         LiveActivityGlucoseDeltaLabelView(context: context, glucoseColor: glucoseColor).padding(.trailing, 4)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
     }
 }
 

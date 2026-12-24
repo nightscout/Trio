@@ -78,9 +78,7 @@ struct NotificationsView: BaseView {
             Section(
                 header: Text("Other Notifications"),
                 content: {
-                    if #available(iOS 16.2, *) {
-                        Text("Live Activity").navigationLink(to: .liveActivitySettings, from: self)
-                    }
+                    Text("Live Activity").navigationLink(to: .liveActivitySettings, from: self)
 
                     Text("Calendar Events").navigationLink(to: .calendarEventSettings, from: self)
                 }

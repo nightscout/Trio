@@ -27,50 +27,59 @@ struct ForecastChart: View {
     }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 8) {
             forecastChartLabels
-                .padding(.bottom, 8)
-
             forecastChart
         }
     }
 
     private var forecastChartLabels: some View {
-        // Check if this is a backdated entry by comparing with the default date using a tolerance
-        let isBackdated = abs(state.date.timeIntervalSince(state.defaultDate)) > 1.0
+        ViewThatFits(in: .horizontal) {
+            forecastChartPills(font: .subheadline)
+            forecastChartPills(font: .footnote)
+            forecastChartPills(font: .subheadline).dynamicTypeSize(.large)
+            forecastChartPills(font: .caption).dynamicTypeSize(.large)
+            forecastChartPills(font: .caption2).dynamicTypeSize(.small)
+        }
+    }
 
-        // When backdated, display no carbs as this label is only supposed to show current entered carbs
-        let displayedCarbs = isBackdated ? 0 : state.carbs
+    private func forecastChartPills(font: Font) -> some View {
+        let cobText = (Formatter.decimalFormatterWithTwoFractionDigits.string(
+            from: NSNumber(value: state.cob)
+        ) ?? "0") + String(localized: " g", comment: "gram of carbs")
 
         return HStack {
             HStack {
-                Image(systemName: "fork.knife")
-                Text("\(displayedCarbs.description) g")
-            }
-            .font(.footnote)
-            .foregroundStyle(.orange)
-            .padding(8)
-            .background {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.orange.opacity(0.2))
-            }
-
-            Spacer()
-
-            HStack {
                 Image(systemName: "syringe.fill")
-                Text(
-                    "\(Formatter.bolusFormatter.string(from: state.amount as NSNumber) ?? state.amount.description) "
-                ) + Text(String(localized: "U", comment: "Insulin unit"))
+                Text(state.iob.formattedIOB() + String(localized: " U", comment: "Insulin unit"))
             }
-
-            .font(.footnote)
+            .font(font)
             .foregroundStyle(.blue)
             .padding(8)
             .background {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.blue.opacity(0.2))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Insulin on board"))
+            .accessibilityValue(Text(state.iob.formattedIOB() + " " + UnitSpelling.spoken("U")))
+
+            Spacer()
+
+            HStack {
+                Image(systemName: "fork.knife")
+                Text(cobText)
+            }
+            .font(font)
+            .foregroundStyle(.orange)
+            .padding(8)
+            .background {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color.orange.opacity(0.2))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Carbs on board"))
+            .accessibilityValue(Text(cobText))
 
             Spacer()
 
@@ -78,39 +87,36 @@ struct ForecastChart: View {
                 Image(systemName: "arrow.right.circle")
 
                 if let simulatedDetermination = state.simulatedDetermination, let eventualBG = simulatedDetermination.eventualBG {
-                    eventualGlucoseBadge(for: eventualBG)
+                    eventualGlucoseBadge(for: eventualBG, font: font)
                 } else if let lastDetermination = state.determination.first, let eventualBG = lastDetermination.eventualBG {
-                    eventualGlucoseBadge(for: Int(truncating: eventualBG))
+                    eventualGlucoseBadge(for: Int(truncating: eventualBG), font: font)
                 } else {
-                    Text("---")
-                        .font(.footnote)
+                    (Text("---") + Text(" \(state.units.rawValue)").foregroundColor(.secondary))
+                        .font(font)
                         .foregroundStyle(.primary)
-                    Text("\(state.units.rawValue)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                 }
             }
-            .font(.footnote)
+            .font(font)
             .foregroundStyle(.primary)
             .padding(8)
             .background {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.primary.opacity(0.2))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Eventual glucose"))
+            .accessibilityValue(Text(
+                eventualBG.map { $0.formatted(for: state.units) + " " + state.units.spokenValue }
+                    ?? String(localized: "Unavailable")
+            ))
         }
     }
 
-    @ViewBuilder private func eventualGlucoseBadge(for eventualBG: Int) -> some View {
-        HStack {
-            Text(
-                state.units == .mgdL ? Decimal(eventualBG).description : eventualBG.formattedAsMmolL
-            )
-            .font(.footnote)
+    @ViewBuilder private func eventualGlucoseBadge(for eventualBG: Int, font: Font) -> some View {
+        // one Text: an HStack would add its default spacing between value and unit
+        (Text(eventualBG.formatted(for: state.units)) + Text(" \(state.units.rawValue)").foregroundColor(.secondary))
+            .font(font)
             .foregroundStyle(.primary)
-            Text("\(state.units.rawValue)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
     }
 
     private var maxGlucoseMgDl: Decimal {
@@ -130,6 +136,11 @@ struct ForecastChart: View {
             }
 
             if let selectedGlucose {
+                // in the display unit, or in mmol/L the dots land above the chart
+                let selectedValue = state.units == .mgdL
+                    ? Decimal(selectedGlucose.glucose)
+                    : Decimal(selectedGlucose.glucose).asMmolL
+
                 RuleMark(x: .value("Selection", selectedGlucose.date ?? Date.now, unit: .minute))
                     .foregroundStyle(Color.tabBar)
                     .lineStyle(.init(lineWidth: 2))
@@ -142,7 +153,7 @@ struct ForecastChart: View {
 
                 PointMark(
                     x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    y: .value("Value", selectedValue)
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 15, height: 15))
@@ -157,7 +168,7 @@ struct ForecastChart: View {
 
                 PointMark(
                     x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    y: .value("Value", selectedValue)
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 6, height: 6))
@@ -202,20 +213,26 @@ struct ForecastChart: View {
         .accessibilityLabel(Text(forecastChartAccessibilityLabel))
     }
 
+    private var eventualBG: Int? {
+        state.simulatedDetermination?.eventualBG ?? state.determination.first?.eventualBG.map { Int(truncating: $0) }
+    }
+
     /// Spoken summary: latest glucose and the forecast eventual glucose.
     private var forecastChartAccessibilityLabel: String {
         let unitLabel = state.units == .mgdL ? String(localized: "mg/dL") : String(localized: "mmol/L")
         func format(_ value: Int) -> String {
-            state.units == .mgdL ? Decimal(value).description : Decimal(value).formattedAsMmolL
+            value.formatted(for: state.units)
         }
         var parts = [String(localized: "Glucose and forecast chart", comment: "Accessibility: chart summary")]
         if let latest = state.latestGlucose {
             parts.append(String(localized: "latest", comment: "Accessibility") + " \(format(Int(latest.glucose))) \(unitLabel)")
         }
-        let eventual: Int? = state.simulatedDetermination?.eventualBG
-            ?? state.determination.first?.eventualBG.map { Int(truncating: $0) }
-        if let eventual {
-            parts.append(String(localized: "forecast eventually", comment: "Accessibility") + " \(format(eventual)) \(unitLabel)")
+        if let eventualBG {
+            parts
+                .append(
+                    String(localized: "forecast eventually", comment: "Accessibility") +
+                        " \(format(eventualBG)) \(unitLabel)"
+                )
         }
         return parts.joined(separator: ", ")
     }
@@ -225,7 +242,7 @@ struct ForecastChart: View {
             VStack(alignment: .leading) {
                 HStack {
                     Image(systemName: "clock")
-                    Text(selectedGlucose?.date?.formatted(.dateTime.hour().minute(.twoDigits)) ?? "")
+                    Text(selectedGlucose?.date?.formatted(.timeOfDay) ?? "")
                         .font(.footnote).bold()
                 }.font(.footnote).padding(.bottom, 5)
 
@@ -242,20 +259,17 @@ struct ForecastChart: View {
                     glucoseColorScheme: state.glucoseColorScheme
                 )
                 HStack {
-                    Text("CGM: ") + Text(state.units == .mgdL ? Decimal(sgv).description : Decimal(sgv).formattedAsMmolL)
+                    Text("CGM: ") + Text(Decimal(sgv).formatted(for: state.units))
                         .bold()
-                        + Text(" \(state.units.rawValue)")
+                        + Text(" " + state.units.rawValue)
                 }.foregroundStyle(
                     Color(glucoseColor)
                 ).font(.footnote)
 
                 if state.isSmoothingEnabled, let smoothedGlucose = selectedGlucose?.smoothedGlucose {
-                    let smoothedGlucoseToDisplay: Decimal = state.units == .mgdL
-                        ? smoothedGlucose.decimalValue
-                        : smoothedGlucose.decimalValue.asMmolL
                     HStack {
                         Image(systemName: "sparkles")
-                        Text(smoothedGlucoseToDisplay.description) + Text(" \(state.units.rawValue)")
+                        Text(smoothedGlucose.decimalValue.formatted(withUnits: state.units))
                     }.font(.footnote)
                 }
             }
@@ -273,7 +287,8 @@ struct ForecastChart: View {
     }
 
     private func drawGlucose() -> some ChartContent {
-        ForEach(state.glucoseFromPersistence) { item in
+        // Readings older than the x-axis window would otherwise draw past the plot's left edge, over the card.
+        ForEach(state.glucoseFromPersistence.filter { ($0.date ?? .distantPast) >= startMarker }) { item in
             let glucoseToDisplay = state.units == .mgdL ? Decimal(item.glucose) : Decimal(item.glucose).asMmolL
             let targetGlucose = (state.determination.first?.currentTarget ?? state.currentBGTarget as NSDecimalNumber) as Decimal
 
@@ -331,66 +346,96 @@ struct ForecastChart: View {
     }
 
     private func drawForecastsCone() -> some ChartContent {
-        // Draw AreaMark for the forecast bounds
-        ForEach(0 ..< max(state.minForecast.count, state.maxForecast.count), id: \.self) { index in
-            if index < state.minForecast.count, index < state.maxForecast.count {
-                let yMinMaxDelta = Decimal(state.minForecast[index] - state.maxForecast[index])
-                let xValue = timeForIndex(Int32(index))
+        let top = NSDecimalNumber(decimal: maxGlucoseMgDl).intValue
+        let count = min(state.minForecast.count, state.maxForecast.count)
 
-                // if distance between respective min and max is 0, provide a default range
-                if yMinMaxDelta == 0 {
-                    let yMinValue = state.units == .mgdL ? Decimal(state.minForecast[index] - 1) :
-                        Decimal(state.minForecast[index] - 1)
-                        .asMmolL
-                    let yMaxValue = state.units == .mgdL ? Decimal(state.minForecast[index] + 1) :
-                        Decimal(state.minForecast[index] + 1)
-                        .asMmolL
+        return ForEach(0 ..< count, id: \.self) { index in
+            // capped at the chart's top, so the cone can't reach over the pills
+            let lower = min(state.minForecast[index], top)
+            let upper = min(state.maxForecast[index], top)
+            // a band of 2 mg/dL where min and max agree, so the cone stays visible
+            let yMin = Decimal(lower == upper ? lower - 1 : lower)
+            let yMax = Decimal(lower == upper ? min(upper + 1, top) : upper)
+            let xValue = timeForIndex(Int32(index))
 
-                    AreaMark(
-                        x: .value("Time", xValue <= endMarker ? xValue : endMarker),
-                        yStart: .value("Min Value", state.units == .mgdL ? yMinValue : yMinValue.asMmolL),
-                        yEnd: .value("Max Value", state.units == .mgdL ? yMaxValue : yMaxValue.asMmolL)
+            AreaMark(
+                x: .value("Time", xValue <= endMarker ? xValue : endMarker),
+                yStart: .value("Min Value", state.units == .mgdL ? yMin : yMin.asMmolL),
+                yEnd: .value("Max Value", state.units == .mgdL ? yMax : yMax.asMmolL)
+            )
+            .foregroundStyle(Color.blue.opacity(0.5))
+            // monotone rather than catmullRom: no overshoot past the capped top
+            .interpolationMethod(.monotone)
+        }
+    }
+
+    private struct ForecastPoint: Identifiable {
+        let id: String
+        let type: String
+        let series: String
+        let date: Date
+        let value: Decimal
+    }
+
+    /// The first 3 hours of each forecast, cut at the chart's top: a line that leaves the chart ends
+    /// exactly at the edge and, if it comes back, starts again there as a new series.
+    private var forecastPoints: [ForecastPoint] {
+        let predictions = state.predictionsForChart
+        let top = NSDecimalNumber(decimal: maxGlucoseMgDl).doubleValue
+        let now = Date()
+        let forecasts = [
+            ("iob", predictions?.iob),
+            ("zt", predictions?.zt),
+            ("cob", predictions?.cob),
+            ("uam", predictions?.uam)
+        ]
+
+        return forecasts.flatMap { forecast -> [ForecastPoint] in
+            let (type, forecastValues) = forecast
+            let values = (forecastValues ?? []).prefix(36).map { Double($0) }
+            var runs: [[(step: Double, value: Double)]] = []
+            var run: [(step: Double, value: Double)] = []
+
+            for (index, value) in values.enumerated() {
+                let previous = index > 0 ? values[index - 1] : nil
+                if value <= top {
+                    if let previous, previous > top, value < top {
+                        run.append((Double(index - 1) + (previous - top) / (previous - value), top))
+                    }
+                    run.append((Double(index), value))
+                } else if let previous, previous <= top {
+                    if previous < top {
+                        run.append((Double(index - 1) + (top - previous) / (value - previous), top))
+                    }
+                    runs.append(run)
+                    run = []
+                }
+            }
+            if !run.isEmpty { runs.append(run) }
+
+            return runs.enumerated().flatMap { runIndex, points in
+                points.enumerated().map { pointIndex, point in
+                    let mgdl = Decimal(point.value)
+                    return ForecastPoint(
+                        id: "\(type)-\(runIndex)-\(pointIndex)",
+                        type: type,
+                        series: "\(type)-\(runIndex)",
+                        date: now.addingTimeInterval(point.step * 300),
+                        value: state.units == .mgdL ? mgdl : mgdl.asMmolL
                     )
-                    .foregroundStyle(Color.blue.opacity(0.5))
-                    .interpolationMethod(.catmullRom)
-
-                } else {
-                    let yMinValue = Decimal(state.minForecast[index]) <= 300 ? Decimal(state.minForecast[index]) : Decimal(300)
-                    let yMaxValue = Decimal(state.maxForecast[index]) <= 300 ? Decimal(state.maxForecast[index]) : Decimal(300)
-
-                    AreaMark(
-                        x: .value("Time", timeForIndex(Int32(index)) <= endMarker ? timeForIndex(Int32(index)) : endMarker),
-                        yStart: .value("Min Value", state.units == .mgdL ? yMinValue : yMinValue.asMmolL),
-                        yEnd: .value("Max Value", state.units == .mgdL ? yMaxValue : yMaxValue.asMmolL)
-                    )
-                    .foregroundStyle(Color.blue.opacity(0.5))
-                    .interpolationMethod(.catmullRom)
                 }
             }
         }
     }
 
     private func drawForecastLines() -> some ChartContent {
-        let predictions = state.predictionsForChart
-
-        // Prepare the prediction data with only the first 36 values, i.e. 3 hours in the future
-        let predictionData = [
-            ("iob", predictions?.iob?.prefix(36)),
-            ("zt", predictions?.zt?.prefix(36)),
-            ("cob", predictions?.cob?.prefix(36)),
-            ("uam", predictions?.uam?.prefix(36))
-        ]
-
-        return ForEach(predictionData, id: \.0) { name, values in
-            if let values = values {
-                ForEach(values.indices, id: \.self) { index in
-                    LineMark(
-                        x: .value("Time", timeForIndex(Int32(index))),
-                        y: .value("Value", state.units == .mgdL ? Decimal(values[index]) : Decimal(values[index]).asMmolL)
-                    )
-                    .foregroundStyle(by: .value("Prediction Type", name))
-                }
-            }
+        ForEach(forecastPoints) { point in
+            LineMark(
+                x: .value("Time", point.date),
+                y: .value("Value", point.value),
+                series: .value("Series", point.series)
+            )
+            .foregroundStyle(by: .value("Prediction Type", point.type))
         }
     }
 
@@ -408,7 +453,7 @@ struct ForecastChart: View {
         AxisMarks(values: .stride(by: .hour, count: 2)) { _ in
             AxisGridLine(stroke: .init(lineWidth: 0.5, dash: [2, 3]))
             AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow)), anchor: .top)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(Color.secondary)
         }
     }
@@ -416,8 +461,9 @@ struct ForecastChart: View {
     private var forecastChartYAxis: some AxisContent {
         AxisMarks(position: .trailing) { _ in
             AxisGridLine(stroke: .init(lineWidth: 0.5, dash: [2, 3]))
-            AxisTick(length: 3, stroke: .init(lineWidth: 3)).foregroundStyle(Color.secondary)
-            AxisValueLabel().font(.caption2).foregroundStyle(Color.secondary)
+            // clear tick keeps the labels' distance without drawing a square
+            AxisTick(length: 3, stroke: .init(lineWidth: 3)).foregroundStyle(Color.clear)
+            AxisValueLabel().font(.caption).foregroundStyle(Color.secondary)
         }
     }
 }

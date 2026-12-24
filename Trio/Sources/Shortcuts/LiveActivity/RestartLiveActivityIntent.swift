@@ -4,7 +4,7 @@ import Foundation
 /// App Intent used to restart the live activity via Apple Shortcuts automation.
 /// When invoked, this intent instantiates a RestartLiveActivityIntentRequest, which has its
 /// dependencies injected via Swinject, and calls the restart functionality.
-@available(iOS 16.2, *) struct RestartLiveActivityIntent: LiveActivityIntent {
+struct RestartLiveActivityIntent: LiveActivityIntent {
     /// Title of the action in the Shortcuts app.
     static var title = LocalizedStringResource("Restart Live Activity")
 
@@ -22,7 +22,7 @@ import Foundation
         do {
             try await request.performRestart()
         } catch {
-            debug(.default, "Error restarting Live Activity: \(error)")
+            warning(.liveActivity, "Restarting Live Activity from shortcut failed", error: error)
         }
         return .result(value: String(localized: "Trio Live Activity restarted successfully."))
     }

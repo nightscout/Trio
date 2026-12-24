@@ -7,6 +7,9 @@ import Swinject
 extension Stat {
     @Observable final class StateModel: BaseStateModel<Provider> {
         @ObservationIgnored @Injected() var settings: SettingsManager!
+        @ObservationIgnored @Injected() var apsManager: APSManager!
+        @ObservationIgnored @Injected() var fetchGlucoseManager: FetchGlucoseManager!
+        @ObservationIgnored @Injected() var storage: FileStorage!
         var highLimit: Decimal = 180
         var lowLimit: Decimal = 70
         var eA1cDisplayUnit: EstimatedA1cDisplayUnit = .percent
@@ -35,13 +38,10 @@ extension Stat {
         var hourlyBolusStats: [BolusStats] = []
         var dailyBolusStats: [BolusStats] = []
         var bolusAveragesCache: [Date: (manual: Double, smb: Double, external: Double)] = [:]
-        var bolusTotalsCache: [(Date, total: Double)] = []
 
         // Cache for Glucose Daily Stats
         var dailyGlucosePercentileStats: [GlucoseDailyPercentileStats] = []
-        var glucosePercentileCache: [Date: GlucoseDailyPercentileStats] = [:]
         var dailyGlucoseDistributionStats: [GlucoseDailyDistributionStats] = []
-        var glucoseDistributionCache: [Date: GlucoseDailyDistributionStats] = [:]
         var glucoseReadings: [GlucoseStored] = []
 
         // Selected Duration for Glucose Stats
@@ -138,7 +138,7 @@ extension Stat {
             }
         }
 
-        private func fetchGlucose(for interval: StatsTimeIntervalWithToday) async -> [NSManagedObjectID] {
+        func fetchGlucose(for interval: StatsTimeIntervalWithToday) async -> [NSManagedObjectID] {
             do {
                 let context = CoreDataStack.shared.newTaskContext()
                 context.name = "StatStateModel.fetchGlucose"
@@ -150,6 +150,8 @@ extension Stat {
                     predicate = NSPredicate.glucoseForStatsDay
                 case .week:
                     predicate = NSPredicate.glucoseForStatsWeek
+                case .twoWeeks:
+                    predicate = NSPredicate.glucoseForStatsTwoWeeks
                 case .today:
                     predicate = NSPredicate.glucoseForStatsToday
                 case .month:
@@ -175,7 +177,7 @@ extension Stat {
                     return fetchedResults.compactMap { $0["objectID"] as? NSManagedObjectID }
                 }
             } catch {
-                debug(.default, "\(DebuggingIdentifiers.failed) Error fetching glucose for stats: \(error)")
+                warning(.ui, "Fetching glucose for statistics failed", error: error)
                 return []
             }
         }
@@ -187,9 +189,7 @@ extension Stat {
                 }
                 glucoseFromPersistence = glucoseObjects
             } catch {
-                debugPrint(
-                    "Home State: \(#function) \(DebuggingIdentifiers.failed) error while updating the glucose array: \(error)"
-                )
+                warning(.ui, "Loading glucose for statistics failed", error: error)
             }
         }
 
@@ -200,9 +200,7 @@ extension Stat {
                 }
                 glucoseReadings = glucoseObjects
             } catch {
-                debugPrint(
-                    "Home State: \(#function) \(DebuggingIdentifiers.failed) error while updating the all glucose array: \(error.localizedDescription)"
-                )
+                warning(.ui, "Loading all glucose readings for statistics failed", error: error)
             }
         }
     }
@@ -321,6 +319,7 @@ extension Stat.StateModel {
         case day = "D"
         /// Week view
         case week = "W"
+        case twoWeeks = "2 W"
         /// Month view
         case month = "M"
         /// Three month view
@@ -346,6 +345,8 @@ extension Stat.StateModel {
                 return String(localized: "D", comment: "Abbreviation for day")
             case .week:
                 return String(localized: "W", comment: "Abbreviation for week")
+            case .twoWeeks:
+                return String(localized: "2 W", comment: "Abbreviation for two weeks")
             case .month:
                 return String(localized: "M", comment: "Abbreviation for month")
             case .total:
@@ -355,11 +356,12 @@ extension Stat.StateModel {
     }
 
     /// Defines the available time periods for duration-based statistics
-    enum StatsTimeInterval: String, CaseIterable, Identifiable {
+    enum StatsTimeInterval: String, CaseIterable, Identifiable, Codable {
         /// Single day interval
         case day = "D"
         /// Week interval
         case week = "W"
+        case twoWeeks = "2 W"
         /// Month interval
         case month = "M"
         /// Three month interval
@@ -384,6 +386,8 @@ extension Stat.StateModel {
                 return String(localized: "D", comment: "Abbreviation for day")
             case .week:
                 return String(localized: "W", comment: "Abbreviation for week")
+            case .twoWeeks:
+                return String(localized: "2 W", comment: "Abbreviation for two weeks")
             case .month:
                 return String(localized: "M", comment: "Abbreviation for month")
             case .total:

@@ -16,54 +16,31 @@ struct GlucoseDailyDistributionChart: View {
     @State private var selectedDate: Date?
     @State private var updateTimer = Stat.UpdateTimer()
     @State private var visibleGlucose: [GlucoseStored] = []
+    // Set together with the stats, so the label never runs ahead of the numbers while scrolling
+    @State private var window: Range<Date> = .now ..< .now
 
     // State model for accessing the shared data
     let state: Stat.StateModel
 
-    // Computes the visible date range based on the current scroll position
-    @State private var visibleDateRange: (start: Date, end: Date) = (Date(), Date())
-
-    // Gets daily distribution stats for the visible date range
-    private var visibleDailyStats: [GlucoseDailyDistributionStats] {
-        let calendar = Calendar.current
-        return state.dailyGlucoseDistributionStats.filter { stat in
-            let statDate = calendar.startOfDay(for: stat.date)
-            return statDate >= calendar.startOfDay(for: visibleDateRange.start) &&
-                statDate <= calendar.startOfDay(for: visibleDateRange.end)
-        }
-    }
-
-    private func calculateVisibleDateRange() {
-        visibleDateRange = StatChartUtils.visibleDateRange(from: scrollPosition, for: selectedInterval)
-    }
-
-    // Gets selected day stats
-    private var selectedDateStats: GlucoseDailyDistributionStats? {
-        guard let selectedDate = selectedDate else { return nil }
-        let calendar = Calendar.current
-        let startOfSelectedDate = calendar.startOfDay(for: selectedDate)
-        return state.glucoseDistributionCache[startOfSelectedDate]
+    private var selectedBucket: Range<Date>? {
+        selectedDate.map { selectedInterval.bucket(containing: $0) }
     }
 
     private func calculateVisibleGlucose() {
-        let calendar = Calendar.current
+        let window = selectedInterval.window(at: scrollPosition)
+        self.window = window
         visibleGlucose = glucose.filter { reading in
             guard let date = reading.date else { return false }
-            return date >= calendar.startOfDay(for: visibleDateRange.start) &&
-                date <= calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: visibleDateRange.end))!
+            return window.contains(date)
         }
     }
 
     // Compute selected day glucose readings
     private var selectedDateGlucose: [GlucoseStored] {
-        guard let selectedDate = selectedDate else { return [] }
-        let calendar = Calendar.current
-        let dayStart = calendar.startOfDay(for: selectedDate)
-        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
-
+        guard let selectedBucket else { return [] }
         return glucose.filter { reading in
             guard let date = reading.date else { return false }
-            return date >= dayStart && date < dayEnd
+            return selectedBucket.contains(date)
         }
     }
 
@@ -78,11 +55,7 @@ struct GlucoseDailyDistributionChart: View {
                 .frame(height: 200)
 
             // Date label with transition
-            Text(selectedDate.map { formattedDate(for: $0) } ?? StatChartUtils.formatVisibleDateRange(
-                from: visibleDateRange.start,
-                to: visibleDateRange.end,
-                for: selectedInterval
-            ))
+            Text(selectedInterval.label(for: selectedBucket ?? window))
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, 8)
@@ -108,29 +81,17 @@ struct GlucoseDailyDistributionChart: View {
             )
             .animation(.easeInOut, value: selectedDate)
         }
-        .onAppear {
-            scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
-            calculateVisibleDateRange()
-            calculateVisibleGlucose()
-        }
         .onChange(of: scrollPosition) {
             updateTimer.scheduleUpdate {
-                calculateVisibleDateRange()
                 calculateVisibleGlucose()
             }
         }
-        .onChange(of: selectedInterval) { _, _ in
+        .onChange(of: selectedInterval, initial: true) {
             selectedDate = nil
             isDaySelected = false
-            scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
+            scrollPosition = selectedInterval.latestWindow().lowerBound
+            calculateVisibleGlucose()
         }
-    }
-
-    /// Formatted date string for display
-    private func formattedDate(for date: Date) -> String {
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "EEEE, MMMM d, yyyy"
-        return dateFormatter.string(from: date)
     }
 
     /// The main chart visualization showing glucose distribution by day
@@ -160,53 +121,34 @@ struct GlucoseDailyDistributionChart: View {
             }
         }
         .chartYScale(domain: 0 ... 100)
-        .chartXAxis {
-            StatChartUtils.dateAxisMarks(for: selectedInterval)
-        }
         .chartYAxis {
             AxisMarks(position: .trailing, values: [4, 25, 50, 75, 100]) { value in
                 if let percentage = value.as(Double.self) {
                     AxisValueLabel {
-                        Text((percentage / 100).formatted(.percent.precision(.fractionLength(0))))
+                        Text((percentage / 100).formatted(.wholePercent))
                             .font(.footnote)
                     }
                     AxisGridLine()
                 }
             }
         }
-        .chartScrollableAxes(.horizontal)
-        .chartScrollPosition(x: $scrollPosition.animation(.easeInOut))
-        .chartScrollTargetBehavior(
-            .valueAligned(
-                matching: DateComponents(hour: 0),
-                majorAlignment: .matching(
-                    StatChartUtils.alignmentComponents(for: selectedInterval)
-                )
-            )
+        .statsScrolling(
+            selectedInterval,
+            position: $scrollPosition.animation(.easeInOut),
+            from: state.dailyGlucoseDistributionStats.first?.date
         )
-        .chartXVisibleDomain(length: StatChartUtils.visibleDomainLength(for: selectedInterval))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Daily glucose distribution chart"))
     }
 
     /// Formats a short string with the glucose values of the requested range.
     private func legend(_ rangeName: String) -> String {
-        switch rangeName {
-        case "veryLow":
-            return "<\(Decimal(54).formatted(for: units))"
-        case "low":
-            return "\(Decimal(54).formatted(for: units))-\(Decimal(timeInRangeType.bottomThreshold - 1).formatted(for: units))"
-        case "inSmallRange":
-            return "\(Decimal(timeInRangeType.bottomThreshold).formatted(for: units))-\(Decimal(timeInRangeType.topThreshold).formatted(for: units))"
-        case "inRange":
-            return "\(Decimal(timeInRangeType.topThreshold + 1).formatted(for: units))-\(highLimit.formatted(for: units))"
-        case "high":
-            return "\((highLimit + 1).formatted(for: units))-\(Decimal(250).formatted(for: units))"
-        case "veryHigh":
-            return ">\(Decimal(250).formatted(for: units))"
-        default:
-            return "error"
-        }
+        StatChartUtils.glucoseDistributionRangeLabel(
+            rangeName,
+            highLimit: highLimit,
+            units: units,
+            timeInRangeType: timeInRangeType
+        )
     }
 
     /// Creates a bar mark for the requested date and range
@@ -216,6 +158,6 @@ struct GlucoseDailyDistributionChart: View {
             y: .value("Percentage", y)
         )
         .foregroundStyle(by: .value("Range", legend(rangeName)))
-        .opacity(selectedDate == nil || Calendar.current.isDate(selectedDate!, inSameDayAs: x.date) ? 1 : 0.3)
+        .opacity(StatChartUtils.opacity(for: x.date, selected: selectedBucket))
     }
 }
