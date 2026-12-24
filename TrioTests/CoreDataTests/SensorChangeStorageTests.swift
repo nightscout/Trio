@@ -152,6 +152,8 @@ import Testing
                 legacyFile: file,
                 legacyUploadedFile: uploadedFile
             )
+            #expect(fileStorage.retrieveRaw(file) != nil)
+            await migrated.migrateLegacyFile()
             migrated.storeSensorChanges(from: [reading(sensor: "sensor 1", start: starts[1])])
 
             let rows = await storedRows()

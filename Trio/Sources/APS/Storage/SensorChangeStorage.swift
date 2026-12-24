@@ -3,6 +3,8 @@ import Foundation
 import Swinject
 
 protocol SensorChangeStorage {
+    /// Moves the sensor changes of the legacy JSON file into Core Data. Call once the persistent stores are loaded.
+    func migrateLegacyFile() async // FIXME: this can be removed in later releases
     /// Stores the sensor session starts found in the readings, once per session.
     func storeSensorChanges(from glucose: [BloodGlucose])
     /// Sensor changes from the last 30 days that Nightscout has not accepted yet, oldest first.
@@ -38,7 +40,6 @@ final class BaseSensorChangeStorage: SensorChangeStorage, Injectable {
         self.legacyFile = legacyFile
         self.legacyUploadedFile = legacyUploadedFile
         injectServices(resolver)
-        migrateLegacyFile()
     }
 
     func storeSensorChanges(from glucose: [BloodGlucose]) {
@@ -142,10 +143,10 @@ final class BaseSensorChangeStorage: SensorChangeStorage, Injectable {
         return notes
     }
 
-    private func migrateLegacyFile() { // FIXME: this can be removed in later releases
+    func migrateLegacyFile() async {
         guard let legacy = fileStorage.retrieve(legacyFile, as: [NightscoutTreatment].self) else { return }
 
-        context.perform { [self] in
+        await context.perform { [self] in
             do {
                 let migrated = try insert(legacy.compactMap { treatment in
                     treatment.createdAt.map { (date: $0, notes: treatment.notes) }

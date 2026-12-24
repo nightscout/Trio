@@ -265,6 +265,8 @@ extension Notification.Name {
             warning(.storage, "Importing legacy determinations failed", error: error)
         }
 
+        await resolver.resolve(SensorChangeStorage.self)!.migrateLegacyFile()
+
         initState.migrationErrors = importErrors
         initState.migrationFailed = importErrors.isNotEmpty
     }
