@@ -77,6 +77,32 @@ final class SpyAlertManager: TrioAlertManager {
         return spy
     }
 
+    @Test("While the loop is blocked at launch, the full ladder is armed from now without a loop") func armsLadderWhileBlocked() {
+        let subject = PassthroughSubject<Date, Never>()
+        let spy = SpyAlertManager()
+        let monitor = NotLoopingMonitor(loopDates: subject.eraseToAnyPublisher(), trioAlertManager: spy)
+        #expect(spy.issuedAlerts.isEmpty)
+
+        monitor.armWhileLoopIsBlocked()
+
+        #expect(spy.issuedAlerts.count == 6)
+        for (index, minutes) in [20, 40, 60, 80, 100].enumerated() {
+            let warning = spy.issuedAlerts.first { $0.identifier == warningID(index + 1) }
+            #expect(warning?.interruptionLevel == .timeSensitive)
+            if let warning { expectDelay(warning.trigger, minutes) }
+        }
+        if let critical = spy.issuedAlerts.first(where: { $0.identifier == criticalID }) {
+            expectDelay(critical.trigger, 120)
+        } else {
+            Issue.record("expected a critical escalation alert")
+        }
+
+        // The first successful loop retracts the alarms and arms them again
+        subject.send(Date())
+        #expect(spy.retractedIdentifiers.contains(criticalID))
+        #expect(spy.issuedAlerts.count == 12)
+    }
+
     @Test("A loop success arms five warnings and one critical") func armsFullLadder() {
         let spy = armLadder()
         #expect(spy.issuedAlerts.count == 6)

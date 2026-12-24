@@ -1119,6 +1119,18 @@
     "The pump cannot be set up because your therapy settings could not be read. Check your therapy settings and try again." : {
 
     },
+    "Open Trio to review and confirm your therapy settings. No automated insulin delivery takes place until you do." : {
+
+    },
+    "Trio could not take over your therapy settings from the previous version. Open Trio to set them up. No automated insulin delivery takes place until you do." : {
+
+    },
+    "Trio Is Not Looping" : {
+
+    },
+    "Therapy Settings Not Confirmed" : {
+
+    },
     "A therapy profile with this name already exists." : {
 
     },

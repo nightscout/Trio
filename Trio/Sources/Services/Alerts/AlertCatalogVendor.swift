@@ -56,6 +56,7 @@ extension Alert {
         case profileSwitched
         case scheduledProfileSwitchNotDone
         case profilesNotActivatable
+        case therapySettingsNotConfirmed
         /// Plugin-unique alarm that doesn't merge with anything else.
         case unspecified
 
@@ -101,6 +102,7 @@ extension Alert {
             case .profileSwitched: return String(localized: "Profile Switched")
             case .scheduledProfileSwitchNotDone: return String(localized: "Scheduled Switch Not Done")
             case .profilesNotActivatable: return String(localized: "Profiles Need Attention")
+            case .therapySettingsNotConfirmed: return String(localized: "Therapy Settings Not Confirmed")
             case .unspecified: return ""
             }
         }

@@ -1,4 +1,5 @@
 import Foundation
+import LoopKit
 import Testing
 @testable import Trio
 
@@ -669,6 +670,64 @@ import Testing
         #expect(context.manager.isBlockedByLegacyImport)
         #expect(existingFiles(context) == settingsFiles)
         #expect(try await context.profileStorage.fetchProfiles() == .empty)
+    }
+
+    // MARK: - Alert while the import blocks the profiles
+
+    private func blockedAlerts(_ context: TherapyProfileTestContext) -> [Alert] {
+        context.recorder.alerts.issuedAlerts.filter { $0.identifier.alertIdentifier == "legacyImport.blocked" }
+    }
+
+    private func isImmediate(_ trigger: Alert.Trigger) -> Bool {
+        if case .immediate = trigger { return true } else { return false }
+    }
+
+    @Test(
+        "While the values wait for confirmation the user is told at once, and confirming takes the alert back"
+    ) func alertWhileUnconfirmed() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+
+        context.manager.alertIfBlockedByLegacyImport()
+
+        let alert = try #require(blockedAlerts(context).last)
+        #expect(blockedAlerts(context).count == 1)
+        #expect(alert.identifier.managerIdentifier == "trio.therapyProfiles")
+        #expect(isImmediate(alert.trigger))
+        #expect(alert.interruptionLevel == .timeSensitive)
+        // No foreground content, the confirmation screen is shown instead
+        #expect(alert.foregroundContent == nil)
+        #expect(!alert.backgroundContent.body.isEmpty)
+
+        try await context.manager.recoverLiveSettings(TherapyProfileFixtures.profile("Any"))
+
+        #expect(!context.manager.isBlockedByLegacyImport)
+        #expect(context.recorder.alerts.retractedIdentifiers.last == alert.identifier)
+    }
+
+    @Test("After a failed import the user is told with another text") func alertAfterFailedImport() async throws {
+        let unconfirmed = try await TherapyProfileTestContext.make(live: nil)
+        write(unconfirmed.fileStorage)
+        try await awaitConfirmation(unconfirmed)
+        unconfirmed.manager.alertIfBlockedByLegacyImport()
+
+        let failed = try await TherapyProfileTestContext.make(live: nil)
+        write(failed.fileStorage, carbRatios: "{")
+        await failImport(failed)
+        failed.manager.alertIfBlockedByLegacyImport()
+
+        let failedBody = try #require(blockedAlerts(failed).last?.backgroundContent.body)
+        #expect(failedBody != blockedAlerts(unconfirmed).last?.backgroundContent.body)
+        #expect(!failedBody.contains(".json"))
+    }
+
+    @Test("Without a block there is no alert") func noAlertWithoutBlock() async throws {
+        let context = try await TherapyProfileTestContext.make(live: sport)
+
+        context.manager.alertIfBlockedByLegacyImport()
+
+        #expect(blockedAlerts(context).isEmpty)
     }
 
     @Test("The user's error text names the schedule in plain words, not the file") func errorTextWithoutFilePath() {

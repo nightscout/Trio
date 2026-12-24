@@ -121,6 +121,9 @@ protocol TherapyProfileManager: AnyObject {
     /// True while the import of an earlier version's therapy settings blocks the profiles: it failed, or the user has
     /// not confirmed the values yet.
     var isBlockedByLegacyImport: Bool { get }
+    /// Notifies the user that Trio is not looping while the legacy import blocks the profiles.
+    /// Does nothing if the profiles are not blocked. The alert is removed once the confirmed settings are stored.
+    func alertIfBlockedByLegacyImport()
     /// What the settings files and Core Data hold while the legacy import blocks the profiles, for the user to complete
     /// and confirm.
     func recoverableLiveSettings() async -> RecoverableTherapySettings
@@ -409,6 +412,36 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
         }
     }
 
+    func alertIfBlockedByLegacyImport() {
+        let body: String
+        switch therapyProfileStorage.blockedBy {
+        case .legacyImportUnconfirmed:
+            body = String(
+                localized: "Open Trio to review and confirm your therapy settings. No automated insulin delivery takes place until you do."
+            )
+        case .legacyImportFailed:
+            body = String(
+                localized: "Trio could not take over your therapy settings from the previous version. Open Trio to set them up. No automated insulin delivery takes place until you do."
+            )
+        default:
+            return
+        }
+        // No foreground content, the confirmation screen is already shown when the app is open
+        let content = Alert.Content(
+            title: String(localized: "Trio Is Not Looping"),
+            body: body,
+            acknowledgeActionButtonLabel: String(localized: "OK")
+        )
+        trioAlertManager.retractAlert(identifier: Self.legacyImportBlockedAlertID)
+        trioAlertManager.issueAlert(Alert(
+            identifier: Self.legacyImportBlockedAlertID,
+            foregroundContent: nil,
+            backgroundContent: content,
+            trigger: .immediate,
+            interruptionLevel: .timeSensitive
+        ))
+    }
+
     private var legacyImporter: LegacyTherapySettingsImporter {
         LegacyTherapySettingsImporter(fileStorage: fileStorage, profileStorage: therapyProfileStorage)
     }
@@ -442,6 +475,7 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
             return saved
         }
         info(.settings, "Therapy settings \(saved.fingerprint(units: .mgdL)) stored after the legacy import was confirmed")
+        trioAlertManager.retractAlert(identifier: Self.legacyImportBlockedAlertID)
         await didChange(liveSettings: saved)
     }
 
@@ -761,6 +795,10 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
     private static let pendingAlertID = scheduledSwitchAlertID("pending")
     private static let doneAlertID = scheduledSwitchAlertID("done")
     private static let failedAlertID = scheduledSwitchAlertID("failed")
+    private static let legacyImportBlockedAlertID = Alert.Identifier(
+        managerIdentifier: "trio.therapyProfiles",
+        alertIdentifier: "legacyImport.blocked"
+    )
     private static let notActivatableAlertID = Alert.Identifier(
         managerIdentifier: "trio.therapyProfiles",
         alertIdentifier: "profilesNotActivatable"

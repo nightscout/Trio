@@ -79,6 +79,14 @@ final class NotLoopingMonitor: Injectable {
             .store(in: &subscriptions)
     }
 
+    /// Arms the alarms starting from `now`, without waiting for a loop.
+    /// Used when Trio cannot loop until the user acts, e.g. while imported therapy settings are not confirmed yet.
+    /// The alarms are otherwise only armed after a successful loop.
+    func armWhileLoopIsBlocked(now: Date = Date()) {
+        lastLoopDate = now
+        rescheduleAlarm()
+    }
+
     private func rescheduleAlarm() {
         // Retract first — clears pending UN, modal timer, and throttler so the
         // next issueAlert isn't blocked by 5-min duplicate suppression.

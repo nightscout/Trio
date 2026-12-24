@@ -199,6 +199,7 @@ extension Notification.Name {
                 await Task { @MainActor in
                     // Only load services after successful Core Data initialization
                     loadServices()
+                    alertBlockedTherapySettingsIfNeeded()
 
                     // Clear the persistentHistory and the NSManagedObjects that are older than 90 days every time the app starts
                     cleanupOldData()
@@ -302,6 +303,14 @@ extension Notification.Name {
             warning(.storage, "Loading the therapy profiles failed", error: error)
         }
         return .done
+    }
+
+    /// Trio may be launched in the background after an update, so nobody sees the confirmation screen.
+    /// Notify the user that Trio is not looping and arm the not-looping alarms.
+    @MainActor private func alertBlockedTherapySettingsIfNeeded() {
+        guard initState.therapySettingsImport != .done else { return }
+        resolver.resolve(TherapyProfileManager.self)?.alertIfBlockedByLegacyImport()
+        resolver.resolve(NotLoopingMonitor.self)?.armWhileLoopIsBlocked()
     }
 
     /// Shows the screen the legacy import waits on. Onboarding has the user enter and confirm the therapy settings
