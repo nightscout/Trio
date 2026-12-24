@@ -4,6 +4,8 @@ import LoopKit
 import Swinject
 
 protocol PumpStatusStorage {
+    /// Moves the status of the legacy JSON file into Core Data. Call once the persistent stores are loaded.
+    func migrateLegacyStatusFile() async // FIXME: this can be removed in later releases
     /// Stores the status when its delivery state differs from the last stored status.
     func storePumpStatus(_ status: PumpManagerStatus)
     /// Stores an unknown delivery state for a removed pump.
@@ -25,7 +27,6 @@ final class BasePumpStatusStorage: PumpStatusStorage, Injectable {
         context = contextProvider?() ?? CoreDataStack.shared.newTaskContext()
         context.name = "pumpStatusStorage"
         injectServices(resolver)
-        migrateLegacyStatusFile()
     }
 
     func storePumpStatus(_ status: PumpManagerStatus) {
@@ -88,10 +89,10 @@ final class BasePumpStatusStorage: PumpStatusStorage, Injectable {
         }
     }
 
-    private func migrateLegacyStatusFile() { // FIXME: this can be removed in later releases
+    func migrateLegacyStatusFile() async {
         guard let legacy = fileStorage.retrieve(Self.legacyStatusFile, as: PumpStatus.self) else { return }
 
-        context.perform { [context, fileStorage] in
+        await context.perform { [context, fileStorage] in
             let stored = PumpStatusStored(context: context)
             stored.date = legacy.timestamp ?? Date()
             stored.basalDeliveryState = (legacy.suspended ? PumpStatusStored.DeliveryState.suspended : .active).rawValue
