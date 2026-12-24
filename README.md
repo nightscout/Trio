@@ -32,6 +32,13 @@ Over time, Trio aims to work safely for **any** person with diabetes who is will
 
 ---
 
+## Requirements
+
+- **iPhone:** iOS 17.6 or later
+- **Apple Watch (optional):** watchOS 10.6 or later
+- **Building on a Mac:** Xcode 26 or later, which needs macOS 15.6 or later
+- **Building in a browser with GitHub:** no Mac or Xcode needed
+
 ## To download this repo:
 
 You can either use the Build Script or you can run each command manually.

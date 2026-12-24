@@ -83,9 +83,7 @@ extension Notification.Name {
         _ = resolver.resolve(BluetoothStateManager.self)!
         _ = resolver.resolve(PluginManager.self)!
         _ = resolver.resolve(AlertPermissionsChecker.self)!
-        if #available(iOS 16.2, *) {
-            _ = resolver.resolve(LiveActivityManager.self)!
-        }
+        _ = resolver.resolve(LiveActivityManager.self)!
         _ = resolver.resolve(IOBService.self)!
         _ = resolver.resolve(MealTimeReminderService.self)!
         _ = resolver.resolve(GlucoseAlertCoordinator.self)!

@@ -5,7 +5,7 @@ import UIKit
 /// Request object that uses dependency injection to perform a live activity restart.
 /// This class inherits from BaseIntentsRequest so that its dependencies (including liveActivityManager)
 /// are automatically injected.
-@available(iOS 16.2, *) final class RestartLiveActivityIntentRequest: BaseIntentsRequest {
+final class RestartLiveActivityIntentRequest: BaseIntentsRequest {
     /// Triggers the live activity restart via the injected LiveActivityManager.
     ///
     /// - Throws: An error if the restart process fails.
