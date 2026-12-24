@@ -1131,6 +1131,12 @@
     "Therapy Settings Not Confirmed" : {
 
     },
+    "Insulin delivery is suspended, so the basal rates cannot be sent to the pump. Your therapy settings are not saved and Trio is still not looping. Resume delivery and try again." : {
+
+    },
+    "Your therapy settings are not saved and Trio is still not looping. Make sure the pump is nearby and try again." : {
+
+    },
     "A therapy profile with this name already exists." : {
 
     },

@@ -548,8 +548,84 @@ import Testing
         #expect(context.manager.activeProfile() == confirmed.renamed("Default"))
         #expect(context.recorder.events.contains(.liveChanged))
         #expect(context.recorder.events.contains(.recompute))
-        #expect(context.recorder.pumpWrites == 0)
+        // The basal schedule was sent to the pump before anything else
+        #expect(context.recorder.pumpWrites == 1)
+        if case let .pump(rates, _) = context.recorder.events.first {
+            #expect(rates == confirmed.basal.map(\.value))
+        } else {
+            Issue.record("The pump write did not come first")
+        }
         #expect(existingFiles(context) == settingsFiles.union(failedFiles))
+    }
+
+    @Test(
+        "A pump that does not take the basal schedule leaves nothing stored, and a second try stores it"
+    ) func pumpNotReachedThenRetry() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+        let files = therapyFiles(context)
+        let confirmed = TherapyProfileFixtures.profile("Any", basal: [(0, 0.7), (21600, 0.9)])
+        context.recorder.pumpError = PumpFailure()
+        context.recorder.events = []
+
+        await #expect(throws: TherapyProfileError.pumpSyncFailed(PumpFailure().localizedDescription)) {
+            try await context.manager.recoverLiveSettings(confirmed)
+        }
+
+        #expect(context.manager.isBlockedByLegacyImport)
+        #expect(context.profileStorage.blockedBy == .legacyImportUnconfirmed)
+        #expect(try await context.profileStorage.fetchProfiles() == .empty)
+        #expect(therapyFiles(context) == files)
+        #expect(!context.recorder.events.contains(.liveChanged))
+
+        context.recorder.pumpError = nil
+        try await context.manager.recoverLiveSettings(confirmed)
+
+        #expect(!context.manager.isBlockedByLegacyImport)
+        #expect(context.manager.activeProfile() == confirmed.renamed("Default"))
+        #expect(context.recorder.pumpWrites == 2)
+    }
+
+    @Test("A suspended pump leaves nothing stored and the profiles blocked") func pumpSuspendedOnConfirm() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+        context.recorder.pumpSuspended = true
+
+        await #expect(throws: TherapyProfileError.pumpSuspended) {
+            try await context.manager.recoverLiveSettings(TherapyProfileFixtures.profile("Any"))
+        }
+
+        #expect(context.manager.isBlockedByLegacyImport)
+        #expect(try await context.profileStorage.fetchProfiles() == .empty)
+        #expect(context.recorder.pumpWrites == 0)
+    }
+
+    @Test("Without a pump set up, the confirmed settings are stored as they are") func confirmWithoutPump() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+        let confirmed = TherapyProfileFixtures.profile("Any", basal: [(0, 0.7)])
+        context.recorder.pumpError = TherapyProfileError.noPump
+
+        try await context.manager.recoverLiveSettings(confirmed)
+
+        #expect(!context.manager.isBlockedByLegacyImport)
+        #expect(context.manager.activeProfile() == confirmed.renamed("Default"))
+    }
+
+    @Test("Incomplete settings are refused before the pump gets anything") func incompleteBeforePump() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+
+        await #expect(throws: TherapyProfileError.incompleteSettings) {
+            try await context.manager.recoverLiveSettings(TherapyProfileFixtures.profile("Any", sens: []))
+        }
+
+        #expect(context.recorder.pumpWrites == 0)
+        #expect(context.manager.isBlockedByLegacyImport)
     }
 
     @Test("Onboarding's save is the way out while a failed import blocks the profiles") func onboardingSaveRecovers() async throws {
@@ -631,7 +707,7 @@ import Testing
         #expect(existingFiles(context) == settingsFiles)
         #expect(context.fileStorage.retrieve(OpenAPS.Settings.carbRatios, as: CarbRatios.self)?.schedule.map(\.ratio) == [9])
         #expect(context.recorder.events.contains(.recompute))
-        #expect(context.recorder.pumpWrites == 0)
+        #expect(context.recorder.pumpWrites == 1)
 
         let relaunched = try context.relaunched()
         #expect(try await !importer(relaunched).needsConfirmation())

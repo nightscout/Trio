@@ -115,7 +115,8 @@ protocol TherapyProfileManager: AnyObject {
         update: @escaping @Sendable(TrioTherapyProfile) -> TrioTherapyProfile
     ) async throws -> TrioTherapyProfile
     /// Onboarding's save: makes `settings` the active profile's values as they are, without sending the basal schedule to
-    /// the pump. While the legacy import blocks the profiles, this is `recoverLiveSettings`.
+    /// the pump. While the legacy import blocks the profiles, this calls `recoverLiveSettings`, which sends the basal
+    /// schedule to the pump first.
     func storeLiveSettings(_ settings: TrioTherapyProfile) async throws
 
     /// True while the import of an earlier version's therapy settings blocks the profiles: it failed, or the user has
@@ -127,9 +128,11 @@ protocol TherapyProfileManager: AnyObject {
     /// What the settings files and Core Data hold while the legacy import blocks the profiles, for the user to complete
     /// and confirm.
     func recoverableLiveSettings() async -> RecoverableTherapySettings
-    /// The way out of the legacy import's block: makes `settings`, which the user confirmed, the active profile's values,
-    /// lifts the block and writes them to the settings files. Like onboarding's save, it does not send the basal schedule
-    /// to the pump.
+    /// Stores the therapy settings the user confirmed and lifts the block of the legacy import.
+    /// Sends the basal schedule to the pump first and only stores the settings if the pump accepted it.
+    /// Throws `pumpSyncFailed` or `pumpSuspended` if the pump did not accept the schedule. Nothing is stored then, the
+    /// profiles stay blocked and the user can retry.
+    /// If no pump is set up, the settings are stored without sending anything.
     func recoverLiveSettings(_ settings: TrioTherapyProfile) async throws
     /// Replaces the stored profiles and scheduled switches and makes `activeProfileName` active. The therapy settings in
     /// use become the active profile's values, and Default takes them too when `profiles` has none for it.
@@ -452,6 +455,17 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
 
     func recoverLiveSettings(_ settings: TrioTherapyProfile) async throws {
         let saved = try await serializer.run { () -> TrioTherapyProfile in
+            guard !settings.basal.isEmpty, !settings.carbRatio.isEmpty, !settings.sensitivity.isEmpty,
+                  !settings.target.isEmpty
+            else { throw TherapyProfileError.incompleteSettings }
+            // Send the basal schedule to the pump first, same as when editing basal rates.
+            // If the pump does not accept it, nothing is stored and the profiles stay blocked.
+            do {
+                try await self.syncPump(settings)
+            } catch TherapyProfileError.noPump {
+                // No pump set up, so nothing to send. The pump setup uses the stored schedule later.
+                info(.settings, "Confirmed therapy settings stored without a pump to send the basal schedule to")
+            }
             do {
                 switch self.therapyProfileStorage.blockedBy {
                 case .legacyImportFailed:

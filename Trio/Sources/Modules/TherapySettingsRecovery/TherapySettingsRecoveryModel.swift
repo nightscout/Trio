@@ -175,6 +175,19 @@ import Swinject
         do {
             try await manager.recoverLiveSettings(settings)
             isRecovered = true
+        } catch TherapyProfileError.pumpSuspended {
+            // Nothing was saved, the screen stays open so the user can retry
+            errorMessage = String(
+                localized: "Insulin delivery is suspended, so the basal rates cannot be sent to the pump. Your therapy settings are not saved and Trio is still not looping. Resume delivery and try again."
+            )
+        } catch let error as TherapyProfileError {
+            guard case .pumpSyncFailed = error else {
+                errorMessage = error.localizedDescription
+                return
+            }
+            errorMessage = error.localizedDescription + "\n\n" + String(
+                localized: "Your therapy settings are not saved and Trio is still not looping. Make sure the pump is nearby and try again."
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
