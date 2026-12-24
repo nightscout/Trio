@@ -247,6 +247,33 @@ import Testing
         #expect(try await storage.fetchProfiles() == stored)
     }
 
+    @Test("A schedule with the same start time twice is refused and nothing changes") func duplicateStartTimes() async throws {
+        let stored = StoredTherapyProfiles(
+            activeProfileName: "Default",
+            inactiveProfiles: [TherapyProfileFixtures.profile("Sport")]
+        )
+        try await storage.storeProfiles(stored)
+
+        let duplicates = [
+            TherapyProfileFixtures.profile("Sport", basal: [(0, 1), (21600, 1.2), (21600, 0.8)]),
+            TherapyProfileFixtures.profile("Sport", carbratio: [(0, 10), (0, 12)]),
+            TherapyProfileFixtures.profile("Sport", sens: [(0, 50), (3600, 60), (3600, 40)]),
+            TherapyProfileFixtures.profile("Sport", target: [(0, 100, 100), (7200, 110, 110), (7200, 90, 90)])
+        ]
+        for profile in duplicates {
+            var inactive = stored
+            inactive.inactiveProfiles = [profile]
+            var active = stored
+            active.activeProfileValues = profile
+            for profiles in [inactive, active] {
+                await #expect(throws: TherapyProfileStorageError.self) {
+                    try await storage.storeProfiles(profiles)
+                }
+            }
+        }
+        #expect(try await storage.fetchProfiles() == stored)
+    }
+
     @Test("Values, scheduled switches or a settled instant without an active profile are refused") func noActiveProfile() async throws {
         let refused = [
             StoredTherapyProfiles(

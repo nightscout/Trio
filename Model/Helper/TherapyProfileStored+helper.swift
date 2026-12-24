@@ -35,7 +35,11 @@ extension TherapyProfileStored {
 
     var therapyProfile: TrioTherapyProfile? {
         guard let name else { return nil }
-        let entries = (entries ?? []).sorted { $0.seconds < $1.seconds }
+        // `entries` is an unordered set. Sort by value as well, so entries with the same start time always come back
+        // in the same order.
+        let entries = (entries ?? []).sorted {
+            ($0.seconds, $0.value?.decimalValue ?? 0) < ($1.seconds, $1.value?.decimalValue ?? 0)
+        }
 
         func schedule(_ kind: TherapyProfileEntryStored.Kind) -> [TherapyScheduleEntry] {
             entries.filter { $0.kind == kind.rawValue }

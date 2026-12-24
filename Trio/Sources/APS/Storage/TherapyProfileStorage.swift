@@ -447,6 +447,15 @@ final class BaseTherapyProfileStorage: TherapyProfileStorage {
             if let offset = offsets.first(where: { !day.contains($0) }) {
                 throw TherapyProfileStorageError.valueOutOfRange("schedule offset \(offset)")
             }
+            // Two entries with the same start time have no defined order when read back
+            let schedules = [profile.basal, profile.carbRatio, profile.sensitivity].map { $0.map(\.seconds) } +
+                [profile.target.map(\.seconds)]
+            for starts in schedules {
+                var seen = Set<Int>()
+                if let duplicate = starts.first(where: { !seen.insert($0).inserted }) {
+                    throw TherapyProfileStorageError.valueOutOfRange("duplicate start time \(duplicate)")
+                }
+            }
         }
         for entry in profiles.scheduledSwitches {
             guard (1 ... 7).contains(entry.weekday) else {
