@@ -87,8 +87,10 @@ let package = Package(
         .target(
             name: "OrefAlgorithm",
             path: "Sources",
-            // app-only resource bundles under the symlinked Sources tree; the new SwiftPM build
-            // system would otherwise compile the app string catalog into this module
+            // The algorithm looks up strings in the main bundle; the string
+            // catalog's duplicate keys would fail SwiftPM's symbol generation.
+            // AnimatedBackground holds app-only assets that SwiftPM would
+            // otherwise compile into this module's resource bundle.
             exclude: ["AnimatedBackground", "Localizations"],
             sources: [
                 "APS/OpenAPSSwift",
