@@ -745,22 +745,31 @@ import Testing
     }
 
     @Test(
-        "Confirming completes a switch that wrote the files and stopped before storing the profiles"
-    ) func confirmInterruptedSwitch(
+        "A switch that wrote the files and stopped before storing the profiles is completed without confirmation"
+    ) func interruptedSwitchNeedsNoConfirmation(
     ) async throws {
         let context = try await TherapyProfileTestContext.make()
         try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)
         let defaultValues = context.manager.activeProfile()
         write(context.fileStorage, sport)
-        try await awaitConfirmation(context)
 
-        try await context.manager.recoverLiveSettings(sport)
+        #expect(try await !importer(context).needsConfirmation())
+        try await importer(context).importIfNeeded()
 
+        #expect(!context.manager.isBlockedByLegacyImport)
         let stored = try await context.profileStorage.fetchProfiles()
         #expect(stored.activeProfileName == "Sport")
         #expect(stored.activeProfileValues == sport)
         #expect(stored.inactiveProfiles == [defaultValues])
         #expect(existingFiles(context) == settingsFiles)
+    }
+
+    @Test("Files with values of no stored profile still need confirmation") func unknownValuesNeedConfirmation() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)
+        write(context.fileStorage, TherapyProfileFixtures.profile("Other", basal: [(0, 1.3)]))
+
+        #expect(try await importer(context).needsConfirmation())
     }
 
     @Test("A failed save of confirmed values leaves the profiles blocked and the files in place") func confirmStoreFails() async throws {

@@ -248,12 +248,16 @@ struct LegacyTherapySettingsImporter {
     /// True when settings files are there whose values are not the stored active profile's: after an upgrade from an
     /// earlier version, or when an earlier version changed them after a downgrade. The user confirms such values before
     /// they are stored. Throws as `importIfNeeded` does when a file cannot be read.
+    /// Files that hold the values of another stored profile need no confirmation: a profile switch wrote them and was
+    /// interrupted before the profiles were stored. `importIfNeeded` completes that switch.
     func needsConfirmation() async throws -> Bool {
         let present = Self.files.filter { fileStorage.exists($0) }
         guard !present.isEmpty else { return false }
         let stored = try await profileStorage.fetchProfiles()
         let read = try TherapySettingsFiles.read(from: fileStorage, present: Set(present), fallback: stored.liveSettings)
-        return stored.activeProfileValues.map { TherapySettingsFiles.sameValues($0, read) } != true
+        guard let storedValues = stored.activeProfileValues else { return true }
+        if TherapySettingsFiles.sameValues(storedValues, read) { return false }
+        return !stored.inactiveProfiles.contains { TherapySettingsFiles.sameValues($0, read) }
     }
 
     /// Returns true when settings files were there whose values had to be stored. The files stay in place, and every
