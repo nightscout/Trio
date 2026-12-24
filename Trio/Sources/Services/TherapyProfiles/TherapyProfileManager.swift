@@ -457,6 +457,11 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
 
     func recoverLiveSettings(_ settings: TrioTherapyProfile) async throws {
         let saved = try await serializer.run { () -> TrioTherapyProfile in
+            // Only for blocked profiles. Checked here, so a call without a block cannot end up blocking them below.
+            guard self.isBlockedByLegacyImport else {
+                warning(.settings, "Confirmed therapy settings not stored, the profiles are not blocked by the legacy import")
+                throw TherapyProfileError.storageFailed
+            }
             guard !settings.basal.isEmpty, !settings.carbRatio.isEmpty, !settings.sensitivity.isEmpty,
                   !settings.target.isEmpty
             else { throw TherapyProfileError.incompleteSettings }

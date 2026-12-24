@@ -69,6 +69,7 @@ struct TherapySettingsRecoveryView: View {
                 if purpose == .setUpAfterFailedImport {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }
+                            .disabled(model.isSaving)
                     }
                 }
             }
@@ -98,6 +99,8 @@ struct TherapySettingsRecoveryView: View {
             }
             .task { await model.load() }
         }
+        // Closing the sheet while saving would skip `onRecovered` and leave the error screen up
+        .interactiveDismissDisabled(model.isSaving)
     }
 
     private func finish() {

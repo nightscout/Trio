@@ -400,7 +400,13 @@ extension Notification.Name {
                         cause: cause,
                         onSetUp: { showTherapySettingsRecovery = true }
                     )
-                    .sheet(isPresented: $showTherapySettingsRecovery) {
+                    .sheet(isPresented: $showTherapySettingsRecovery, onDismiss: {
+                        // If the sheet was closed after the settings were stored, do not keep the error screen up
+                        if resolver.resolve(TherapyProfileManager.self)?.isBlockedByLegacyImport == false {
+                            initState.therapySettingsImport = .done
+                            showTherapySettingsImportError = false
+                        }
+                    }) {
                         TherapySettingsRecoveryView(resolver: resolver, purpose: .setUpAfterFailedImport) {
                             initState.therapySettingsImport = .done
                             showTherapySettingsImportError = false

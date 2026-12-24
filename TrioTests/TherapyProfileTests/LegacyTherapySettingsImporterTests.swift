@@ -645,6 +645,37 @@ import Testing
         #expect(context.recorder.pumpWrites == 0)
     }
 
+    @Test("Without a block, confirming settings is refused and does not block the profiles") func confirmWithoutBlock() async throws {
+        let context = try await TherapyProfileTestContext.make(live: sport)
+        let before = try await context.profileStorage.fetchProfiles()
+        context.recorder.events = []
+
+        await #expect(throws: TherapyProfileError.storageFailed) {
+            try await context.manager.recoverLiveSettings(TherapyProfileFixtures.profile("Any", basal: [(0, 0.7)]))
+        }
+
+        #expect(context.profileStorage.blockedBy == nil)
+        #expect(!context.manager.isBlockedByLegacyImport)
+        #expect(try await context.profileStorage.fetchProfiles() == before)
+        #expect(try context.profileStorage.requireLiveSettings() == before.activeProfile)
+        #expect(context.recorder.pumpWrites == 0)
+    }
+
+    @Test("Confirming twice stores once, the second call is refused and leaves the profiles usable") func confirmTwice() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage, carbRatios: "{")
+        await failImport(context)
+        let confirmed = TherapyProfileFixtures.profile("Any", basal: [(0, 0.7)], carbratio: [(0, 8)])
+
+        try await context.manager.recoverLiveSettings(confirmed)
+        await #expect(throws: TherapyProfileError.storageFailed) {
+            try await context.manager.recoverLiveSettings(confirmed)
+        }
+
+        #expect(!context.manager.isBlockedByLegacyImport)
+        #expect(try context.profileStorage.requireLiveSettings() == confirmed.renamed("Default"))
+    }
+
     @Test("Incomplete settings are refused before the pump gets anything") func incompleteBeforePump() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage)
