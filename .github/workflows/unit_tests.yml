@@ -263,6 +263,9 @@ jobs:
         timeout-minutes: 90
         run: |
           set -o pipefail
+          # Discard cached test manifests so only this build can supply one.
+          DD="$HOME/Library/Developer/Xcode/DerivedData"
+          rm -f "$DD"/Trio-*/Build/Products/"Trio Tests_"*iphonesimulator*.xctestrun
           _start=$(date +%s)
           xcodebuild build-for-testing \
             -workspace Trio.xcworkspace \
@@ -281,7 +284,15 @@ jobs:
             PROVISIONING_PROFILE_SPECIFIER="" \
             | tee xcodebuild-build.log || _rc=$?
           echo "Build for testing|$(( $(date +%s) - _start ))" >> "$GITHUB_WORKSPACE/.timings"
-          exit ${_rc:-0}
+          if [ "${_rc:-0}" -ne 0 ]; then exit "$_rc"; fi
+
+          shopt -s nullglob
+          manifests=("$DD"/Trio-*/Build/Products/"Trio Tests_"*iphonesimulator*.xctestrun)
+          if [ "${#manifests[@]}" -ne 1 ]; then
+            echo "::error::Expected one Trio Tests simulator .xctestrun, found ${#manifests[@]}"
+            exit 1
+          fi
+          echo "XCTESTRUN=${manifests[0]}" >> "$GITHUB_ENV"
         # Ad-hoc simulator signing (CODE_SIGN_IDENTITY="-"): applies the app's
         # entitlements — notably the App Group — WITHOUT any Apple Developer
         # credentials, so the test host can resolve its shared container at
@@ -358,6 +369,8 @@ jobs:
           xcrun simctl bootstatus "$SIM_UDID" -b
           echo "Boot simulator|$(( $(date +%s) - _start ))" >> "$GITHUB_WORKSPACE/.timings"
 
+      # Use the built test manifest so xcodebuild skips workspace loading
+      # and package resolution while the simulator is running.
       - name: Run tests
         id: run_tests
         timeout-minutes: 30
@@ -365,13 +378,17 @@ jobs:
           set -o pipefail
           _start=$(date +%s)
           xcodebuild test-without-building \
-            -workspace Trio.xcworkspace \
-            -scheme "Trio Tests" \
+            -xctestrun "$XCTESTRUN" \
             -destination "id=$SIM_UDID" \
             -parallel-testing-enabled NO \
             2>&1 | tee xcodebuild.log || _rc=$?
           echo "Run tests|$(( $(date +%s) - _start ))" >> "$GITHUB_WORKSPACE/.timings"
-          exit ${_rc:-0}
+          exit "${_rc:-0}"
+
+      - name: Shut down simulator
+        if: always()
+        timeout-minutes: 10
+        run: xcrun simctl shutdown all || echo "::warning::Simulator shutdown failed"
 
       # Report the ACTUAL xcodebuild test outcome, not a grep guess. A crash or
       # a test-host launch failure exits 65 without a "Failing tests:" section,
