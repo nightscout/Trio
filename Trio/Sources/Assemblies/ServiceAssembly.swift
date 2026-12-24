@@ -21,10 +21,8 @@ final class ServiceAssembly: Assembly {
         container.register(GarminManager.self) { r in BaseGarminManager(resolver: r) }
         container.register(ContactImageManager.self) { r in BaseContactImageManager(resolver: r) }
         container.register(AlertPermissionsChecker.self) { r in AlertPermissionsChecker(resolver: r) }
-        if #available(iOS 16.2, *) {
-            container.register(LiveActivityManager.self) { r in
-                LiveActivityManager(resolver: r)
-            }
+        container.register(LiveActivityManager.self) { r in
+            LiveActivityManager(resolver: r)
         }
         container.register(IOBService.self) { r in BaseIOBService(resolver: r) }
         container.register(MealTimeReminderService.self) { r in BaseMealTimeReminderService(resolver: r) }
