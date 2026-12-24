@@ -121,6 +121,11 @@ extension Treatments {
         var summary: String = ""
 
         var externalInsulin: Bool = false
+
+        static let externalInsulinTypes: [InsulinType] = DeviceCatalog.defaultAllowedInsulinTypes
+        private static let lastExternalInsulinTypeKey = "Treatments.lastExternalInsulinTypeIdentifier"
+        var externalInsulinType: InsulinType?
+        var shouldBlockExternalInsulinWithoutType: Bool { externalInsulin && amount > 0 && externalInsulinType == nil }
         var showInfo: Bool = false
         var glucoseFromPersistence: [GlucoseStored] = []
         /// Most recent reading. This model fetches glucose sorted `ascending: false`, so the
@@ -223,6 +228,24 @@ extension Treatments {
 
             setupBolusStateConcurrently()
             subscribeToBolusProgress()
+            externalInsulinType = Self.defaultExternalInsulinType(
+                remembered: UserDefaults.standard.string(forKey: Self.lastExternalInsulinTypeKey),
+                pump: apsManager.pumpManager?.status.insulinType
+            )
+        }
+
+        static func defaultExternalInsulinType(remembered: String?, pump: InsulinType?) -> InsulinType? {
+            if let remembered, let type = InsulinType(identifier: remembered), externalInsulinTypes.contains(type) {
+                return type
+            }
+            return pump.flatMap { externalInsulinTypes.contains($0) ? $0 : nil }
+        }
+
+        /// "2 U", or "2 U Humalog" when the insulin name is included
+        static func externalDoseString(amount: Decimal, insulinType: InsulinType?, shouldIncludeInsulinName: Bool) -> String {
+            let dose = amount.formatted(.insulin)
+            guard shouldIncludeInsulinName, let insulinType else { return String(localized: "\(dose) U") }
+            return String(localized: "\(dose) U \(insulinType.brandName)")
         }
 
         private var hasCleanedUp = false
@@ -704,6 +727,11 @@ extension Treatments {
                 showModal(for: nil)
                 return false
             }
+            guard let insulinType = externalInsulinType else {
+                warning(.bolus, "External insulin not logged: no insulin type selected")
+                showModal(for: nil)
+                return false
+            }
 
             await MainActor.run {
                 self.amount = min(self.amount, self.maxBolus * 3)
@@ -718,8 +746,9 @@ extension Treatments {
                         self.isAwaitingDeterminationResult = true
                     }
                     // store external dose to pump history
-                    await pumpHistoryStorage.storeExternalInsulinEvent(amount: amount, timestamp: date)
-                    info(.bolus, "External insulin of \(amount) U logged")
+                    await pumpHistoryStorage.storeExternalInsulinEvent(amount: amount, timestamp: date, insulinType: insulinType)
+                    UserDefaults.standard.set(insulinType.identifier, forKey: Self.lastExternalInsulinTypeKey)
+                    info(.bolus, "External insulin of \(amount) U \(insulinType.brandName) logged")
                     logged = true
                     // perform determine basal sync
                     try await apsManager.determineBasalSync()

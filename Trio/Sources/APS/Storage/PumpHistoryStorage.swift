@@ -20,7 +20,7 @@ protocol PumpHistoryStorage {
         replacePendingEvents: Bool,
         coveredSince: Date?
     ) async throws -> [String]
-    func storeExternalInsulinEvent(amount: Decimal, timestamp: Date) async
+    func storeExternalInsulinEvent(amount: Decimal, timestamp: Date, insulinType: InsulinType?) async
     func getPumpHistoryNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
     func getPumpHistoryNotYetUploadedToHealth() async throws -> [PumpHistoryEvent]
     func getPumpHistoryNotYetUploadedToTidepool() async throws -> [PumpHistoryEvent]
@@ -60,13 +60,15 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
     }
 
     /// Dose-time snapshot of the active insulin model; never revised on finalization.
-    private func applyInsulinSnapshot(to event: PumpEventStored, insulinType: InsulinType?) {
+    /// `curve` is the model of an external dose; the custom peak setting describes the pump's insulin only.
+    private func applyInsulinSnapshot(to event: PumpEventStored, insulinType: InsulinType?, curve: InsulinCurve? = nil) {
         let preferences = settings.preferences
+        let snapshotCurve = curve ?? preferences.curve
         event.insulinType = insulinType?.identifier
         event.actionDuration = settings.pumpSettings.insulinActionCurve as NSDecimalNumber
         event.peakTime = IobCalculation.lookupPeak(
-            curve: preferences.curve,
-            useCustomPeakTime: preferences.useCustomPeakTime,
+            curve: snapshotCurve,
+            useCustomPeakTime: preferences.useCustomPeakTime && curve == nil,
             insulinPeakTime: preferences.insulinPeakTime
         ).map { Decimal($0) as NSDecimalNumber }
     }
@@ -318,7 +320,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
         }
     }
 
-    func storeExternalInsulinEvent(amount: Decimal, timestamp: Date) async {
+    func storeExternalInsulinEvent(amount: Decimal, timestamp: Date, insulinType: InsulinType?) async {
         let context = makeContext()
         context.name = "storeExternalInsulinEvent"
         context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
@@ -336,6 +338,11 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             newPumpEvent.isUploadedToNS = false
             newPumpEvent.isUploadedToHealth = false
             newPumpEvent.isUploadedToTidepool = false
+
+            // an external dose is curved by its own type, not by the configured insulin
+            if let curve = insulinType?.insulinCurve {
+                self.applyInsulinSnapshot(to: newPumpEvent, insulinType: insulinType, curve: curve)
+            }
 
             // create bolus entry and specify relationship to pump event
             let newBolusEntry = BolusStored(context: context)
@@ -378,7 +385,8 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         id: event.id ?? UUID().uuidString,
                         type: .bolus,
                         timestamp: event.timestamp ?? Date(),
-                        amount: event.bolus?.amount as Decimal?
+                        amount: event.bolus?.amount as Decimal?,
+                        insulinModel: event.insulinModel
                     )
                 case PumpEventStored.EventType.tempBasal.rawValue:
                     return PumpHistoryEvent(
@@ -464,7 +472,8 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         targetBottom: nil,
                         id: event.id,
                         // omitted unless set, like LoopKit's DoseEntry encoding
-                        isProgrammedByPumpUI: event.bolus?.isProgrammedByPumpUI == true ? true : nil
+                        isProgrammedByPumpUI: event.bolus?.isProgrammedByPumpUI == true ? true : nil,
+                        insulinType: event.insulinModel?.insulinType?.brandName
                     )
                 case PumpEvent.tempBasal.rawValue:
                     return NightscoutTreatment(
@@ -484,7 +493,8 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         protein: nil,
                         targetTop: nil,
                         targetBottom: nil,
-                        id: event.id
+                        id: event.id,
+                        insulinType: event.insulinModel?.insulinType?.brandName
                     )
                 case PumpEvent.pumpSuspend.rawValue:
                     return NightscoutTreatment(
@@ -615,7 +625,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         timestamp: event.timestamp ?? Date(),
                         amount: event.bolus?.amount as Decimal?,
                         isExternal: event.bolus?.isExternal ?? false,
-                        insulinType: event.insulinType
+                        insulinModel: event.insulinModel
                     )
                 case PumpEvent.tempBasal.rawValue:
                     if let id = event.id, let timestamp = event.timestamp, let tempBasal = event.tempBasal,
@@ -628,7 +638,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                             amount: tempBasalRate as Decimal,
                             duration: Int(tempBasal.duration),
                             deliveredUnits: tempBasal.deliveredUnits as Decimal?,
-                            insulinType: event.insulinType
+                            insulinModel: event.insulinModel
                         )
                     } else {
                         return nil
@@ -668,7 +678,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         isSMB: event.bolus?.isSMB ?? true,
                         isExternal: event.bolus?.isExternal ?? false,
                         programmedAmount: event.bolus?.programmedAmount as Decimal?,
-                        insulinType: event.insulinType
+                        insulinModel: event.insulinModel
                     )
                 case PumpEvent.tempBasal.rawValue:
                     if let id = event.id, let timestamp = event.timestamp, let tempBasal = event.tempBasal,
@@ -681,7 +691,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                             amount: tempBasalRate as Decimal,
                             duration: Int(tempBasal.duration),
                             deliveredUnits: tempBasal.deliveredUnits as Decimal?,
-                            insulinType: event.insulinType
+                            insulinModel: event.insulinModel
                         )
                     } else {
                         return nil

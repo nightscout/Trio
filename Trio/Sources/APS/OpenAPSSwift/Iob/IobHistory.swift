@@ -431,7 +431,11 @@ struct IobHistory {
 
         return (0 ..< tempBolusCount).map { j in
             let timestamp = tempBasal.timestamp + Double(j) * Double(tempBolusSpacing)
-            return ComputedPumpHistoryEvent.tempBolus(timestamp: timestamp, insulin: tempBolusSize)
+            return ComputedPumpHistoryEvent.tempBolus(
+                timestamp: timestamp,
+                insulin: tempBolusSize,
+                insulinModel: tempBasal.insulinModel
+            )
         }
     }
 

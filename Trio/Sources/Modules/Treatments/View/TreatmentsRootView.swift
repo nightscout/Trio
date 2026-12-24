@@ -1,5 +1,6 @@
 import Charts
 import CoreData
+import LoopKit
 import LoopKitUI
 import SwiftUI
 import Swinject
@@ -494,11 +495,48 @@ extension Treatments {
                 mealTimeReminderRow()
             }
 
-            HStack {
-                Text("External Insulin")
-                Spacer()
-                Toggle("", isOn: $state.externalInsulin).toggleStyle(CheckboxToggleStyle())
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    Text("External Insulin").fixedSize()
+                    Spacer(minLength: 0)
+                    if state.externalInsulin {
+                        externalInsulinPicker.fixedSize()
+                    }
+                    externalInsulinToggle
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 16) {
+                        Text("External Insulin")
+                        Spacer(minLength: 0)
+                        externalInsulinToggle
+                    }
+                    if state.externalInsulin {
+                        externalInsulinPicker.fixedSize()
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(minHeight: 44)
+            .animation(.default, value: state.externalInsulin)
+        }
+
+        private var externalInsulinToggle: some View {
+            Toggle("", isOn: $state.externalInsulin).toggleStyle(CheckboxToggleStyle())
+                .accessibilityLabel(Text("External Insulin"))
+        }
+
+        private var externalInsulinPicker: some View {
+            Picker("Insulin", selection: $state.externalInsulinType) {
+                if state.externalInsulinType == nil {
+                    Text("Select").tag(InsulinType?.none)
+                }
+                ForEach(Treatments.StateModel.externalInsulinTypes, id: \.self) { type in
+                    Text(type.brandName).tag(InsulinType?.some(type))
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .accessibilityLabel(Text("Insulin"))
         }
 
         var body: some View {
@@ -745,7 +783,7 @@ extension Treatments {
                         .font(.headline)
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: 35)
+                        .frame(minHeight: 35)
                     }
                     .disabled(disableTaskButton)
                     .listRowBackground(treatmentButtonBackground)
@@ -868,7 +906,12 @@ extension Treatments {
             let hasInsulin = state.amount > 0
             let hasCarbs = state.carbs > 0
             let hasFatOrProtein = state.fat > 0 || state.protein > 0
-            let bolusString = state.externalInsulin ? String(localized: "External Insulin") : String(localized: "Enact Bolus")
+            let externalInsulinString = Treatments.StateModel.externalDoseString(
+                amount: state.amount,
+                insulinType: state.externalInsulinType,
+                shouldIncludeInsulinName: true
+            )
+            let bolusString = state.externalInsulin ? externalInsulinString : String(localized: "Enact Bolus")
 
             // Note: when a pump bolus is in progress, the row is rendered by `bolusInProgressView`
             // (Home-style card), so this label's in-progress branch is intentionally absent.
@@ -881,7 +924,10 @@ extension Treatments {
             case (true, false, true):
                 return Text("Log FPU and \(bolusString)")
             case (true, false, false):
-                return Text(state.externalInsulin ? String(localized: "Log External Insulin") : String(localized: "Enact Bolus"))
+                if state.externalInsulin {
+                    return Text("Log \(externalInsulinString)")
+                }
+                return Text("Enact Bolus")
             case (false, true, true):
                 return Text("Log Meal")
             case (false, true, false):
@@ -928,7 +974,7 @@ extension Treatments {
         }
 
         private var disableTaskButton: Bool {
-            bolusInProgressForEntry || state.addButtonPressed || limitExceeded
+            bolusInProgressForEntry || state.addButtonPressed || limitExceeded || state.shouldBlockExternalInsulinWithoutType
         }
     }
 
