@@ -285,6 +285,61 @@ import Testing
 
         #expect(rapidActing == ExponentialInsulinModelPreset.rapidActingAdult.peakActivity / 60)
         #expect(ultraRapid == ExponentialInsulinModelPreset.fiasp.peakActivity / 60)
+        #expect(IobCalculation.Afrezza.identifier == LoopKit.InsulinType.afrezza.identifier)
+    }
+
+    /// A pump cannot deliver an inhaled insulin. Storing the type anyway would halve the dose in
+    /// IOB and TDD and curve it as an inhaled dose, i.e. read too low.
+    @Test("A pump dose reported as inhaled is stored without that type") func testPumpDoseDropsInhaledType() async throws {
+        let date = Date().addingTimeInterval(-30.minutes.timeInterval)
+        let tddStorage = resolver.resolve(TDDStorage.self) as! BaseTDDStorage
+
+        try await storage.storePumpEvents(
+            [
+                bolusEvent(
+                    date: date,
+                    units: 3.0,
+                    deliveredUnits: 3.0,
+                    syncIdentifier: "inhaled-bolus",
+                    isMutable: false,
+                    insulinType: .afrezza
+                ),
+                tempBasalEvent(
+                    start: date.addingTimeInterval(5.minutes.timeInterval),
+                    end: date.addingTimeInterval(35.minutes.timeInterval),
+                    rate: 1.0,
+                    deliveredUnits: 0.5,
+                    syncIdentifier: "inhaled-tbr",
+                    isMutable: false,
+                    insulinType: .afrezza
+                )
+            ],
+            replacePendingEvents: false
+        )
+
+        let settings = resolver.resolve(SettingsManager.self)!
+        let events = try await fetchAllEvents()
+        #expect(events.count == 2)
+        #expect(events.allSatisfy { $0.insulinType == nil }, "An inhaled type must not reach the row")
+        #expect(
+            events.allSatisfy { $0.actionDuration as? Decimal == settings.pumpSettings.insulinActionCurve },
+            "The untyped fallback still snapshots the configured model"
+        )
+        #expect(events.allSatisfy { $0.peakTime as? Decimal == 75 })
+
+        let history = await testContext.perform { events.flatMap { $0.toPumpHistoryEvents() } }
+        let bolus = try #require(history.first { $0.type == .bolus })
+        #expect(IobCalculation.subcutaneousEquivalent(of: bolus.computedEvent()) == 3.0, "IOB counts the pump dose in full")
+        #expect(history.allSatisfy { $0.insulinType == nil }, "The inhaled curve must not be resolved for a pump dose")
+        #expect(tddStorage.calculateBolusInsulin(history.filter { $0.type == .bolus }) == 3.0)
+    }
+
+    /// Pinned because the pickers are the only reason an inhaled type cannot be configured today.
+    /// `PumpManagerExtensions`' own list is an inline literal in a `UIViewController` factory and
+    /// is not reachable from here.
+    @Test("The pump insulin picker offers no inhaled insulin") func testAllowedInsulinTypesExcludeAfrezza() {
+        #expect(!DeviceCatalog.defaultAllowedInsulinTypes.contains(.afrezza))
+        #expect(DeviceCatalog.defaultAllowedInsulinTypes.allSatisfy { $0.pumpAdministerable })
     }
 
     // MARK: - Remote payloads
@@ -1023,6 +1078,19 @@ import Testing
         #expect(events.first { $0.insulinType == LoopKit.InsulinType.fiasp.identifier }?.peakTime as? Decimal == 55)
     }
 
+    @Test("Afrezza external dose stores the type only") func testExternalAfrezzaTypeOnly() async throws {
+        await storage.storeExternalInsulinEvent(
+            amount: 4.0,
+            timestamp: Date().addingTimeInterval(-5.minutes.timeInterval),
+            insulinType: .afrezza
+        )
+
+        let row = try await fetchAllEvents().first
+        #expect(row?.insulinType == LoopKit.InsulinType.afrezza.identifier)
+        #expect(row?.peakTime == nil)
+        #expect(row?.actionDuration == nil)
+    }
+
     @Test("Pump bolus and temp basal snapshots reach the oref events") func testPumpSnapshotsInHistoryEvents() async throws {
         let date = Date().addingTimeInterval(-30.minutes.timeInterval)
         try await storage.storePumpEvents(
@@ -1380,6 +1448,85 @@ import Testing
         )
 
         #expect(abs(Double(truncating: insulin as NSNumber) - 3.0) < 0.001, "2 U for the first hour, 1 U so far for the second")
+    }
+
+    // MARK: - Inhaled insulin in TDD
+
+    private func bolusHistoryEvent(_ identifier: String, amount: Decimal, insulinType: LoopKit.InsulinType?) -> PumpHistoryEvent {
+        PumpHistoryEvent(
+            id: identifier,
+            type: .bolus,
+            timestamp: Date().addingTimeInterval(-1.hours.timeInterval),
+            amount: amount,
+            insulinModel: insulinType.map { InsulinModelSnapshot(typeIdentifier: $0.identifier) }
+        )
+    }
+
+    @Test("An inhaled dose counts toward TDD at its potency") func testAfrezzaCountsHalfTowardTDD() throws {
+        let tddStorage = resolver.resolve(TDDStorage.self) as! BaseTDDStorage
+        let boluses = [
+            bolusHistoryEvent("pump-1", amount: 2.0, insulinType: .lyumjev),
+            bolusHistoryEvent("pump-2", amount: 3.0, insulinType: .lyumjev),
+            bolusHistoryEvent("inhaled", amount: 12.0, insulinType: .afrezza)
+        ]
+
+        #expect(tddStorage.calculateBolusInsulin(boluses) == 11, "5 U pumped plus 12 labelled units at 0.5")
+    }
+
+    @Test("A day without inhaled insulin sums unchanged") func testBolusInsulinUnchangedWithoutAfrezza() throws {
+        let tddStorage = resolver.resolve(TDDStorage.self) as! BaseTDDStorage
+        let boluses = [
+            bolusHistoryEvent("pump-1", amount: 2.0, insulinType: .lyumjev),
+            bolusHistoryEvent("pump-2", amount: 3.0, insulinType: nil),
+            bolusHistoryEvent("pump-3", amount: 0.45, insulinType: .fiasp)
+        ]
+
+        #expect(tddStorage.calculateBolusInsulin(boluses) == 5.45)
+    }
+
+    @Test("An external inhaled dose reaches TDD with its insulin type") func testAfrezzaReachesTDDPath() async throws {
+        let tddStorage = resolver.resolve(TDDStorage.self) as! BaseTDDStorage
+        await storage.storeExternalInsulinEvent(
+            amount: 12,
+            timestamp: Date().addingTimeInterval(-1.hours.timeInterval),
+            insulinType: .afrezza
+        )
+
+        let history = try await storage.getPumpHistory()
+        let boluses = history.filter { $0.type == .bolus }
+        #expect(
+            boluses.first?.insulinModel?.typeIdentifier == LoopKit.InsulinType.afrezza.identifier,
+            "The type must survive the mapping"
+        )
+        #expect(tddStorage.calculateBolusInsulin(boluses) == 6)
+    }
+
+    // MARK: - Inhaled insulin in statistics
+
+    @Test("Hourly insulin statistics sum to the stored daily total") func testHourlyStatsMatchTDD() async throws {
+        let tddStorage = resolver.resolve(TDDStorage.self) as! BaseTDDStorage
+        await storage.storeExternalInsulinEvent(
+            amount: 5,
+            timestamp: Date().addingTimeInterval(-6.hours.timeInterval),
+            insulinType: .lyumjev
+        )
+        await storage.storeExternalInsulinEvent(
+            amount: 12,
+            timestamp: Date().addingTimeInterval(-2.hours.timeInterval),
+            insulinType: .afrezza
+        )
+
+        let events = try await fetchAllEvents()
+        let (hourly, total) = try await testContext.perform {
+            (
+                Stat.StateModel.hourlyBolusInsulin(events.compactMap(\.bolus), calendar: Calendar.current),
+                tddStorage.calculateBolusInsulin(events.flatMap { $0.toPumpHistoryEvents() })
+            )
+        }
+
+        #expect(hourly.count == 2, "One bar per hour the doses fall in")
+        #expect(hourly.values.reduce(0, +) == 11, "5 U pumped plus 12 labelled units at 0.5")
+        #expect(Double(truncating: total as NSNumber) == hourly.values.reduce(0, +), "The bars sum to the daily bar")
     }
 
     // MARK: - NS upload race (values changed while a POST was in flight)

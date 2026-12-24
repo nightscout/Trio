@@ -35,7 +35,8 @@ protocol APSManager {
     func simulateDetermineBasal(
         simulatedCarbsAmount: Decimal,
         simulatedBolusAmount: Decimal,
-        simulatedCarbsDate: Date?
+        simulatedCarbsDate: Date?,
+        simulatedInsulinType: String?
     ) async -> Determination?
     func roundBolus(amount: Decimal) -> Decimal
     var lastError: CurrentValueSubject<Error?, Never> { get }
@@ -49,6 +50,19 @@ extension APSManager {
         await enactBolus(amount: amount, isSMB: isSMB) { (result: BolusEnactmentResult) in
             callback?(result.isSuccess, result.message)
         }
+    }
+
+    func simulateDetermineBasal(
+        simulatedCarbsAmount: Decimal,
+        simulatedBolusAmount: Decimal,
+        simulatedCarbsDate: Date?
+    ) async -> Determination? {
+        await simulateDetermineBasal(
+            simulatedCarbsAmount: simulatedCarbsAmount,
+            simulatedBolusAmount: simulatedBolusAmount,
+            simulatedCarbsDate: simulatedCarbsDate,
+            simulatedInsulinType: nil
+        )
     }
 }
 
@@ -648,7 +662,8 @@ final class BaseAPSManager: APSManager, Injectable {
     func simulateDetermineBasal(
         simulatedCarbsAmount: Decimal,
         simulatedBolusAmount: Decimal,
-        simulatedCarbsDate: Date? = nil
+        simulatedCarbsDate: Date? = nil,
+        simulatedInsulinType: String? = nil
     ) async -> Determination? {
         do {
             let temp = try await fetchCurrentTempBasal(date: Date.now)
@@ -661,6 +676,7 @@ final class BaseAPSManager: APSManager, Injectable {
                 simulatedCarbsAmount: simulatedCarbsAmount,
                 simulatedBolusAmount: simulatedBolusAmount,
                 simulatedCarbsDate: simulatedCarbsDate,
+                simulatedInsulinType: simulatedInsulinType,
                 simulation: true
             )
         } catch {

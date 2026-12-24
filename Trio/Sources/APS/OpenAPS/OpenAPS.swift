@@ -117,7 +117,8 @@ final class OpenAPS {
     private func parsePumpHistory(
         on context: NSManagedObjectContext,
         _ pumpHistoryObjectIDs: [NSManagedObjectID],
-        simulatedBolusAmount: Decimal? = nil
+        simulatedBolusAmount: Decimal? = nil,
+        simulatedInsulinType: String? = nil
     ) async throws -> [PumpHistoryEvent] {
         // Empty history returns an empty array, which also drops any simulated bolus.
         guard !pumpHistoryObjectIDs.isEmpty else { return [] }
@@ -141,7 +142,10 @@ final class OpenAPS {
 
             // Optionally add the simulated bolus for the bolus-preview simulation
             if let simulatedBolusAmount = simulatedBolusAmount {
-                events.insert(self.createSimulatedBolusEvent(simulatedBolusAmount: simulatedBolusAmount), at: 0)
+                events.insert(
+                    self.createSimulatedBolusEvent(simulatedBolusAmount: simulatedBolusAmount, insulinType: simulatedInsulinType),
+                    at: 0
+                )
             }
 
             return events
@@ -162,7 +166,7 @@ final class OpenAPS {
         return pumpHistory.flatMap { $0.toPumpHistoryEvents() }
     }
 
-    private func createSimulatedBolusEvent(simulatedBolusAmount: Decimal) -> PumpHistoryEvent {
+    private func createSimulatedBolusEvent(simulatedBolusAmount: Decimal, insulinType: String?) -> PumpHistoryEvent {
         // for the timestamp, subtract 1 second from now to ensure
         // that the algorithm take this simulated bolus into account
         PumpHistoryEvent(
@@ -172,7 +176,8 @@ final class OpenAPS {
             amount: simulatedBolusAmount,
             duration: 0,
             isSMB: true,
-            isExternal: false
+            isExternal: false,
+            insulinModel: insulinType.map { InsulinModelSnapshot(typeIdentifier: $0) }
         )
     }
 
@@ -235,6 +240,7 @@ final class OpenAPS {
         simulatedCarbsAmount: Decimal? = nil,
         simulatedBolusAmount: Decimal? = nil,
         simulatedCarbsDate: Date? = nil,
+        simulatedInsulinType: String? = nil,
         simulation: Bool = false
     ) async throws -> Determination? {
         let context = newContext("determineBasal")
@@ -272,7 +278,12 @@ final class OpenAPS {
             rawAutosens,
             hasSufficientTdd
         ) = await (
-            try parsePumpHistory(on: context, await pumpHistoryObjectIDs, simulatedBolusAmount: simulatedBolusAmount),
+            try parsePumpHistory(
+                on: context,
+                await pumpHistoryObjectIDs,
+                simulatedBolusAmount: simulatedBolusAmount,
+                simulatedInsulinType: simulatedInsulinType
+            ),
             try carbsFetch,
             try glucoseFetch,
             try prepareTrioCustomOrefVariables,

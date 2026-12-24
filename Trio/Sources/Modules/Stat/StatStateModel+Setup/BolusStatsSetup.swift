@@ -75,9 +75,13 @@ extension Stat.StateModel {
         return await bolusTaskContext.perform {
             (results as? [BolusStored] ?? []).compactMap { bolus in
                 guard let date = bolus.pumpEvent?.timestamp else { return nil }
+                let amount = PumpEventStored.subcutaneousEquivalent(
+                    of: bolus.amount?.decimalValue ?? 0,
+                    insulinType: bolus.pumpEvent?.insulinType
+                )
                 return BolusEntry(
                     date: date,
-                    amount: bolus.amount?.doubleValue ?? 0,
+                    amount: amount.doubleValue,
                     isSMB: bolus.isSMB,
                     isExternal: bolus.isExternal
                 )

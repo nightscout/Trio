@@ -103,11 +103,62 @@ enum IobCalculation {
 
     /// Only valid for exponential curves; `lookupPeak` only returns nil for bilinear
     static func curveConstants(peak: Double, dia: Decimal) -> CurveConstants {
-        let end = Double(dia) * 60
+        curveConstants(peak: peak, end: Double(dia) * 60)
+    }
+
+    /// `end` in minutes, for a model whose duration is not a whole number of hours
+    static func curveConstants(peak: Double, end: Double) -> CurveConstants {
         let tau = peak * (1 - peak / end) / (1 - 2 * peak / end)
         let a = 2 * tau / end
         let S = 1 / (1 - a + (1 + a) * exp(-end / tau))
         return CurveConstants(end: end, tau: tau, c0: S / pow(tau, 2), c1: S * (1 - a), c2: tau * end * (1 - a))
+    }
+
+    /// Inhaled Technosphere insulin (Afrezza). Both its time-action curve and the amount the
+    /// algorithm counts depend on the labelled dose, so neither comes from the profile.
+    /// DRAFT: the anchors and `potency` need clinical review before any in-vivo use.
+    enum Afrezza {
+        /// `InsulinType.identifier` for Afrezza. A literal because the algorithm package
+        /// compiles without LoopKit; it still needs an app-target pin, next to
+        /// `testDefaultPeaksMatchLoopKit`.
+        static let identifier = "afrezza"
+
+        /// Subcutaneous-equivalent units per labelled Afrezza unit
+        static let potency: Decimal = 0.5
+
+        /// tGIRmax and tGIRend in minutes at 4, 12 and 48 labelled units, T1D euglycemic clamp
+        private static let anchors: [(lnDose: Double, peak: Double, end: Double)] = [
+            (log(4), 33.4, 109.0),
+            (log(12), 42.6, 186.7),
+            (log(48), 55.0, 384.6)
+        ]
+
+        /// Peak and end, linear in `ln D` between the anchors and held flat outside them:
+        /// nothing below 4 or above 48 labelled units was measured
+        static func timing(labelledDose dose: Decimal) -> (peak: Double, end: Double) {
+            let x = log(Double(dose))
+            guard x > anchors[0].lnDose else { return (anchors[0].peak, anchors[0].end) }
+            guard x < anchors[2].lnDose else { return (anchors[2].peak, anchors[2].end) }
+            let (lo, hi) = x <= anchors[1].lnDose ? (anchors[0], anchors[1]) : (anchors[1], anchors[2])
+            let f = (x - lo.lnDose) / (hi.lnDose - lo.lnDose)
+            return (lo.peak + (hi.peak - lo.peak) * f, lo.end + (hi.end - lo.end) * f)
+        }
+
+        static func curveConstants(labelledDose dose: Decimal) -> CurveConstants {
+            let (peak, end) = timing(labelledDose: dose)
+            let constants = IobCalculation.curveConstants(peak: peak, end: end)
+            // c2 is exactly 0 where end/peak hits 2 + sqrt(2), two doubles wide around
+            // D = 4.5077; there the IOB expression is 0 * inf and the dose reads as zero IOB
+            guard constants.c2 == 0 else { return constants }
+            return IobCalculation.curveConstants(peak: peak.nextUp, end: end)
+        }
+    }
+
+    /// The amount the algorithm counts for a dose. Labelled Afrezza units are not subcutaneous
+    /// units; `amount` keeps the labelled dose so the curve resolver still sees it.
+    static func subcutaneousEquivalent(of event: ComputedPumpHistoryEvent) -> Decimal? {
+        guard let amount = event.amount else { return nil }
+        return event.insulinModel?.typeIdentifier == Afrezza.identifier ? amount * Afrezza.potency : amount
     }
 
     /// Same math as `iobCalc` with the loop-invariant constants substituted
@@ -183,6 +234,14 @@ enum IobCalculation {
         entries.reserveCapacity(treatments.count)
         for event in treatments {
             guard let insulin = event.insulin else { continue }
+            // an inhaled dose takes its curve from the labelled dose: neither the profile's
+            // model nor the 5 h floor below describes it
+            if event.insulinModel?.typeIdentifier == Afrezza.identifier, let dose = event.amount, dose > 0 {
+                let constants = Afrezza.curveConstants(labelledDose: dose)
+                diaSeconds = max(diaSeconds, constants.end * 60)
+                entries.append((timestamp: event.timestamp, insulin: Double(insulin), constants: constants))
+                continue
+            }
             var eventDia = dia
             if let storedDia = event.insulinModel?.actionDuration {
                 if storedDia > 0 {
