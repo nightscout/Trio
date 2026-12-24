@@ -7,6 +7,7 @@ import SwiftUI
 extension PumpConfig {
     final class StateModel: BaseStateModel<Provider> {
         @Published var setupPump = false
+        @Published var showPumpSetupUnavailable = false
         private(set) var setupPumpEntry: PumpCatalogEntry?
         @Published var pumpState: PumpDisplayState?
         private(set) var initialSettings: PumpInitialSettings = .default
@@ -18,29 +19,23 @@ extension PumpConfig {
                 .receive(on: DispatchQueue.main)
                 .assign(to: \.pumpState, on: self)
                 .store(in: &lifetime)
-            Task {
-                let basalSchedule = BasalRateSchedule(
-                    dailyItems: await provider.getBasalProfile().map {
-                        RepeatingScheduleValue(
-                            startTime: $0.minutes.minutes.timeInterval,
-                            value: Double($0.rate).roundedDouble(toPlaces: 3)
-                        )
-                    }
-                )
-
-                let pumpSettings = provider.pumpSettings()
-
-                await MainActor.run {
-                    initialSettings = PumpInitialSettings(
-                        maxBolusUnits: Double(pumpSettings.maxBolus),
-                        maxBasalRateUnitsPerHour: Double(pumpSettings.maxBasal),
-                        basalSchedule: basalSchedule!
-                    )
-                }
-            }
         }
 
+        /// Reads the basal schedule as the setup opens, so the pump is set up with the rates in use. When they cannot
+        /// be read, the setup does not open: the pump would be set up with other rates.
         func addPump(_ entry: PumpCatalogEntry) {
+            do {
+                let pumpSettings = provider.pumpSettings()
+                initialSettings = PumpInitialSettings(
+                    maxBolusUnits: Double(pumpSettings.maxBolus),
+                    maxBasalRateUnitsPerHour: Double(pumpSettings.maxBasal),
+                    basalSchedule: try provider.basalScheduleForPumpSetup()
+                )
+            } catch {
+                warning(.pump, "Pump setup not opened: the therapy settings could not be read", error: error)
+                showPumpSetupUnavailable = true
+                return
+            }
             setupPumpEntry = entry
             setupPump = true
         }

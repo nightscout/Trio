@@ -581,6 +581,14 @@ private extension AlertCatalogRegistry {
             "Profiles Need Attention",
             "Profiles",
             .profilesNotActivatable
+        ),
+        addEntry(
+            "trio.therapyProfiles",
+            "legacyImport.blocked",
+            .timeSensitive,
+            "Therapy Settings Not Confirmed",
+            "Profiles",
+            .therapySettingsNotConfirmed
         )
     ]
 }

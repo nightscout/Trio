@@ -261,7 +261,8 @@ import Testing
             ("scheduledSwitch.pending", Alert.CatalogConcept.scheduledProfileSwitchNotDone),
             ("scheduledSwitch.failed", Alert.CatalogConcept.scheduledProfileSwitchNotDone),
             ("scheduledSwitch.done", Alert.CatalogConcept.profileSwitched),
-            ("profilesNotActivatable", Alert.CatalogConcept.profilesNotActivatable)
+            ("profilesNotActivatable", Alert.CatalogConcept.profilesNotActivatable),
+            ("legacyImport.blocked", Alert.CatalogConcept.therapySettingsNotConfirmed)
         ]
     ) func trioProfileConcepts(alertID: String, expected: Alert.CatalogConcept) {
         #expect(AlertCatalogRegistry.lookup(id("trio.therapyProfiles", alertID))?.concept == expected)

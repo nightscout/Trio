@@ -1,4 +1,5 @@
 import Combine
+import LoopKit
 import LoopKitUI
 import RileyLinkBLEKit
 
@@ -14,10 +15,8 @@ extension PumpConfig {
             apsManager.pumpDisplayState.eraseToAnyPublisher()
         }
 
-        func getBasalProfile() async -> [BasalProfileEntry] {
-            await storage.retrieveAsync(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
-                ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
-                ?? []
+        func basalScheduleForPumpSetup() throws -> BasalRateSchedule {
+            try therapyProfileStorage.requireBasalRateSchedule()
         }
 
         func pumpSettings() -> PumpSettings {

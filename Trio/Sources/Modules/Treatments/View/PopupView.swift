@@ -833,7 +833,10 @@ struct PopupView: View {
 
             // Display appropriate warnings based on current conditions as a header on this card.
             // Each warning indicates a specific safety concern.
-            if isLoopStale {
+            if let unavailableReason = state.calculationUnavailableReason {
+                Text(unavailableReason.message)
+                    .warningStyle(.red)
+            } else if isLoopStale {
                 Text("Last loop was > 15 m ago.")
                     .warningStyle(warningColor)
             } else if state.currentBG < 54 {

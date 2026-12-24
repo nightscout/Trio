@@ -334,6 +334,16 @@ extension Home {
                     )
                 }
             }
+            .alert(
+                String(localized: "Pump Setup Unavailable"),
+                isPresented: $state.showPumpSetupUnavailable
+            ) {
+                Button(String(localized: "OK"), role: .cancel) {}
+            } message: {
+                Text(
+                    "The pump cannot be set up because your therapy settings could not be read. Check your therapy settings and try again."
+                )
+            }
             // CGM RELATED
             .sheet(isPresented: $state.shouldDisplayCGMSetupSheet) {
                 switch state.cgmCurrent.type {

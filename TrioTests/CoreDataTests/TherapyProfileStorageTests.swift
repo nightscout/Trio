@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import LoopKit
 import Swinject
 import Testing
 @testable import Trio
@@ -72,6 +73,50 @@ import Testing
         let profile = TherapyProfileFixtures.profile("Order", basal: [(0, 1), (1800, 1.1), (3600, 1.2), (84600, 0.9)])
         try await storage.storeProfiles(StoredTherapyProfiles(activeProfileName: "Default", inactiveProfiles: [profile]))
         #expect(try await storage.fetchProfiles().inactiveProfiles == [profile])
+    }
+
+    @Test("The copy kept in memory after a store is what the next launch reads") func copyInMemory() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        let storage = context.profileStorage
+        let settledAt = Date(timeIntervalSince1970: 1_800_000_000)
+        try await storage.storeProfiles(StoredTherapyProfiles(
+            activeProfileName: "Default",
+            inactiveProfiles: [TherapyProfileFixtures.profile("Night"), TherapyProfileFixtures.profile("Sport")],
+            activeProfileValues: TherapyProfileFixtures.profile("Default", basal: [(0, 1)]),
+            scheduledSwitches: [ScheduledProfileSwitch(id: "n", profileName: "Night", weekday: 3, time: 79200)]
+        ))
+        // Replaces rows of the same names, with schedules and profiles out of order.
+        try await storage.storeProfiles(
+            StoredTherapyProfiles(
+                activeProfileName: "Sport",
+                inactiveProfiles: [
+                    TherapyProfileFixtures.profile("Weekend", basal: [(43200, 0.8), (0, 0.6)]),
+                    TherapyProfileFixtures.profile("Default", target: [(28800, 110, 110), (0, 120, 130)])
+                ],
+                activeProfileValues: TherapyProfileFixtures.profile("x", basal: [(21600, 0.65), (0, 0.5)], sens: [(0, 70)]),
+                scheduledSwitches: [
+                    ScheduledProfileSwitch(id: "w", profileName: "Weekend", weekday: 7, time: 25200, paused: true),
+                    ScheduledProfileSwitch(id: "s", profileName: "Default", weekday: 2, time: 21600)
+                ],
+                scheduledSwitchesSettledAt: settledAt
+            ),
+            switchDate: settledAt,
+            switchTrigger: .local
+        )
+
+        let inMemory = try storage.storedProfiles()
+        #expect(inMemory.activeProfileName == "Sport")
+        #expect(inMemory.inactiveProfiles.map(\.name) == ["Default", "Weekend"])
+        #expect(inMemory.scheduledSwitches.count == 2)
+        #expect(inMemory == (try await storage.fetchProfiles()))
+        #expect(inMemory == (try context.relaunched().profileStorage.storedProfiles()))
+    }
+
+    @Test("A first read that succeeds is not reported") func readableFromTheStart() async throws {
+        let reports = ReportCounter()
+        storage.onReadableAgain { reports.increment() }
+        _ = try storage.storedProfiles()
+        #expect(reports.total == 0)
     }
 
     @Test("Scheduled switches and the settled instant are stored and replaced with the profiles") func scheduledSwitches() async throws {
@@ -202,6 +247,33 @@ import Testing
         #expect(try await storage.fetchProfiles() == stored)
     }
 
+    @Test("A schedule with the same start time twice is refused and nothing changes") func duplicateStartTimes() async throws {
+        let stored = StoredTherapyProfiles(
+            activeProfileName: "Default",
+            inactiveProfiles: [TherapyProfileFixtures.profile("Sport")]
+        )
+        try await storage.storeProfiles(stored)
+
+        let duplicates = [
+            TherapyProfileFixtures.profile("Sport", basal: [(0, 1), (21600, 1.2), (21600, 0.8)]),
+            TherapyProfileFixtures.profile("Sport", carbratio: [(0, 10), (0, 12)]),
+            TherapyProfileFixtures.profile("Sport", sens: [(0, 50), (3600, 60), (3600, 40)]),
+            TherapyProfileFixtures.profile("Sport", target: [(0, 100, 100), (7200, 110, 110), (7200, 90, 90)])
+        ]
+        for profile in duplicates {
+            var inactive = stored
+            inactive.inactiveProfiles = [profile]
+            var active = stored
+            active.activeProfileValues = profile
+            for profiles in [inactive, active] {
+                await #expect(throws: TherapyProfileStorageError.self) {
+                    try await storage.storeProfiles(profiles)
+                }
+            }
+        }
+        #expect(try await storage.fetchProfiles() == stored)
+    }
+
     @Test("Values, scheduled switches or a settled instant without an active profile are refused") func noActiveProfile() async throws {
         let refused = [
             StoredTherapyProfiles(
@@ -225,4 +297,41 @@ import Testing
         #expect(try await rowCount(TherapyProfileStored.self) == 0)
         #expect(try await rowCount(ScheduledProfileSwitchStored.self) == 0)
     }
+
+    @Test("A pump is set up with the stored basal rates") func basalScheduleForPumpSetup() async throws {
+        let sport = TherapyProfileFixtures.profile("Sport", basal: [(0, 0.5), (21600, 0.65), (79200, 0.55)])
+        var stored = StoredTherapyProfiles(activeProfileName: "Sport", inactiveProfiles: [])
+        stored.activeProfileValues = sport
+        try await storage.storeProfiles(stored)
+
+        let schedule = try storage.requireBasalRateSchedule()
+        #expect(schedule.items.map(\.startTime) == [0, 21600, 79200])
+        #expect(schedule.items.map(\.value) == [0.5, 0.65, 0.55])
+    }
+
+    @Test(
+        "Before therapy settings are first stored, a pump is set up with the bundled defaults"
+    ) func basalScheduleBeforeFirstStore() throws {
+        let schedule = try storage.requireBasalRateSchedule()
+        #expect(schedule.items.count == TrioTherapyProfile.bundledDefaults.basal.count)
+    }
+
+    @Test("While the profiles are blocked, there is no basal schedule to set a pump up with") func basalScheduleWhileBlocked(
+    ) async throws {
+        var stored = StoredTherapyProfiles(activeProfileName: "Default", inactiveProfiles: [])
+        stored.activeProfileValues = TherapyProfileFixtures.profile("Default")
+        try await storage.storeProfiles(stored)
+        storage.blockProfiles(.legacyImportUnconfirmed)
+
+        #expect(throws: TherapyProfileStorageError.legacyImportUnconfirmed) {
+            try storage.requireBasalRateSchedule()
+        }
+    }
+}
+
+private final class ReportCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    var total: Int { lock.withLock { value } }
+    func increment() { lock.withLock { value += 1 } }
 }

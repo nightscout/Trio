@@ -1,4 +1,5 @@
 import Foundation
+import LoopKit
 import LoopKitUI
 
 enum Home {
@@ -23,6 +24,7 @@ protocol HomeProvider: Provider {
     func heartbeatNow()
     func pumpSettings() async -> PumpSettings
     func getBasalProfile() async -> [BasalProfileEntry]
+    func basalScheduleForPumpSetup() throws -> BasalRateSchedule
     func pumpReservoir() async -> Decimal?
     func getBGTargets() async -> BGTargets
 }

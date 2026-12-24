@@ -97,6 +97,16 @@ enum TherapyProfileValidator {
             ?? validateTargets(profile)
     }
 
+    /// Same as `validate`, for values taken over from an earlier version.
+    /// Start times off the half hour and values off the editor's steps are accepted, since they were already in use.
+    /// Value ranges, max basal, rates the pump supports and the order of the start times are still checked.
+    static func validateImported(_ profile: TrioTherapyProfile, basalLimits: TherapyBasalLimits) -> String? {
+        validateBasal(profile, basalLimits: basalLimits, onEditorGrid: false)
+            ?? validateCarbRatios(profile, onEditorGrid: false)
+            ?? validateSensitivities(profile, onEditorGrid: false)
+            ?? validateTargets(profile, onEditorGrid: false)
+    }
+
     /// The reason the schedules of `profile` that differ from `original` are not acceptable, or nil. An unchanged schedule
     /// is not checked, so a stored profile can be corrected one schedule at a time; activating it checks every schedule.
     static func validateChanges(
@@ -110,8 +120,16 @@ enum TherapyProfileValidator {
             ?? (profile.target != original.target ? validateTargets(profile) : nil)
     }
 
-    static func validateBasal(_ profile: TrioTherapyProfile, basalLimits: TherapyBasalLimits) -> String? {
-        if let reason = validateSchedule(profile.basal.map(\.seconds), label: String(localized: "Basal Rates")) {
+    static func validateBasal(
+        _ profile: TrioTherapyProfile,
+        basalLimits: TherapyBasalLimits,
+        onEditorGrid: Bool = true
+    ) -> String? {
+        if let reason = validateSchedule(
+            profile.basal.map(\.seconds),
+            label: String(localized: "Basal Rates"),
+            onEditorGrid: onEditorGrid
+        ) {
             return reason
         }
         let allowedRates = basalLimits.allowedRates
@@ -133,26 +151,42 @@ enum TherapyProfileValidator {
         return nil
     }
 
-    static func validateCarbRatios(_ profile: TrioTherapyProfile) -> String? {
-        validateSchedule(profile.carbRatio.map(\.seconds), label: String(localized: "Carb Ratios"))
-            ?? validateValues(profile.carbRatio, range: TherapyProfileLimits.carbRatio, label: String(localized: "Carb Ratio"))
-    }
-
-    static func validateSensitivities(_ profile: TrioTherapyProfile) -> String? {
-        validateSchedule(profile.sensitivity.map(\.seconds), label: String(localized: "Insulin Sensitivities"))
-            ?? validateValues(profile.sensitivity, range: TherapyProfileLimits.sensitivity, label: String(localized: "ISF"))
-    }
-
-    static func validateTargets(_ profile: TrioTherapyProfile) -> String? {
-        validateSchedule(profile.target.map(\.seconds), label: String(localized: "Glucose Targets"))
+    static func validateCarbRatios(_ profile: TrioTherapyProfile, onEditorGrid: Bool = true) -> String? {
+        validateSchedule(profile.carbRatio.map(\.seconds), label: String(localized: "Carb Ratios"), onEditorGrid: onEditorGrid)
             ?? validateValues(
-                profile.target.map { TherapyScheduleEntry(seconds: $0.seconds, value: $0.low) },
-                range: TherapyProfileLimits.target,
-                label: String(localized: "Target")
+                profile.carbRatio,
+                range: TherapyProfileLimits.carbRatio,
+                label: String(localized: "Carb Ratio"),
+                onEditorGrid: onEditorGrid
             )
     }
 
-    static func validateSchedule(_ starts: [Int], label: String) -> String? {
+    static func validateSensitivities(_ profile: TrioTherapyProfile, onEditorGrid: Bool = true) -> String? {
+        validateSchedule(
+            profile.sensitivity.map(\.seconds),
+            label: String(localized: "Insulin Sensitivities"),
+            onEditorGrid: onEditorGrid
+        )
+            ?? validateValues(
+                profile.sensitivity,
+                range: TherapyProfileLimits.sensitivity,
+                label: String(localized: "ISF"),
+                onEditorGrid: onEditorGrid
+            )
+    }
+
+    static func validateTargets(_ profile: TrioTherapyProfile, onEditorGrid: Bool = true) -> String? {
+        validateSchedule(profile.target.map(\.seconds), label: String(localized: "Glucose Targets"), onEditorGrid: onEditorGrid)
+            ?? validateValues(
+                profile.target.map { TherapyScheduleEntry(seconds: $0.seconds, value: $0.low) },
+                range: TherapyProfileLimits.target,
+                label: String(localized: "Target"),
+                onEditorGrid: onEditorGrid
+            )
+    }
+
+    /// With `onEditorGrid` false, start times off the half hour are accepted.
+    static func validateSchedule(_ starts: [Int], label: String, onEditorGrid: Bool = true) -> String? {
         guard let first = starts.first else {
             return String(localized: "\(label): the schedule is empty.")
         }
@@ -163,7 +197,7 @@ enum TherapyProfileValidator {
             return String(localized: "\(label): the schedule has more than \(TherapyProfileLimits.maxSegments) entries.")
         }
         for (index, start) in starts.enumerated() {
-            if start < 0 || start >= 86400 || start % TherapyProfileLimits.segmentSeconds != 0 {
+            if start < 0 || start >= 86400 || (onEditorGrid && start % TherapyProfileLimits.segmentSeconds != 0) {
                 return String(localized: "\(label): start times must be on the hour or half hour.")
             }
             if index > 0, start <= starts[index - 1] {
@@ -213,7 +247,8 @@ enum TherapyProfileValidator {
     private static func validateValues(
         _ entries: [TherapyScheduleEntry],
         range: TherapyProfileLimits.Range,
-        label: String
+        label: String,
+        onEditorGrid: Bool = true
     ) -> String? {
         for entry in entries {
             let time = timeString(entry.seconds)
@@ -223,7 +258,7 @@ enum TherapyProfileValidator {
                     localized: "\(label) \(value) at \(time) is outside \(range.min.formatted())–\(range.max.formatted())."
                 )
             }
-            if !isMultiple(entry.value - range.min, of: range.step) {
+            if onEditorGrid, !isMultiple(entry.value - range.min, of: range.step) {
                 return String(localized: "\(label) \(value) at \(time) is not a multiple of \(range.step.formatted()).")
             }
         }

@@ -533,16 +533,7 @@ import Testing
     }
 
     @Test("Verify getCurrentSettingValue returns correct values based on time") func testGetCurrentSettingValue() async throws {
-        // STEP 1: Backup current settings
-        let originalBasalProfile = await fileStorage.retrieveAsync(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
-        let originalCarbRatios = await fileStorage.retrieveAsync(OpenAPS.Settings.carbRatios, as: CarbRatios.self)
-        let originalBGTargets = await fileStorage.retrieveAsync(OpenAPS.Settings.bgTargets, as: BGTargets.self)
-        let originalISFValues = await fileStorage.retrieveAsync(
-            OpenAPS.Settings.insulinSensitivities,
-            as: InsulinSensitivities.self
-        )
-
-        // STEP 2: Setup test data with known values
+        // STEP 1: Setup test data with known values
         // Note: Entries must be sorted by time for the algorithm to work correctly
         let basalProfile = [
             BasalProfileEntry(start: "00:00", minutes: 0, rate: 1.0), // 12:00 AM - 6:00 AM: 1.0
@@ -577,13 +568,18 @@ import Testing
             ]
         )
 
-        // STEP 3: Store test data
-        fileStorage.save(basalProfile, as: OpenAPS.Settings.basalProfile)
-        fileStorage.save(carbRatios, as: OpenAPS.Settings.carbRatios)
-        fileStorage.save(bgTargets, as: OpenAPS.Settings.bgTargets)
-        fileStorage.save(isfValues, as: OpenAPS.Settings.insulinSensitivities)
+        // STEP 2: Store test data as the active therapy profile's values.
+        // Uses its own in-memory storage, so nothing is left behind in the app's storage for the next test run.
+        let context = try await TherapyProfileTestContext.make(live: TrioTherapyProfile(
+            name: TrioTherapyProfile.defaultName,
+            basalProfile: basalProfile,
+            carbRatios: carbRatios,
+            insulinSensitivities: isfValues,
+            bgTargets: bgTargets
+        ))
+        let liveSettings = try context.profileStorage.requireLiveSettings()
 
-        // STEP 4: Define test cases with specific times and expected values
+        // STEP 3: Define test cases with specific times and expected values
         // Format: (hour, minute, [setting type: expected value])
         let testTimes: [(hour: Int, minute: Int, expected: [SettingType: Decimal])] = [
             // Test midnight values (00:00)
@@ -618,7 +614,7 @@ import Testing
             )
         ]
 
-        // STEP 5: Test each time point
+        // STEP 4: Test each time point
         for testTime in testTimes {
             // Create a date object for the test time
             let calendar = Calendar.current
@@ -633,7 +629,7 @@ import Testing
             // Test each setting type at this time
             for (type, expectedValue) in testTime.expected {
                 // Get the actual value for this setting at the test time
-                let value = await getCurrentSettingValue(for: type, at: testDate)
+                let value = getCurrentSettingValue(for: type, at: testDate, in: liveSettings)
 
                 // Compare with expected value
                 #expect(
@@ -646,20 +642,6 @@ import Testing
                     """
                 )
             }
-        }
-
-        // STEP 6: Cleanup - Restore original settings
-        if let originalBasalProfile = originalBasalProfile {
-            fileStorage.save(originalBasalProfile, as: OpenAPS.Settings.basalProfile)
-        }
-        if let originalCarbRatios = originalCarbRatios {
-            fileStorage.save(originalCarbRatios, as: OpenAPS.Settings.carbRatios)
-        }
-        if let originalBGTargets = originalBGTargets {
-            fileStorage.save(originalBGTargets, as: OpenAPS.Settings.bgTargets)
-        }
-        if let originalISFValues = originalISFValues {
-            fileStorage.save(originalISFValues, as: OpenAPS.Settings.insulinSensitivities)
         }
     }
 
@@ -838,6 +820,76 @@ import Testing
 // Copied over from BolusCalculationManager as they are not included in the protocol definition (and I don´t want them to be included)
 
 extension BolusCalculatorTests {
+    @Test("No recommendation when the therapy settings cannot be read") func testBlockedTherapySettings() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let calculator = BaseBolusCalculationManager(resolver: context.resolver)
+        context.profileStorage.blockProfiles(.legacyImportFailed("unreadable file"))
+
+        let result = await calculator.handleBolusCalculation(
+            carbs: 40,
+            useFattyMealCorrection: false,
+            useSuperBolus: true,
+            lastLoopDate: Date(),
+            minPredBG: 100,
+            simulatedCOB: nil,
+            isBackdated: false
+        )
+
+        #expect(result.insulinCalculated == 0)
+        #expect(result.wholeCalc == 0)
+        #expect(result.superBolusInsulin == 0)
+        #expect(result.unavailableReason == .therapySettingsUnavailable)
+    }
+
+    @Test("No recommendation when a schedule has no entry for now") func testScheduleWithoutCurrentEntry() async throws {
+        let context = try await TherapyProfileTestContext.make(live: TherapyProfileFixtures.profile("Default", carbratio: []))
+        let calculator = BaseBolusCalculationManager(resolver: context.resolver)
+
+        let result = await calculator.handleBolusCalculation(
+            carbs: 40,
+            useFattyMealCorrection: false,
+            useSuperBolus: false,
+            lastLoopDate: Date(),
+            minPredBG: 100,
+            simulatedCOB: nil,
+            isBackdated: false
+        )
+
+        #expect(result.insulinCalculated == 0)
+        #expect(result.unavailableReason == .therapySettingsUnavailable)
+    }
+
+    @Test("Readable therapy settings give no unavailable reason") func testReadableTherapySettings() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let calculator = BaseBolusCalculationManager(resolver: context.resolver)
+
+        let result = await calculator.handleBolusCalculation(
+            carbs: 40,
+            useFattyMealCorrection: false,
+            useSuperBolus: false,
+            lastLoopDate: Date(),
+            minPredBG: 100,
+            simulatedCOB: nil,
+            isBackdated: false
+        )
+
+        #expect(result.unavailableReason == nil)
+    }
+
+    @Test("Current schedule value follows the time of day") func testCurrentScheduleValue() throws {
+        let entries: [(start: String, value: Decimal)] = [("00:00:00", 1), ("06:00:00", 2), ("18:30", 3)]
+        func time(_ hour: Int, _ minute: Int) throws -> Date {
+            try #require(Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()))
+        }
+
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(0, 0)) == 1)
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(5, 59)) == 1)
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(6, 0)) == 2)
+        #expect(TherapySettingsUtil.currentValue(of: entries, at: try time(23, 59)) == 3)
+        #expect(TherapySettingsUtil.currentValue(of: [], at: try time(12, 0)) == nil)
+        #expect(TherapySettingsUtil.currentValue(of: [("08:00", 1)], at: try time(7, 0)) == nil)
+    }
+
     private enum SettingType {
         case basal
         case carbRatio
@@ -866,7 +918,7 @@ extension BolusCalculatorTests {
     /// Gets the current setting value for a specific setting type based on the time of day
     /// - Parameter type: The type of setting to retrieve (basal, carbRatio, bgTarget, or isf)
     /// - Returns: The current decimal value for the specified setting type
-    private func getCurrentSettingValue(for type: SettingType, at date: Date) async -> Decimal {
+    private func getCurrentSettingValue(for type: SettingType, at date: Date, in settings: TrioTherapyProfile) -> Decimal {
         let calendar = Calendar.current
         // Wall-clock minutes; elapsed time since midnight is off by an hour on DST days
         let components = calendar.dateComponents([.hour, .minute], from: date)
@@ -874,19 +926,19 @@ extension BolusCalculatorTests {
 
         switch type {
         case .basal:
-            let profile = await getBasalProfile()
+            let profile = settings.basalProfileEntries
             return profile.last { $0.minutes <= minutesSinceMidnight }?.rate ?? 0
 
         case .carbRatio:
-            let ratios = await getCarbRatios()
+            let ratios = settings.carbRatios
             return ratios.schedule.last { $0.offset <= minutesSinceMidnight }?.ratio ?? 0
 
         case .bgTarget:
-            let targets = await getBGTargets()
+            let targets = settings.bgTargets
             return targets.targets.last { $0.offset <= minutesSinceMidnight }?.low ?? 0
 
         case .isf:
-            let sensitivities = await getISFValues()
+            let sensitivities = settings.insulinSensitivities
             return sensitivities.sensitivities.last { $0.offset <= minutesSinceMidnight }?.sensitivity ?? 0
         }
     }
@@ -897,41 +949,5 @@ extension BolusCalculatorTests {
         await fileStorage.retrieveAsync(OpenAPS.Settings.settings, as: PumpSettings.self)
             ?? PumpSettings(from: OpenAPS.defaults(for: OpenAPS.Settings.settings))
             ?? PumpSettings(insulinActionCurve: 10, maxBolus: 10, maxBasal: 2)
-    }
-
-    /// Retrieves the basal profile from storage
-    /// - Returns: Array of BasalProfileEntry objects
-    private func getBasalProfile() async -> [BasalProfileEntry] {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
-            ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
-            ?? []
-    }
-
-    /// Retrieves carb ratios from storage
-    /// - Returns: CarbRatios object containing carb ratio schedule
-    private func getCarbRatios() async -> CarbRatios {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.carbRatios, as: CarbRatios.self)
-            ?? CarbRatios(from: OpenAPS.defaults(for: OpenAPS.Settings.carbRatios))
-            ?? CarbRatios(units: .grams, schedule: [])
-    }
-
-    /// Retrieves blood glucose targets from storage
-    /// - Returns: BGTargets object containing target schedule
-    private func getBGTargets() async -> BGTargets {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.bgTargets, as: BGTargets.self)
-            ?? BGTargets(from: OpenAPS.defaults(for: OpenAPS.Settings.bgTargets))
-            ?? BGTargets(units: .mgdL, userPreferredUnits: .mgdL, targets: [])
-    }
-
-    /// Retrieves insulin sensitivity factors from storage
-    /// - Returns: InsulinSensitivities object containing sensitivity schedule
-    private func getISFValues() async -> InsulinSensitivities {
-        await fileStorage.retrieveAsync(OpenAPS.Settings.insulinSensitivities, as: InsulinSensitivities.self)
-            ?? InsulinSensitivities(from: OpenAPS.defaults(for: OpenAPS.Settings.insulinSensitivities))
-            ?? InsulinSensitivities(
-                units: .mgdL,
-                userPreferredUnits: .mgdL,
-                sensitivities: []
-            )
     }
 }

@@ -1089,6 +1089,144 @@
         }
       }
     },
+    "Your saved %@ could not be read." : {
+
+    },
+    "Your saved %@ are not valid." : {
+
+    },
+    "The therapy settings could not be saved correctly." : {
+
+    },
+    "basal rates" : {
+
+    },
+    "carb ratios" : {
+
+    },
+    "insulin sensitivities" : {
+
+    },
+    "glucose targets" : {
+
+    },
+    "therapy settings" : {
+
+    },
+    "Pump Setup Unavailable" : {
+
+    },
+    "The pump cannot be set up because your therapy settings could not be read. Check your therapy settings and try again." : {
+
+    },
+    "Open Trio to review and confirm your therapy settings. No automated insulin delivery takes place until you do." : {
+
+    },
+    "Trio could not take over your therapy settings from the previous version. Open Trio to set them up. No automated insulin delivery takes place until you do." : {
+
+    },
+    "Trio Is Not Looping" : {
+
+    },
+    "Therapy Settings Not Confirmed" : {
+
+    },
+    "Insulin delivery is suspended, so the basal rates cannot be sent to the pump. Your therapy settings are not saved and Trio is still not looping. Resume delivery and try again." : {
+
+    },
+    "Your therapy settings are not saved and Trio is still not looping. Make sure the pump is nearby and try again." : {
+
+    },
+    "A therapy profile with this name already exists." : {
+
+    },
+    "A therapy setting is out of range (%@)." : {
+
+    },
+    "Basal rates, carb ratios, insulin sensitivities and glucose targets are all required." : {
+
+    },
+    "Check every schedule below. Enter the missing ones and correct anything that is not what you use." : {
+
+    },
+    "Enter" : {
+
+    },
+    "Entered by you" : {
+
+    },
+    "From the previous version" : {
+
+    },
+    "Missing. Enter this schedule to continue." : {
+
+    },
+    "No automated insulin delivery takes place and the bolus calculator is unavailable." : {
+
+    },
+    "No therapy profile is active." : {
+
+    },
+    "Review Therapy Settings" : {
+
+    },
+    "Saved in Trio" : {
+
+    },
+    "Set Up Therapy Settings" : {
+
+    },
+    "The therapy settings are incomplete." : {
+
+    },
+    "The therapy settings of the previous version are not confirmed yet." : {
+
+    },
+    "Therapy settings could not be imported" : {
+
+    },
+    "Therapy settings could not be imported (%@)." : {
+
+    },
+    "Therapy Settings Saved" : {
+
+    },
+    "This schedule could not be recovered. The entry shown is a placeholder. Replace it with the values you use." : {
+
+    },
+    "Trio could not take over your basal rates, carb ratios, insulin sensitivities and glucose targets from the previous version." : {
+
+    },
+    "Trio has read your therapy settings from the previous version. Check every schedule below and correct anything that is not what you use." : {
+
+    },
+    "Trio is not looping until you confirm them." : {
+
+    },
+    "Trio is not looping until you have reviewed your therapy settings and completed onboarding." : {
+
+    },
+    "Trio will use these settings." : {
+
+    },
+    "Trio is not looping." : {
+
+    },
+    "Trio is not looping. Check your therapy settings and try again." : {
+
+    },
+    "The therapy settings could not be saved." : {
+
+    },
+    "Use These Settings" : {
+
+    },
+    "Use these therapy settings?" : {
+
+    },
+    "Your therapy settings (basal rates, carb ratios, insulin sensitivities and glucose targets) could not be imported. Trio is not looping." : {
+
+    },
     " " : {
       "localizations" : {
         "bg" : {
@@ -74689,6 +74827,9 @@
           }
         }
       }
+    },
+    "Bolus calculation failed." : {
+
     },
     "Bolus Calculator" : {
       "localizations" : {
@@ -353126,6 +353267,9 @@
         }
       }
     },
+    "Therapy settings could not be read." : {
+
+    },
     "Therapy settings show the current schedules. The range doesn't apply to them." : {
       "localizations" : {
         "bg" : {
@@ -381893,136 +382037,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trio 正常運行時間"
-          }
-        }
-      }
-    },
-    "Trio uses the new settings, but could not store them with the active profile. Save again to retry." : {
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trio používá nové nastavení, ale nepodařilo se jej uložit do aktivního profilu. Zkus nastavení uložit znovu."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trio verwendet die neuen Einstellungen, konnte sie aber nicht beim aktiven Profil speichern. Drücke Speichern um die erneut zu versuchen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trio utilise les nouveaux réglages, mais n’a pas pu les enregistrer avec le profil actif. Enregistrez à nouveau pour réessayer."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trio bruker de nye innstillingene, men kunne ikke lagre dem med den aktive profilen. Lagre på nytt for å prøve igjen."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trio korzysta z nowych ustawień, ale nie udało się ich zapisać w aktywnym profilu. Spróbuj ponownie, aby zapisać."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Trio uses the new settings, but could not store them with the active profile. Save again to retry."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trio 已套用新設定，但無法將其儲存在啟用中的設定檔。請再次儲存以重試。"
           }
         }
       }
