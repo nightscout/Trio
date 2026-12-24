@@ -64,4 +64,4 @@
 [submodule "TandemKit"]
 	path = TandemKit
 	url = https://github.com/jwoglom/TandemKit.git
-	branch = loop-dev
+	branch = trio
