@@ -96,9 +96,39 @@ import Testing
         #expect(model.errorMessage == nil)
         #expect(!context.manager.isBlockedByLegacyImport)
         let live = try context.profileStorage.requireLiveSettings()
+        // The start time off the half hour and the ISF off the editor's steps were in use before and are kept
+        #expect(live.basal.map(\.seconds) == [0, 22200])
         #expect(live.basal.map(\.value) == [0.85, 1.05].map(TherapyProfileFixtures.decimal))
         #expect(live.carbRatio.map(\.value) == [8])
         #expect(live.sensitivity.map(\.value) == [TherapyProfileFixtures.decimal(42.5)])
         #expect(live.target.map(\.low) == [100])
+    }
+
+    @Test("The basal picker only offers rates up to max basal") func basalRatesUpToMaxBasal() {
+        let offered = TherapySettingsRecoveryModel.rates(basalRates, upTo: 2)
+        #expect(offered.max() == 2)
+        #expect(offered.count == 40)
+        #expect(TherapySettingsRecoveryModel.rates(basalRates, upTo: nil) == basalRates)
+    }
+
+    @Test("A value outside its range is refused with the reason, and can be corrected") func invalidValueRefused() async throws {
+        let context = try await blockedContext()
+        let model = await model(context)
+        model.setEntries([TherapySettingItem(time: 0, value: 8)], for: .carbRatio)
+        // 3.5 U/hr is above the test context's max basal of 3 U/hr
+        model.setEntries([TherapySettingItem(time: 0, value: TherapyProfileFixtures.decimal(3.5))], for: .basal)
+
+        await model.confirm()
+
+        #expect(!model.isRecovered)
+        #expect(model.errorMessage?.isEmpty == false)
+        #expect(context.manager.isBlockedByLegacyImport)
+        model.errorMessage = nil
+
+        model.setEntries([TherapySettingItem(time: 0, value: 1)], for: .basal)
+        await model.confirm()
+
+        #expect(model.isRecovered)
+        #expect(!context.manager.isBlockedByLegacyImport)
     }
 }

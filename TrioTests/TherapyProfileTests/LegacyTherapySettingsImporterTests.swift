@@ -615,6 +615,36 @@ import Testing
         #expect(context.manager.activeProfile() == confirmed.renamed("Default"))
     }
 
+    @Test(
+        "Settings that do not pass the validator are refused, nothing is stored and the pump gets nothing",
+        arguments: [
+            TherapyProfileFixtures.profile("Any", basal: [(0, 99)]),
+            TherapyProfileFixtures.profile("Any", basal: [(0, 0)]),
+            TherapyProfileFixtures.profile("Any", carbratio: [(0, 0)]),
+            TherapyProfileFixtures.profile("Any", sens: [(0, 1)]),
+            TherapyProfileFixtures.profile("Any", target: [(0, 30, 30)]),
+            TherapyProfileFixtures.profile("Any", basal: [(0, 0.5), (3600, 0.6), (3600, 0.7)]),
+            TherapyProfileFixtures.profile("Any", basal: [(3600, 0.5)])
+        ]
+    ) func invalidValuesRefused(settings: TrioTherapyProfile) async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        write(context.fileStorage)
+        try await awaitConfirmation(context)
+        let files = therapyFiles(context)
+
+        do {
+            try await context.manager.recoverLiveSettings(settings)
+            Issue.record("Invalid settings were stored")
+        } catch let TherapyProfileError.invalidValues(reason) {
+            #expect(!reason.isEmpty)
+        }
+
+        #expect(context.manager.isBlockedByLegacyImport)
+        #expect(try await context.profileStorage.fetchProfiles() == .empty)
+        #expect(therapyFiles(context) == files)
+        #expect(context.recorder.pumpWrites == 0)
+    }
+
     @Test("Incomplete settings are refused before the pump gets anything") func incompleteBeforePump() async throws {
         let context = try await TherapyProfileTestContext.make(live: nil)
         write(context.fileStorage)

@@ -130,6 +130,8 @@ protocol TherapyProfileManager: AnyObject {
     func recoverableLiveSettings() async -> RecoverableTherapySettings
     /// Stores the therapy settings the user confirmed and lifts the block of the legacy import.
     /// Sends the basal schedule to the pump first and only stores the settings if the pump accepted it.
+    /// Throws `invalidValues` if the settings do not pass `TherapyProfileValidator.validateImported`, e.g. a basal rate
+    /// above max basal.
     /// Throws `pumpSyncFailed` or `pumpSuspended` if the pump did not accept the schedule. Nothing is stored then, the
     /// profiles stay blocked and the user can retry.
     /// If no pump is set up, the settings are stored without sending anything.
@@ -458,6 +460,11 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
             guard !settings.basal.isEmpty, !settings.carbRatio.isEmpty, !settings.sensitivity.isEmpty,
                   !settings.target.isEmpty
             else { throw TherapyProfileError.incompleteSettings }
+            // Value ranges, max basal, rates the pump supports and the order of the start times.
+            // Start times and values off the editor's steps are accepted, they were in use before.
+            if let reason = TherapyProfileValidator.validateImported(settings, basalLimits: self.basalLimits) {
+                throw TherapyProfileError.invalidValues(reason)
+            }
             // Send the basal schedule to the pump first, same as when editing basal rates.
             // If the pump does not accept it, nothing is stored and the profiles stay blocked.
             do {

@@ -167,4 +167,30 @@ import Testing
         #expect(TherapyProfileValidator.validateName(String(repeating: "👨‍👩‍👧‍👦", count: 33), existingNames: []) != nil)
         #expect(TherapyProfileValidator.validateName("Cafe\u{301}", existingNames: ["Caf\u{E9}"]) != nil)
     }
+
+    @Test("Imported values off the editor's grid are accepted, unsafe ones are not") func validateImported() {
+        // Start time off the half hour, ISF and target off the editor's steps
+        let offGrid = TherapyProfileFixtures.profile(
+            "Legacy",
+            basal: [(0, 0.85), (22200, 1.05)],
+            sens: [(0, 42.5)],
+            target: [(0, 99.5, 99.5)]
+        )
+        #expect(TherapyProfileValidator.validate(offGrid, basalLimits: limits) != nil)
+        #expect(TherapyProfileValidator.validateImported(offGrid, basalLimits: limits) == nil)
+
+        let unsafe = [
+            TherapyProfileFixtures.profile("Above max basal", basal: [(0, 3.05)]),
+            TherapyProfileFixtures.profile("Zero basal", basal: [(0, 0)]),
+            TherapyProfileFixtures.profile("Unsupported rate", basal: [(0, 0.123)]),
+            TherapyProfileFixtures.profile("Zero carb ratio", carbratio: [(0, 0)]),
+            TherapyProfileFixtures.profile("ISF too low", sens: [(0, 1)]),
+            TherapyProfileFixtures.profile("Target too low", target: [(0, 30, 30)]),
+            TherapyProfileFixtures.profile("Same start twice", basal: [(0, 0.5), (3600, 0.6), (3600, 0.7)]),
+            TherapyProfileFixtures.profile("Not from midnight", basal: [(3600, 0.5)])
+        ]
+        for profile in unsafe {
+            #expect(TherapyProfileValidator.validateImported(profile, basalLimits: limits) != nil, "\(profile.name)")
+        }
+    }
 }

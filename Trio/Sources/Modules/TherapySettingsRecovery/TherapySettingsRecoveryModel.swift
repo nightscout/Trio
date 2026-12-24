@@ -43,13 +43,22 @@ import Swinject
     }
 
     convenience init(resolver: Resolver) {
+        let settingsManager = resolver.resolve(SettingsManager.self)
         let pumpRates = resolver.resolve(DeviceDataManager.self)?.pumpManager
             .map { BasalProfileEditor.Provider.editorRates($0.supportedBasalRates) }
+        let rates = pumpRates ?? stride(from: 5.0, to: 1001.0, by: 5.0).map { ($0.decimal ?? .zero) / 100 }
+        // Only offer rates up to max basal, higher ones are refused when saving
+        let maxBasal = settingsManager?.pumpSettings.maxBasal
         self.init(
             manager: resolver.resolve(TherapyProfileManager.self)!,
-            units: resolver.resolve(SettingsManager.self)?.settings.units ?? .mgdL,
-            basalRates: pumpRates ?? stride(from: 5.0, to: 1001.0, by: 5.0).map { ($0.decimal ?? .zero) / 100 }
+            units: settingsManager?.settings.units ?? .mgdL,
+            basalRates: Self.rates(rates, upTo: maxBasal)
         )
+    }
+
+    static func rates(_ rates: [Decimal], upTo maxBasal: Decimal?) -> [Decimal] {
+        guard let maxBasal else { return rates }
+        return rates.filter { $0 <= maxBasal + TherapyBasalLimits.tolerance }
     }
 
     var isComplete: Bool {
