@@ -15,7 +15,6 @@ import Testing
     @Injected() var calculator: BolusCalculationManager!
     @Injected() var settingsManager: SettingsManager!
     @Injected() var fileStorage: FileStorage!
-    @Injected() var therapyProfileStorage: TherapyProfileStorage!
     @Injected() var apsManager: APSManager!
     let resolver = TrioApp.resolver
 
@@ -534,10 +533,7 @@ import Testing
     }
 
     @Test("Verify getCurrentSettingValue returns correct values based on time") func testGetCurrentSettingValue() async throws {
-        // STEP 1: Backup current settings
-        let originalProfiles = try await therapyProfileStorage.fetchProfiles()
-
-        // STEP 2: Setup test data with known values
+        // STEP 1: Setup test data with known values
         // Note: Entries must be sorted by time for the algorithm to work correctly
         let basalProfile = [
             BasalProfileEntry(start: "00:00", minutes: 0, rate: 1.0), // 12:00 AM - 6:00 AM: 1.0
@@ -572,20 +568,18 @@ import Testing
             ]
         )
 
-        // STEP 3: Store test data as the active therapy profile's values
-        var testProfiles = originalProfiles
-        let activeName = originalProfiles.activeProfileName ?? TrioTherapyProfile.defaultName
-        testProfiles.activeProfileName = activeName
-        testProfiles.activeProfileValues = TrioTherapyProfile(
-            name: activeName,
+        // STEP 2: Store test data as the active therapy profile's values.
+        // Uses its own in-memory storage, so nothing is left behind in the app's storage for the next test run.
+        let context = try await TherapyProfileTestContext.make(live: TrioTherapyProfile(
+            name: TrioTherapyProfile.defaultName,
             basalProfile: basalProfile,
             carbRatios: carbRatios,
             insulinSensitivities: isfValues,
             bgTargets: bgTargets
-        )
-        try await therapyProfileStorage.storeProfiles(testProfiles)
+        ))
+        let liveSettings = try context.profileStorage.requireLiveSettings()
 
-        // STEP 4: Define test cases with specific times and expected values
+        // STEP 3: Define test cases with specific times and expected values
         // Format: (hour, minute, [setting type: expected value])
         let testTimes: [(hour: Int, minute: Int, expected: [SettingType: Decimal])] = [
             // Test midnight values (00:00)
@@ -620,7 +614,7 @@ import Testing
             )
         ]
 
-        // STEP 5: Test each time point
+        // STEP 4: Test each time point
         for testTime in testTimes {
             // Create a date object for the test time
             let calendar = Calendar.current
@@ -635,7 +629,7 @@ import Testing
             // Test each setting type at this time
             for (type, expectedValue) in testTime.expected {
                 // Get the actual value for this setting at the test time
-                let value = await getCurrentSettingValue(for: type, at: testDate)
+                let value = getCurrentSettingValue(for: type, at: testDate, in: liveSettings)
 
                 // Compare with expected value
                 #expect(
@@ -649,9 +643,6 @@ import Testing
                 )
             }
         }
-
-        // STEP 6: Cleanup - Restore original settings
-        try await therapyProfileStorage.storeProfiles(originalProfiles)
     }
 
     @Test(
@@ -927,7 +918,7 @@ extension BolusCalculatorTests {
     /// Gets the current setting value for a specific setting type based on the time of day
     /// - Parameter type: The type of setting to retrieve (basal, carbRatio, bgTarget, or isf)
     /// - Returns: The current decimal value for the specified setting type
-    private func getCurrentSettingValue(for type: SettingType, at date: Date) async -> Decimal {
+    private func getCurrentSettingValue(for type: SettingType, at date: Date, in settings: TrioTherapyProfile) -> Decimal {
         let calendar = Calendar.current
         // Wall-clock minutes; elapsed time since midnight is off by an hour on DST days
         let components = calendar.dateComponents([.hour, .minute], from: date)
@@ -935,19 +926,19 @@ extension BolusCalculatorTests {
 
         switch type {
         case .basal:
-            let profile = await getBasalProfile()
+            let profile = settings.basalProfileEntries
             return profile.last { $0.minutes <= minutesSinceMidnight }?.rate ?? 0
 
         case .carbRatio:
-            let ratios = await getCarbRatios()
+            let ratios = settings.carbRatios
             return ratios.schedule.last { $0.offset <= minutesSinceMidnight }?.ratio ?? 0
 
         case .bgTarget:
-            let targets = await getBGTargets()
+            let targets = settings.bgTargets
             return targets.targets.last { $0.offset <= minutesSinceMidnight }?.low ?? 0
 
         case .isf:
-            let sensitivities = await getISFValues()
+            let sensitivities = settings.insulinSensitivities
             return sensitivities.sensitivities.last { $0.offset <= minutesSinceMidnight }?.sensitivity ?? 0
         }
     }
@@ -958,29 +949,5 @@ extension BolusCalculatorTests {
         await fileStorage.retrieveAsync(OpenAPS.Settings.settings, as: PumpSettings.self)
             ?? PumpSettings(from: OpenAPS.defaults(for: OpenAPS.Settings.settings))
             ?? PumpSettings(insulinActionCurve: 10, maxBolus: 10, maxBasal: 2)
-    }
-
-    /// Retrieves the basal profile from storage
-    /// - Returns: Array of BasalProfileEntry objects
-    private func getBasalProfile() async -> [BasalProfileEntry] {
-        therapyProfileStorage.liveSettings.basalProfileEntries
-    }
-
-    /// Retrieves carb ratios from storage
-    /// - Returns: CarbRatios object containing carb ratio schedule
-    private func getCarbRatios() async -> CarbRatios {
-        therapyProfileStorage.liveSettings.carbRatios
-    }
-
-    /// Retrieves blood glucose targets from storage
-    /// - Returns: BGTargets object containing target schedule
-    private func getBGTargets() async -> BGTargets {
-        therapyProfileStorage.liveSettings.bgTargets
-    }
-
-    /// Retrieves insulin sensitivity factors from storage
-    /// - Returns: InsulinSensitivities object containing sensitivity schedule
-    private func getISFValues() async -> InsulinSensitivities {
-        therapyProfileStorage.liveSettings.insulinSensitivities
     }
 }
