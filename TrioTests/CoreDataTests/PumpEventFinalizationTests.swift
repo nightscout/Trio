@@ -130,7 +130,6 @@ import Testing
         _ = Assembler(assemblies, container: container)
         container.register(FileStorage.self) { _ in files }
         container.register(TrioAlertManager.self) { _ in SpyAlertManager() }
-        container.register(DeviceLogStore.self) { _ in DeviceLogStore(preflight: { _ in false }) }
         let services = container.synchronize()
         let settings = try #require(services.resolve(SettingsManager.self))
         let devices = BaseDeviceDataManager(resolver: services)
