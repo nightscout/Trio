@@ -571,7 +571,7 @@ private extension StoredSettings {
             endDate: start.addingTimeInterval(30 * 60),
             value: 0.5,
             unit: .units,
-            decisionId: nil,
+            doseId: nil,
             deliveredUnits: 0.5,
             syncIdentifier: "temp-1",
             scheduledBasalRate: LoopQuantity(unit: .internationalUnitsPerHour, doubleValue: 0.8),

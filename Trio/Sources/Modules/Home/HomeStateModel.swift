@@ -811,17 +811,14 @@ extension Home {
         }
 
         func deleteCGM() {
-            fetchGlucoseManager.performOnCGMManagerQueue {
-                // Call plugin functionality on the manager queue (or at least attempt to)
-                Task {
-                    await self.fetchGlucoseManager?.deleteGlucoseSource()
+            Task {
+                await self.fetchGlucoseManager?.deleteGlucoseSource()
 
-                    // UI updates go back to Main
-                    await MainActor.run {
-                        self.shouldDisplayCGMSetupSheet = false
-                        self.broadcaster.notify(GlucoseObserver.self, on: .main) {
-                            $0.glucoseDidUpdate([])
-                        }
+                // UI updates go back to Main
+                await MainActor.run {
+                    self.shouldDisplayCGMSetupSheet = false
+                    self.broadcaster.notify(GlucoseObserver.self, on: .main) {
+                        $0.glucoseDidUpdate([])
                     }
                 }
             }
