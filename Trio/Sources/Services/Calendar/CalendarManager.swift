@@ -87,40 +87,29 @@ final class BaseCalendarManager: CalendarManager, Injectable {
         switch status {
         case .notDetermined:
             return await withCheckedContinuation { continuation in
-                #if swift(>=5.9)
-                    EKEventStore().requestFullAccessToEvents { granted, error in
-                        if let error = error {
-                            warning(.ui, "Calendar access not granted", error: error)
-                        }
-                        continuation.resume(returning: granted)
+                EKEventStore().requestFullAccessToEvents { granted, error in
+                    if let error = error {
+                        warning(.ui, "Calendar access not granted", error: error)
                     }
-                #else
-                    EKEventStore().requestAccess(to: .event) { granted, error in
-                        if let error = error {
-                            warning(.ui, "Calendar access not granted", error: error)
-                        }
-                        continuation.resume(returning: granted)
-                    }
-                #endif
+                    continuation.resume(returning: granted)
+                }
             }
         case .denied,
              .restricted:
             return false
         case .authorized:
             return true
-        #if swift(>=5.9)
-            case .fullAccess:
-                return true
-            case .writeOnly:
-                return await withCheckedContinuation { continuation in
-                    EKEventStore().requestFullAccessToEvents { granted, error in
-                        if let error = error {
-                            warning(.ui, "Calendar access not upgraded to full access", error: error)
-                        }
-                        continuation.resume(returning: granted)
+        case .fullAccess:
+            return true
+        case .writeOnly:
+            return await withCheckedContinuation { continuation in
+                EKEventStore().requestFullAccessToEvents { granted, error in
+                    if let error = error {
+                        warning(.ui, "Calendar access not upgraded to full access", error: error)
                     }
+                    continuation.resume(returning: granted)
                 }
-        #endif
+            }
         @unknown default:
             warning(.ui, "Unknown calendar access status")
             return false
