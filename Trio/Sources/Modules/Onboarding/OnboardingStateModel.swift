@@ -718,9 +718,10 @@ extension Onboarding {
         }
 
         /// Persists all onboarding data by applying settings and storing the therapy values as the active profile's.
-        /// Returns false when the therapy values could not be stored; onboarding is not complete then.
-        /// Stores the therapy settings first and applies the other settings only once they are stored, so a failed save
-        /// leaves nothing half applied. False when the therapy settings were not stored or a save is already running.
+        /// The other settings (units, Max IOB, Max Bolus, Max Basal, ...) are applied first, so a loop that runs right
+        /// after the therapy settings are stored already uses the new limits.
+        /// If the therapy settings cannot be stored, the other settings are put back as they were.
+        /// Returns false if the therapy settings were not stored or a save is already running.
         @MainActor func saveOnboardingData() async -> Bool {
             guard !isSavingOnboardingData else { return false }
             isSavingOnboardingData = true
@@ -733,17 +734,34 @@ extension Onboarding {
                 insulinSensitivities: isfValuesToSave(),
                 bgTargets: targetsToSave()
             )
+
+            // Keep the current values to restore them if storing the therapy settings fails
+            let previousSettings = settingsManager.settings
+            let previousPreferences = settingsManager.preferences
+            let settingsFiles = [OpenAPS.Trio.settings, OpenAPS.Settings.preferences, OpenAPS.Settings.settings]
+            let previousFiles = settingsFiles.map { (name: $0, contents: fileStorage.retrieveRaw($0)) }
+
+            applyToSettings()
+            applyToPreferences()
+            applyToPumpSettings()
+
             do {
                 try await therapyProfileManager.storeLiveSettings(therapySettings)
             } catch let storeError {
                 error(.settings, "Storing the therapy settings from onboarding failed", error: storeError)
+                settingsManager.settings = previousSettings
+                settingsManager.preferences = previousPreferences
+                for file in previousFiles {
+                    if let contents = file.contents {
+                        fileStorage.save(contents, as: file.name)
+                    } else if fileStorage.exists(file.name) {
+                        fileStorage.remove(file.name)
+                    }
+                }
                 saveErrorMessage = (storeError as? LocalizedError)?.errorDescription
                     ?? String(localized: "The therapy settings could not be saved.")
                 return false
             }
-            applyToSettings()
-            applyToPreferences()
-            applyToPumpSettings()
             await saveImportedTherapyProfiles()
             return true
         }

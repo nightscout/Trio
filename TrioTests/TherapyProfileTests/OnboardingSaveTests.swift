@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Trio
 
-/// Completing onboarding: the therapy settings are stored first, and the other settings only once they are.
+/// Completing onboarding: the other settings are applied before the therapy settings are stored, and put back if that fails.
 @Suite("Onboarding Save Tests", .serialized) @MainActor struct OnboardingSaveTests {
     private func makeState(_ context: TherapyProfileTestContext) -> Onboarding.StateModel {
         let state = Onboarding.StateModel()
@@ -55,6 +55,50 @@ import Testing
         #expect(settingsManager.preferences.maxIOB == 7)
         #expect(pumpSettings(context)?.maxBolus == 6)
         #expect(pumpSettings(context)?.maxBasal == 3)
+    }
+
+    @Test("The new limits are already applied when the therapy settings are stored") func limitsBeforeStore() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        let state = makeState(context)
+        let settingsManager = try #require(state.settingsManager)
+        var maxIOBAtStore: Decimal?
+        var maxBolusAtStore: Decimal?
+        var maxBasalAtStore: Decimal?
+        context.profileStorage.beforeStore = {
+            maxIOBAtStore = settingsManager.preferences.maxIOB
+            maxBolusAtStore = self.pumpSettings(context)?.maxBolus
+            maxBasalAtStore = self.pumpSettings(context)?.maxBasal
+        }
+
+        #expect(await state.saveOnboardingData())
+
+        #expect(maxIOBAtStore == 7)
+        #expect(maxBolusAtStore == 6)
+        #expect(maxBasalAtStore == 3)
+    }
+
+    @Test("The new limits are applied before the legacy import's block is lifted") func limitsBeforeBlockIsLifted() async throws {
+        let context = try await TherapyProfileTestContext.make(live: nil)
+        context.profileStorage.blockProfiles(.legacyImportFailed("invalid file"))
+        let state = makeState(context)
+        // The blocked save needs all four schedules
+        state.basalProfileItems = [BasalProfileEditor.Item(rateIndex: 1, timeIndex: 0)]
+        state.carbRatioItems = [CarbRatioEditor.Item(rateIndex: 1, timeIndex: 0)]
+        state.isfItems = [ISFEditor.Item(rateIndex: 1, timeIndex: 0)]
+        state.targetItems = [TargetsEditor.Item(lowIndex: 1, highIndex: 1, timeIndex: 0)]
+        let settingsManager = try #require(state.settingsManager)
+        var blockedAtStore: Bool?
+        var maxIOBAtStore: Decimal?
+        context.profileStorage.beforeStore = {
+            blockedAtStore = context.profileStorage.blockedBy != nil
+            maxIOBAtStore = settingsManager.preferences.maxIOB
+        }
+
+        #expect(await state.saveOnboardingData())
+
+        #expect(blockedAtStore == true)
+        #expect(maxIOBAtStore == 7)
+        #expect(!context.manager.isBlockedByLegacyImport)
     }
 
     @Test("A second save while one is running stores nothing") func saveWhileSaving() async throws {
