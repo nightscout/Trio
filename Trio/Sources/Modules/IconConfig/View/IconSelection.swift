@@ -41,6 +41,8 @@ private struct IconCarousel: View {
                     styles(width: geometry.size.width)
                 }
                 .padding(.vertical, 40)
+                // in the middle of the screen, scrolls where it doesn't fit
+                .frame(minHeight: geometry.size.height)
             }
             // the glow reaches past the top
             .scrollClipDisabled()
