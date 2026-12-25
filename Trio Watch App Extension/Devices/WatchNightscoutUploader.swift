@@ -1,6 +1,40 @@
 import Foundation
 import Security
 
+/// Which way each of the watch's Nightscout requests went, logged when its `URLSessionTaskMetrics` come in.
+/// `NWPathMonitor` can't tell on the watch: watchOS allows that low-level networking only to audio streaming apps
+/// (TN3135), so it reports "no network" even while uploads go through.
+enum WatchNetworkPath {
+    /// Pass to `URLSession.data(for:delegate:)`.
+    static let metricsDelegate: URLSessionTaskDelegate = MetricsDelegate()
+
+    private final class MetricsDelegate: NSObject, URLSessionTaskDelegate {
+        func urlSession(_: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+            let path = task.originalRequest?.url?.path ?? "?"
+            WatchLogger.shared.info(.data, "Nightscout request \(path): \(WatchNetworkPath.summary(of: metrics))")
+        }
+    }
+
+    /// "via cellular" or "via Wi-Fi or the iPhone", with ", low data" in Low Data Mode and ", no answer" when nothing
+    /// came back; "no connection made" when no transaction connected: a refused port, a DNS failure, a connect
+    /// timeout, or watchOS not allowing the network (-1009 in the background).
+    static func summary(of metrics: URLSessionTaskMetrics) -> String {
+        // connected: a new connection that was set up, or one already open (which has no connect dates)
+        guard let transaction = metrics.transactionMetrics.last(where: { $0.isReusedConnection || $0.connectEndDate != nil })
+        else { return "no connection made" }
+        return summary(
+            cellular: transaction.isCellular,
+            constrained: transaction.isConstrained,
+            answered: transaction.responseStartDate != nil
+        )
+    }
+
+    static func summary(cellular: Bool, constrained: Bool, answered: Bool) -> String {
+        let way = cellular ? "via cellular" : "via Wi-Fi or the iPhone"
+        return way + (constrained ? ", low data" : "") + (answered ? "" : ", no answer")
+    }
+}
+
 actor WatchNightscoutUploader {
     static let shared = WatchNightscoutUploader()
 
@@ -110,7 +144,7 @@ actor WatchNightscoutUploader {
     }
 
     private func send(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: WatchNetworkPath.metricsDelegate)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200 ..< 300).contains(http.statusCode) else { throw UploadError.status(http.statusCode) }
         return data
