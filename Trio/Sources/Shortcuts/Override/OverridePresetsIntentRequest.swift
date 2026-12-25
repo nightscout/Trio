@@ -2,7 +2,7 @@ import CoreData
 import Foundation
 import UIKit
 
-@available(iOS 16.0, *) final class OverridePresetsIntentRequest: BaseIntentsRequest {
+final class OverridePresetsIntentRequest: BaseIntentsRequest {
     enum overridePresetsError: Error {
         case noTempOverrideFound
         case noDurationDefined

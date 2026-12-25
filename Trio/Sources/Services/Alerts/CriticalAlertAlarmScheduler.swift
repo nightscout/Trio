@@ -2,12 +2,10 @@ import CryptoKit
 import Foundation
 import LoopKit
 
-#if canImport(AlarmKit)
-    import ActivityKit
-    import AlarmKit
-    import AppIntents
-    import struct SwiftUI.Color // Color only; `import SwiftUI` makes `Alert` ambiguous with LoopKit.Alert
-#endif
+import ActivityKit
+import AlarmKit
+import AppIntents
+import struct SwiftUI.Color // Color only; `import SwiftUI` makes `Alert` ambiguous with LoopKit.Alert
 
 /// On iOS 26+ this schedules an AlarmKit alarm as the audible critical-alert
 /// channel instead of the AVAudioSession + volume-booster + vibration hack in
@@ -38,25 +36,19 @@ final class CriticalAlertAlarmScheduler {
     /// When false, callers should use the `CriticalAlertAudioPlayer` fallback.
     var isAuthorizedAndAvailable: Bool {
         guard #available(iOS 26, *) else { return false }
-        #if canImport(AlarmKit)
-            return AlarmManager.shared.authorizationState == .authorized
-        #else
-            return false
-        #endif
+        return AlarmManager.shared.authorizationState == .authorized
     }
 
     /// Request AlarmKit authorization if it hasn't been decided yet. No-op
     /// below iOS 26 or once already granted/denied.
     static func requestAuthorization() async {
         guard #available(iOS 26, *) else { return }
-        #if canImport(AlarmKit)
-            guard AlarmManager.shared.authorizationState == .notDetermined else { return }
-            do {
-                _ = try await AlarmManager.shared.requestAuthorization()
-            } catch let authorizationError {
-                warning(.alerts, "AlarmKit authorization request failed", error: authorizationError)
-            }
-        #endif
+        guard AlarmManager.shared.authorizationState == .notDetermined else { return }
+        do {
+            _ = try await AlarmManager.shared.requestAuthorization()
+        } catch let authorizationError {
+            warning(.alerts, "AlarmKit authorization request failed", error: authorizationError)
+        }
     }
 
     /// AlarmKit fixed alarms ring at a future wall-clock moment; a now/past
@@ -69,91 +61,83 @@ final class CriticalAlertAlarmScheduler {
     /// caller can still play the fallback rather than leaving the alert silent.
     @discardableResult func scheduleAlarm(for alert: Alert, onScheduleFailure: @escaping () -> Void) -> Bool {
         guard #available(iOS 26, *), isAuthorizedAndAvailable else { return false }
-        #if canImport(AlarmKit)
-            cancelAlarm(for: alert.identifier)
+        cancelAlarm(for: alert.identifier)
 
-            let stopButton = AlarmButton(
-                text: LocalizedStringResource(stringLiteral: String(localized: "Stop")),
-                textColor: .white,
-                systemImageName: "stop.circle"
+        let stopButton = AlarmButton(
+            text: LocalizedStringResource(stringLiteral: String(localized: "Stop")),
+            textColor: .white,
+            systemImageName: "stop.circle"
+        )
+        let presentation = AlarmPresentation(
+            alert: AlarmPresentation.Alert(
+                title: LocalizedStringResource(stringLiteral: alert.backgroundContent.title),
+                stopButton: stopButton
             )
-            let presentation = AlarmPresentation(
-                alert: AlarmPresentation.Alert(
-                    title: LocalizedStringResource(stringLiteral: alert.backgroundContent.title),
-                    stopButton: stopButton
+        )
+        let attributes = AlarmAttributes<EmptyAlarmMetadata>(presentation: presentation, tintColor: .red)
+
+        // Alert-only (no countdownDuration) so no Widget Extension / Live
+        // Activity is required. `AlertSound.named` resolves the same way
+        // `UNNotificationSoundName` does — main bundle root or
+        // Library/Sounds — which is where Trio's tones now live.
+        let sound: AlertConfiguration.AlertSound = alert.sound?.filename
+            .map { .named($0) } ?? .default
+        let configuration = AlarmManager.AlarmConfiguration<EmptyAlarmMetadata>.alarm(
+            schedule: .fixed(Date().addingTimeInterval(Self.immediateFireDelay)),
+            attributes: attributes,
+            stopIntent: StopCriticalAlertIntent(identifier: alert.identifier),
+            sound: sound
+        )
+
+        let id = Self.alarmID(for: alert.identifier)
+        let identifier = alert.identifier
+        // AlarmKit rings until stopped, so end it after the same burst the
+        // in-app player would play. Best-effort: if iOS suspends Trio, it
+        // stops on Trio's next wake (the next CGM reading at the latest).
+        let burst = alert.sound?.filename
+            .map(CriticalAlertAudioPlayer.burstDuration(forSoundNamed:)) ?? CriticalAlertAudioPlayer.minBurstDuration
+        Task {
+            do {
+                _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+                info(.alerts, "AlarmKit alarm scheduled for \(identifier.value)")
+                try? await Task.sleep(for: .seconds(Self.immediateFireDelay + burst))
+                stopIfAlerting(id: id, identifier: identifier)
+            } catch let scheduleError {
+                warning(
+                    .alerts,
+                    "Scheduling AlarmKit alarm for \(identifier.value) failed, falling back to audio",
+                    error: scheduleError
                 )
-            )
-            let attributes = AlarmAttributes<EmptyAlarmMetadata>(presentation: presentation, tintColor: .red)
-
-            // Alert-only (no countdownDuration) so no Widget Extension / Live
-            // Activity is required. `AlertSound.named` resolves the same way
-            // `UNNotificationSoundName` does — main bundle root or
-            // Library/Sounds — which is where Trio's tones now live.
-            let sound: AlertConfiguration.AlertSound = alert.sound?.filename
-                .map { .named($0) } ?? .default
-            let configuration = AlarmManager.AlarmConfiguration<EmptyAlarmMetadata>.alarm(
-                schedule: .fixed(Date().addingTimeInterval(Self.immediateFireDelay)),
-                attributes: attributes,
-                stopIntent: StopCriticalAlertIntent(identifier: alert.identifier),
-                sound: sound
-            )
-
-            let id = Self.alarmID(for: alert.identifier)
-            let identifier = alert.identifier
-            // AlarmKit rings until stopped, so end it after the same burst the
-            // in-app player would play. Best-effort: if iOS suspends Trio, it
-            // stops on Trio's next wake (the next CGM reading at the latest).
-            let burst = alert.sound?.filename
-                .map(CriticalAlertAudioPlayer.burstDuration(forSoundNamed:)) ?? CriticalAlertAudioPlayer.minBurstDuration
-            Task {
-                do {
-                    _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
-                    info(.alerts, "AlarmKit alarm scheduled for \(identifier.value)")
-                    try? await Task.sleep(for: .seconds(Self.immediateFireDelay + burst))
-                    stopIfAlerting(id: id, identifier: identifier)
-                } catch let scheduleError {
-                    warning(
-                        .alerts,
-                        "Scheduling AlarmKit alarm for \(identifier.value) failed, falling back to audio",
-                        error: scheduleError
-                    )
-                    onScheduleFailure()
-                }
+                onScheduleFailure()
             }
-            return true
-        #else
-            return false
-        #endif
+        }
+        return true
     }
 
     @available(iOS 26, *) private func stopIfAlerting(id: UUID, identifier: Alert.Identifier) {
-        #if canImport(AlarmKit)
-            guard let alarm = try? AlarmManager.shared.alarms.first(where: { $0.id == id }),
-                  alarm.state == .alerting
-            else { return }
-            try? AlarmManager.shared.stop(id: id)
-            debug(.alerts, "AlarmKit alarm for \(identifier.value) stopped after its burst")
-        #endif
+        guard let alarm = try? AlarmManager.shared.alarms.first(where: { $0.id == id }),
+              alarm.state == .alerting
+        else { return }
+        try? AlarmManager.shared.stop(id: id)
+        debug(.alerts, "AlarmKit alarm for \(identifier.value) stopped after its burst")
     }
 
     /// Cancel/stop the AlarmKit alarm scheduled for the given alert, if any.
     func cancelAlarm(for identifier: Alert.Identifier) {
         guard #available(iOS 26, *) else { return }
-        #if canImport(AlarmKit)
-            let id = Self.alarmID(for: identifier)
-            do {
-                guard let alarm = try AlarmManager.shared.alarms.first(where: { $0.id == id }) else { return }
-                // stop() ends a ringing alarm; cancel() removes a scheduled one
-                if alarm.state == .alerting {
-                    try AlarmManager.shared.stop(id: id)
-                } else {
-                    try AlarmManager.shared.cancel(id: id)
-                }
-                debug(.alerts, "AlarmKit alarm cancelled for \(identifier.value)")
-            } catch let cancelError {
-                warning(.alerts, "Cancelling AlarmKit alarm for \(identifier.value) failed", error: cancelError)
+        let id = Self.alarmID(for: identifier)
+        do {
+            guard let alarm = try AlarmManager.shared.alarms.first(where: { $0.id == id }) else { return }
+            // stop() ends a ringing alarm; cancel() removes a scheduled one
+            if alarm.state == .alerting {
+                try AlarmManager.shared.stop(id: id)
+            } else {
+                try AlarmManager.shared.cancel(id: id)
             }
-        #endif
+            debug(.alerts, "AlarmKit alarm cancelled for \(identifier.value)")
+        } catch let cancelError {
+            warning(.alerts, "Cancelling AlarmKit alarm for \(identifier.value) failed", error: cancelError)
+        }
     }
 }
 
@@ -187,35 +171,33 @@ final class CriticalAlertAlarmScheduler {
     }
 }
 
-#if canImport(AlarmKit)
-    /// Trio critical-alert alarms are alert-only (no countdown / custom Live
-    /// Activity), so this carries nothing.
-    @available(iOS 26, *) struct EmptyAlarmMetadata: AlarmMetadata {
-        init() {}
+/// Trio critical-alert alarms are alert-only (no countdown / custom Live
+/// Activity), so this carries nothing.
+@available(iOS 26, *) struct EmptyAlarmMetadata: AlarmMetadata {
+    init() {}
+}
+
+/// Runs in the app process when the user taps Stop on an AlarmKit critical
+/// alarm. Carries the alert identifier as parameters so the system can
+/// reconstruct it.
+@available(iOS 26, *) struct StopCriticalAlertIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Stop Trio Alarm"
+    static var isDiscoverable: Bool = false
+
+    @Parameter(title: "Manager Identifier") var managerIdentifier: String
+    @Parameter(title: "Alert Identifier") var alertIdentifier: String
+
+    init() {}
+
+    init(identifier: Alert.Identifier) {
+        managerIdentifier = identifier.managerIdentifier
+        alertIdentifier = identifier.alertIdentifier
     }
 
-    /// Runs in the app process when the user taps Stop on an AlarmKit critical
-    /// alarm. Carries the alert identifier as parameters so the system can
-    /// reconstruct it.
-    @available(iOS 26, *) struct StopCriticalAlertIntent: LiveActivityIntent {
-        static var title: LocalizedStringResource = "Stop Trio Alarm"
-        static var isDiscoverable: Bool = false
-
-        @Parameter(title: "Manager Identifier") var managerIdentifier: String
-        @Parameter(title: "Alert Identifier") var alertIdentifier: String
-
-        init() {}
-
-        init(identifier: Alert.Identifier) {
-            managerIdentifier = identifier.managerIdentifier
-            alertIdentifier = identifier.alertIdentifier
-        }
-
-        func perform() async throws -> some IntentResult {
-            await CriticalAlertAcknowledgementBridge.shared.acknowledge(
-                Alert.Identifier(managerIdentifier: managerIdentifier, alertIdentifier: alertIdentifier)
-            )
-            return .result()
-        }
+    func perform() async throws -> some IntentResult {
+        await CriticalAlertAcknowledgementBridge.shared.acknowledge(
+            Alert.Identifier(managerIdentifier: managerIdentifier, alertIdentifier: alertIdentifier)
+        )
+        return .result()
     }
-#endif
+}

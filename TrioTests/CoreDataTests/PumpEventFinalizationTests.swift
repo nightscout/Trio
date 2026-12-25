@@ -118,8 +118,10 @@ import Testing
     #if targetEnvironment(simulator)
     @Test("Omnipod setup and removal keep the bolus increment in sync")
     @MainActor func testOmnipodBolusIncrement() async throws {
-        let stateFile = PersistedProperty<LoopKit.PumpManager.RawValue>(key: "PumpManagerState")
-        try #require(!FileManager.default.fileExists(atPath: stateFile.storageURL.path))
+        // Own state file: other test containers load the shared one and would run with this pump
+        let pumpStateKey = "PumpManagerState-\(UUID().uuidString)"
+        let stateFile = PersistedProperty<LoopKit.PumpManager.RawValue>(key: pumpStateKey)
+        defer { try? FileManager.default.removeItem(at: stateFile.storageURL) }
         try #require(UserDefaults.standard.legacyPumpManagerRawValue == nil)
 
         let files = InMemoryFileStorage()
@@ -130,10 +132,9 @@ import Testing
         _ = Assembler(assemblies, container: container)
         container.register(FileStorage.self) { _ in files }
         container.register(TrioAlertManager.self) { _ in SpyAlertManager() }
-        container.register(DeviceLogStore.self) { _ in DeviceLogStore(preflight: { _ in false }) }
         let services = container.synchronize()
         let settings = try #require(services.resolve(SettingsManager.self))
-        let devices = BaseDeviceDataManager(resolver: services)
+        let devices = BaseDeviceDataManager(resolver: services, pumpStateKey: pumpStateKey)
 
         func expectIncrement(_ value: Decimal, at location: SourceLocation = #_sourceLocation) {
             #expect(settings.preferences.bolusIncrement == value, sourceLocation: location)
