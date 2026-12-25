@@ -1,40 +1,25 @@
 import SwiftUI
 
+/// Swipe between the designs, tap one of the styles below to set it as the icon. It opens on the current icon.
 struct IconSelection: View {
     @EnvironmentObject private var model: Icons
-
-    var body: some View {
-        IconCarousel(model: model)
-            .navigationTitle("App Icon")
-            .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Swipe between the designs, tap one of the styles below to set it as the icon. It opens on the current icon.
-private struct IconCarousel: View {
-    @ObservedObject var model: Icons
     @Environment(\.colorScheme) private var colorScheme
     /// Nil until the first swipe or tap. Setting it to open on the current icon doesn't scroll there, `start` does.
     @State private var scrolledDesign: IconDesign?
-    /// The style last tapped. It stays while swiping, also past a design that doesn't have it.
-    @State private var style: IconStyle
     @State private var hasMoreStyles = false
 
-    /// The current icon's place in the row of designs.
-    private let start: UnitPoint
     private let iconSize: CGFloat = 186
     private let styleSize: CGFloat = 80
 
-    init(model: Icons) {
-        self.model = model
-        _style = State(initialValue: model.appIcon.style)
+    private var design: IconDesign { scrolledDesign ?? model.appIcon.design }
+    private var icon: Icon_ { design.icon(preferring: model.appIcon.style) }
+
+    /// The current icon's place in the row of designs.
+    private var start: UnitPoint {
         let designs = IconDesign.allCases
         let index = designs.firstIndex(of: model.appIcon.design) ?? 0
-        start = UnitPoint(x: CGFloat(index) / CGFloat(designs.count - 1), y: 0.5)
+        return UnitPoint(x: CGFloat(index) / CGFloat(designs.count - 1), y: 0.5)
     }
-
-    private var design: IconDesign { scrolledDesign ?? model.appIcon.design }
-    private var icon: Icon_ { design.icon(preferring: style) }
 
     var body: some View {
         GeometryReader { geometry in
@@ -53,6 +38,8 @@ private struct IconCarousel: View {
             // the glow reaches past the top
             .scrollClipDisabled()
         }
+        .navigationTitle("App Icon")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - Designs
@@ -61,9 +48,8 @@ private struct IconCarousel: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 14) {
                 ForEach(IconDesign.allCases) { design in
-                    design.icon(preferring: style).image
+                    design.icon(preferring: model.appIcon.style).image
                         .resizable()
-                        .scaledToFit()
                         .frame(width: iconSize, height: iconSize)
                         .shadow(color: .black.opacity(0.2), radius: 10, y: 6)
                         .visualEffect { content, proxy in
@@ -100,12 +86,10 @@ private struct IconCarousel: View {
     private var glow: some View {
         icon.image
             .resizable()
-            .scaledToFit()
             .frame(width: iconSize * 1.5, height: iconSize * 1.5)
             .blur(radius: 60)
             .opacity(colorScheme == .dark ? 0.28 : 0.15)
             .animation(.easeInOut, value: icon)
-            .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
@@ -148,21 +132,16 @@ private struct IconCarousel: View {
                 .padding(.vertical, 12)
                 // a short row is centered, a long one scrolls
                 .frame(minWidth: width)
-                .background {
-                    GeometryReader { row in
-                        Color.clear.onChange(
-                            of: row.frame(in: .scrollView(axis: .horizontal)).maxX > width + 20,
-                            initial: true
-                        ) { _, hasMore in hasMoreStyles = hasMore }
-                    }
-                }
+                .onGeometryChange(for: Bool.self) {
+                    $0.frame(in: .scrollView(axis: .horizontal)).maxX > width + 20
+                } action: { hasMoreStyles = $0 }
             }
             // while more styles follow on the right, the row fades out there behind an arrow
             .mask {
                 HStack(spacing: 0) {
                     Color.black
                     LinearGradient(
-                        colors: [.black, .black.opacity(hasMoreStyles ? 0 : 1)],
+                        colors: [.black, hasMoreStyles ? .clear : .black],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
@@ -188,21 +167,18 @@ private struct IconCarousel: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: hasMoreStyles)
-            .onAppear { proxy.scrollTo(icon.id, anchor: .center) }
-            .onChange(of: design) { proxy.scrollTo(icon.id, anchor: .center) }
+            .onChange(of: design, initial: true) { proxy.scrollTo(icon.id, anchor: .center) }
         }
     }
 
     private func styleButton(_ option: Icon_) -> some View {
         let isCurrent = option == model.appIcon
         return Button {
-            style = option.style
             model.setAlternateAppIcon(icon: option)
         } label: {
             VStack(spacing: 12) {
                 option.image
                     .resizable()
-                    .scaledToFit()
                     .frame(width: styleSize, height: styleSize)
                     .overlay {
                         if isCurrent {
@@ -224,7 +200,6 @@ private struct IconCarousel: View {
                     .font(.footnote)
                     .fontWeight(isCurrent ? .semibold : .regular)
                     .foregroundStyle(isCurrent ? Color.primary : Color.secondary)
-                    .lineLimit(1)
                     .fixedSize()
             }
             .frame(minWidth: styleSize + 10)
