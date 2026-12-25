@@ -112,12 +112,13 @@ struct IconSelection: View {
     private var hint: some View {
         HStack {
             Image(systemName: "hand.tap.fill")
-                .accessibilityHidden(true)
             Text("Tap a style to use it as the app icon.")
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 20)
+        // the styles say it themselves, as their hint
+        .accessibilityHidden(true)
     }
 
     // MARK: - Styles
@@ -207,6 +208,7 @@ struct IconSelection: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(option.style.name))
+        .accessibilityHint(isCurrent ? Text(verbatim: "") : Text("Sets this style as the app icon."))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
