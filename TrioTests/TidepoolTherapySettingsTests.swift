@@ -465,6 +465,34 @@ private let mmolPerL = LoopUnit.millimolesPerLiter
         #expect(presets[0]["smbIsOff"] as? Bool == false)
     }
 
+    @Test("Settings equal to 0 or 1 upload as numbers, not booleans") func algorithmSettingsZeroAndOneStayNumbers() throws {
+        var preferences = Preferences()
+        preferences.adjustmentFactor = 1
+        preferences.maxIOB = 0
+        preferences.enableUAM = true
+        preferences.enableSMBAlways = false
+        var settings = algorithmSettings(preferences: preferences)
+        settings.overridePresets = [TidepoolAlgorithmSettings.OverridePreset(
+            name: "Night",
+            percentage: 100,
+            smbIsScheduledOff: true,
+            smbScheduleStartHour: 0,
+            smbScheduleEndHour: 1
+        )]
+
+        // Encode as TidepoolKit does for the upload: its encoder is where a 1 could become true.
+        let data = try JSONEncoder().encode(TDictionary(try #require(settings.dictionary)))
+        let json = try #require(String(data: data, encoding: .utf8))
+
+        #expect(json.contains("\"schemaVersion\":1,") || json.contains("\"schemaVersion\":1}"))
+        for field in ["\"adjustmentFactor\":1", "\"max_iob\":0", "\"smbScheduleStartHour\":0", "\"smbScheduleEndHour\":1"] {
+            #expect(json.contains(field), "\(field) missing")
+        }
+        for field in ["\"enableUAM\":true", "\"enableSMB_always\":false", "\"smbIsScheduledOff\":true"] {
+            #expect(json.contains(field), "\(field) missing")
+        }
+    }
+
     // MARK: - Helpers
 
     private func algorithmSettings(

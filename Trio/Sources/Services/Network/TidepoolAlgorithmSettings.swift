@@ -82,8 +82,26 @@ struct TidepoolAlgorithmSettings: Encodable {
 
     /// The JSON object uploaded to Tidepool.
     var dictionary: [String: Any]? {
-        guard let data = try? JSONEncoder().encode(self) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let data = try? JSONEncoder().encode(self),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return nil }
+        return object.mapValues(Self.nativeValue)
+    }
+
+    /// `JSONSerialization` returns numbers as `NSNumber`. TidepoolKit's encoder tries `as Bool` first, which matches
+    /// an `NSNumber` of 0 or 1 and would upload it as false or true, so convert to Swift's own types.
+    private static func nativeValue(_ value: Any) -> Any {
+        switch value {
+        case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue }
+            return Int(exactly: number.doubleValue) ?? number.doubleValue
+        case let dictionary as [String: Any]:
+            return dictionary.mapValues(nativeValue)
+        case let array as [Any]:
+            return array.map(nativeValue)
+        default:
+            return value
+        }
     }
 
     /// Canonical bytes for change detection: the same settings always give the same bytes.
