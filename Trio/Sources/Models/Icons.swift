@@ -4,8 +4,6 @@ import UIKit
 enum Icon_: String, CaseIterable, Identifiable {
     case trioBlack
     case liqglass
-    case liqglassRainbow
-    case gummyClusters
     case trioWhiteShadow
     case trioColorBG
     case trioWhite
@@ -18,52 +16,33 @@ enum Icon_: String, CaseIterable, Identifiable {
 
     var image: Image { Image("app_icon_images/\(rawValue)") }
 
-    var name: String {
+    var design: IconDesign {
         switch self {
-        case .trioBlack: String(localized: "Black", comment: "App icon name")
-        case .liqglass: String(localized: "Liquid Glass", comment: "App icon name")
-        case .liqglassRainbow: String(localized: "Liquid Glass Rainbow", comment: "App icon name")
-        case .gummyClusters: String(localized: "Gummy Clusters", comment: "App icon name")
-        case .trioWhiteShadow: String(localized: "White Shadow", comment: "App icon name")
-        case .trioColorBG: String(localized: "Color", comment: "App icon name")
-        case .trioWhite: String(localized: "White", comment: "App icon name")
-        case .trioCircledNoBackground: String(localized: "Circle", comment: "App icon name")
-        case .trio3D: String(localized: "3D", comment: "App icon name")
-        case .wilford: String(localized: "Diabeetus", comment: "App icon name")
-        case .catWithPod: String(localized: "Cat with Pod", comment: "App icon name")
-        case .catWithPodWhite: String(localized: "Cat with Pod White", comment: "App icon name")
-        }
-    }
-
-    /// Made in the dynamic Icon Composer format: from iOS 26 it follows the Home Screen look (Default, Dark, Tinted,
-    /// Clear). The picker tags its family as dynamic.
-    var supportsDynamic: Bool {
-        switch self {
-        case .gummyClusters,
-             .liqglass,
-             .liqglassRainbow: true
-        default: false
-        }
-    }
-
-    /// Made for a release of Trio. The picker tags its family as a release icon.
-    var isReleaseIcon: Bool { self == .gummyClusters }
-
-    /// The style within its family, e.g. "Shadow" for White Shadow.
-    var variantName: String {
-        switch self {
-        case .catWithPod,
-             .liqglass,
+        case .liqglass,
+             .trio3D,
              .trioBlack,
-             .trioWhite: String(localized: "Standard", comment: "App icon style")
-        case .trioWhiteShadow: String(localized: "Shadow", comment: "App icon style")
-        case .trioCircledNoBackground: String(localized: "Circle", comment: "App icon style")
-        case .trio3D: String(localized: "3D", comment: "App icon style")
-        case .catWithPodWhite: String(localized: "White", comment: "App icon style")
-        case .liqglassRainbow: String(localized: "Rainbow", comment: "App icon style")
-        case .gummyClusters,
+             .trioCircledNoBackground,
              .trioColorBG,
-             .wilford: name
+             .trioWhite,
+             .trioWhiteShadow: .trio
+        case .catWithPod,
+             .catWithPodWhite: .catWithPod
+        case .wilford: .diabeetus
+        }
+    }
+
+    var style: IconStyle {
+        switch self {
+        case .catWithPodWhite,
+             .trioWhite,
+             .wilford: .light
+        case .trioBlack: .dark
+        case .catWithPod,
+             .trioColorBG: .color
+        case .liqglass: .liquidGlass
+        case .trioWhiteShadow: .shadow
+        case .trioCircledNoBackground: .circle
+        case .trio3D: .threeD
         }
     }
 
@@ -76,13 +55,9 @@ enum Icon_: String, CaseIterable, Identifiable {
     }()
 }
 
-/// Icons of one design in different styles: the picker shows each family as one row and its styles to choose from.
-enum IconFamily: CaseIterable, Identifiable {
-    case liquidGlass
-    case gummyClusters
-    case dark
-    case light
-    case color
+/// What an icon shows. The picker has one page for each design.
+enum IconDesign: CaseIterable, Identifiable {
+    case trio
     case catWithPod
     case diabeetus
 
@@ -90,31 +65,44 @@ enum IconFamily: CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .liquidGlass: String(localized: "Liquid Glass", comment: "App icon family")
-        case .gummyClusters: String(localized: "Gummy Clusters", comment: "App icon family")
-        case .dark: String(localized: "Trio Dark", comment: "App icon family")
-        case .light: String(localized: "Trio Light", comment: "App icon family")
-        case .color: String(localized: "Trio Color", comment: "App icon family")
-        case .catWithPod: String(localized: "Cat with Pod", comment: "App icon family")
-        case .diabeetus: String(localized: "Diabeetus", comment: "App icon family")
+        case .trio: String(localized: "Trio", comment: "App icon design")
+        case .catWithPod: String(localized: "Cat with Pod", comment: "App icon design")
+        case .diabeetus: String(localized: "Diabeetus", comment: "App icon design")
         }
     }
 
-    /// Its styles, in the order the picker shows them.
-    var icons: [Icon_] {
+    /// Its icons, in the order of the styles.
+    var icons: [Icon_] { IconStyle.allCases.compactMap(icon(in:)) }
+
+    /// The icon in `style`, or the design's first one where that style doesn't exist.
+    func icon(preferring style: IconStyle) -> Icon_ { icon(in: style) ?? icons[0] }
+
+    private func icon(in style: IconStyle) -> Icon_? {
+        Icon_.allCases.first { $0.design == self && $0.style == style }
+    }
+}
+
+/// The styles a design can come in, in the order the picker shows them.
+enum IconStyle: CaseIterable {
+    case light
+    case dark
+    case color
+    case liquidGlass
+    case shadow
+    case circle
+    case threeD
+
+    var name: String {
         switch self {
-        case .liquidGlass: [.liqglass, .liqglassRainbow]
-        case .gummyClusters: [.gummyClusters]
-        case .dark: [.trioBlack, .trioCircledNoBackground, .trio3D]
-        case .light: [.trioWhite, .trioWhiteShadow]
-        case .color: [.trioColorBG]
-        case .catWithPod: [.catWithPod, .catWithPodWhite]
-        case .diabeetus: [.wilford]
+        case .light: String(localized: "Light", comment: "App icon style")
+        case .dark: String(localized: "Dark", comment: "App icon style")
+        case .color: String(localized: "Color", comment: "App icon style")
+        case .liquidGlass: String(localized: "Liquid Glass", comment: "App icon style")
+        case .shadow: String(localized: "Shadow", comment: "App icon style")
+        case .circle: String(localized: "Circle", comment: "App icon style")
+        case .threeD: String(localized: "3D", comment: "App icon style")
         }
     }
-
-    var supportsDynamic: Bool { icons.contains(where: \.supportsDynamic) }
-    var isReleaseIcon: Bool { icons.contains(where: \.isReleaseIcon) }
 }
 
 @MainActor final class Icons: ObservableObject {
