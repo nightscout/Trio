@@ -14,18 +14,23 @@ struct IconSelection: View {
 private struct IconCarousel: View {
     @ObservedObject var model: Icons
     @Environment(\.colorScheme) private var colorScheme
-    /// Set in `onAppear`: as an initial value it would leave the first design in the middle.
+    /// Nil until the first swipe or tap. Setting it to open on the current icon doesn't scroll there, `start` does.
     @State private var scrolledDesign: IconDesign?
     /// The style last tapped. It stays while swiping, also past a design that doesn't have it.
     @State private var style: IconStyle
     @State private var hasMoreStyles = false
 
+    /// The current icon's place in the row of designs.
+    private let start: UnitPoint
     private let iconSize: CGFloat = 186
     private let styleSize: CGFloat = 80
 
     init(model: Icons) {
         self.model = model
         _style = State(initialValue: model.appIcon.style)
+        let designs = IconDesign.allCases
+        let index = designs.firstIndex(of: model.appIcon.design) ?? 0
+        start = UnitPoint(x: CGFloat(index) / CGFloat(designs.count - 1), y: 0.5)
     }
 
     private var design: IconDesign { scrolledDesign ?? model.appIcon.design }
@@ -39,6 +44,7 @@ private struct IconCarousel: View {
                         .background { glow }
                     title
                     styles(width: geometry.size.width)
+                    hint
                 }
                 .padding(.vertical, 40)
                 // in the middle of the screen, scrolls where it doesn't fit
@@ -76,7 +82,7 @@ private struct IconCarousel: View {
         .contentMargins(.horizontal, max(0, (width - iconSize) / 2), for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $scrolledDesign, anchor: .center)
-        .onAppear { scrolledDesign = model.appIcon.design }
+        .defaultScrollAnchor(start)
         .scrollClipDisabled()
         .frame(height: iconSize)
         .accessibilityElement(children: .ignore)
@@ -117,6 +123,17 @@ private struct IconCarousel: View {
         }
         // the carousel reads the name
         .accessibilityHidden(true)
+    }
+
+    private var hint: some View {
+        HStack {
+            Image(systemName: "hand.tap.fill")
+                .accessibilityHidden(true)
+            Text("Tap a style to use it as the app icon.")
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 20)
     }
 
     // MARK: - Styles
