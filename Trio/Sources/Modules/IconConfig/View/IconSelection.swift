@@ -10,7 +10,7 @@ struct IconSelection: View {
     }
 }
 
-/// Swipe between the designs, tap one of the styles below, then set the icon with the button. It opens on the current icon.
+/// Swipe between the designs, tap one of the styles below to set it as the icon. It opens on the current icon.
 private struct IconCarousel: View {
     @ObservedObject var model: Icons
     @Environment(\.colorScheme) private var colorScheme
@@ -18,8 +18,10 @@ private struct IconCarousel: View {
     @State private var scrolledDesign: IconDesign?
     /// The style last tapped. It stays while swiping, also past a design that doesn't have it.
     @State private var style: IconStyle
+    @State private var hasMoreStyles = false
 
     private let iconSize: CGFloat = 186
+    private let styleSize: CGFloat = 80
 
     init(model: Icons) {
         self.model = model
@@ -37,7 +39,6 @@ private struct IconCarousel: View {
                         .background { glow }
                     title
                     styles(width: geometry.size.width)
-                    action
                 }
                 .padding(.vertical, 40)
             }
@@ -94,7 +95,7 @@ private struct IconCarousel: View {
             .scaledToFit()
             .frame(width: iconSize * 1.5, height: iconSize * 1.5)
             .blur(radius: 60)
-            .opacity(colorScheme == .dark ? 0.45 : 0.25)
+            .opacity(colorScheme == .dark ? 0.28 : 0.15)
             .animation(.easeInOut, value: icon)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -125,70 +126,94 @@ private struct IconCarousel: View {
                     ForEach(design.icons, content: styleButton)
                 }
                 .padding(.horizontal, 20)
-                .padding(.vertical, 5)
+                .padding(.vertical, 12)
                 // a short row is centered, a long one scrolls
                 .frame(minWidth: width)
+                .background {
+                    GeometryReader { row in
+                        Color.clear.onChange(
+                            of: row.frame(in: .scrollView(axis: .horizontal)).maxX > width + 20,
+                            initial: true
+                        ) { _, hasMore in hasMoreStyles = hasMore }
+                    }
+                }
             }
+            // while more styles follow on the right, the row fades out there behind an arrow
+            .mask {
+                HStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(
+                        colors: [.black, .black.opacity(hasMoreStyles ? 0 : 1)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 70)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if hasMoreStyles {
+                    Button {
+                        withAnimation { proxy.scrollTo(design.icons.last?.id, anchor: .trailing) }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.headline)
+                            .foregroundStyle(Color.primary)
+                            .padding(.trailing, 8)
+                            .frame(width: 44, height: styleSize, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 12)
+                    // VoiceOver reaches every style without it
+                    .accessibilityHidden(true)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: hasMoreStyles)
             .onAppear { proxy.scrollTo(icon.id, anchor: .center) }
             .onChange(of: design) { proxy.scrollTo(icon.id, anchor: .center) }
         }
     }
 
     private func styleButton(_ option: Icon_) -> some View {
-        let isShown = option == icon
+        let isCurrent = option == model.appIcon
         return Button {
             style = option.style
+            model.setAlternateAppIcon(icon: option)
         } label: {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 option.image
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 56, height: 56)
+                    .frame(width: styleSize, height: styleSize)
                     .overlay {
-                        if isShown {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        if isCurrent {
+                            RoundedRectangle(cornerRadius: 25, style: .continuous)
                                 .strokeBorder(Color.tabBar, lineWidth: 3)
                                 .padding(-5)
                         }
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if isCurrent {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 26, weight: .semibold))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Color.tabBar)
+                                .offset(x: 10, y: -10)
+                        }
+                    }
                 Text(option.style.name)
-                    .font(.caption)
-                    .fontWeight(isShown ? .semibold : .regular)
-                    .foregroundStyle(isShown ? Color.primary : Color.secondary)
+                    .font(.footnote)
+                    .fontWeight(isCurrent ? .semibold : .regular)
+                    .foregroundStyle(isCurrent ? Color.primary : Color.secondary)
                     .lineLimit(1)
                     .fixedSize()
             }
-            .frame(minWidth: 66)
+            .frame(minWidth: styleSize + 10)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(option.style.name))
-        .accessibilityAddTraits(isShown ? .isSelected : [])
-    }
-
-    // MARK: - Set the icon
-
-    private var action: some View {
-        Group {
-            if icon == model.appIcon {
-                Label("Current Icon", systemImage: "checkmark")
-                    .foregroundStyle(.secondary)
-            } else {
-                Button {
-                    model.setAlternateAppIcon(icon: icon)
-                } label: {
-                    Text("Use This Icon")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.black)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .tint(Color.tabBar)
-            }
-        }
-        // the same height either way, so nothing jumps
-        .frame(minHeight: 52)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
 
