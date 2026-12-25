@@ -8,6 +8,8 @@ struct TDDStats: Identifiable {
     let date: Date
     /// Total insulin in units
     let amount: Double
+    /// Bolus part of `amount`, when stored
+    var bolus: Double? = nil
 }
 
 extension Stat.StateModel {
@@ -506,7 +508,8 @@ extension Stat.StateModel {
                 // Create TDDStats with the day's date and the total insulin amount
                 return TDDStats(
                     date: dayDate,
-                    amount: total
+                    amount: total,
+                    bolus: lastEntry.bolus?.doubleValue
                 )
             } else {
                 // Fallback if no valid entry exists for this day
@@ -553,23 +556,19 @@ extension Stat.StateModel {
     }
 
     /// Gets the cached average Total Daily Dose (TDD) of insulin for a specified date range
-    /// - Parameter range: A tuple containing the start and end dates to get averages for
+    /// - Parameter range: The days to average
     /// - Returns: The average TDD in units for the specified date range
-    func getCachedTDDAverages(for range: (start: Date, end: Date)) -> Double {
+    func getCachedTDDAverages(for range: Range<Date>) -> Double {
         // Calculate and return the TDD averages for the given date range using cached values
-        calculateTDDAveragesForDateRange(from: range.start, to: range.end)
+        calculateTDDAveragesForDateRange(range)
     }
 
     /// Calculates the average Total Daily Dose (TDD) of insulin for a specified date range
-    /// - Parameters:
-    ///   - startDate: The start date of the range to calculate averages for
-    ///   - endDate: The end date of the range to calculate averages for
+    /// - Parameter range: The days to average
     /// - Returns: The average TDD in units for the specified date range. Returns 0.0 if no data exists.
-    private func calculateTDDAveragesForDateRange(from startDate: Date, to endDate: Date) -> Double {
+    private func calculateTDDAveragesForDateRange(_ range: Range<Date>) -> Double {
         // Filter cached TDD values to only include those within the date range
-        let relevantStats = tddAveragesCache.filter { date, _ in
-            date >= startDate && date <= endDate
-        }
+        let relevantStats = tddAveragesCache.filter { date, _ in range.contains(date) }
 
         // Return 0 if no data exists for the specified range
         guard !relevantStats.isEmpty else { return 0.0 }
