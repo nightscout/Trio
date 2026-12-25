@@ -14,7 +14,7 @@ struct IconSelection: View {
 private struct IconCarousel: View {
     @ObservedObject var model: Icons
     @Environment(\.colorScheme) private var colorScheme
-    /// Optional only for `scrollPosition(id:)`.
+    /// Set in `onAppear`: as an initial value it would leave the first design in the middle.
     @State private var scrolledDesign: IconDesign?
     /// The style last tapped. It stays while swiping, also past a design that doesn't have it.
     @State private var style: IconStyle
@@ -23,7 +23,6 @@ private struct IconCarousel: View {
 
     init(model: Icons) {
         self.model = model
-        _scrolledDesign = State(initialValue: model.appIcon.design)
         _style = State(initialValue: model.appIcon.style)
     }
 
@@ -42,6 +41,8 @@ private struct IconCarousel: View {
                 }
                 .padding(.vertical, 40)
             }
+            // the glow reaches past the top
+            .scrollClipDisabled()
         }
     }
 
@@ -72,6 +73,7 @@ private struct IconCarousel: View {
         .contentMargins(.horizontal, max(0, (width - iconSize) / 2), for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $scrolledDesign, anchor: .center)
+        .onAppear { scrolledDesign = model.appIcon.design }
         .scrollClipDisabled()
         .frame(height: iconSize)
         .accessibilityElement(children: .ignore)
