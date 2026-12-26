@@ -31,7 +31,9 @@ struct TrioMainWatchView: View {
         return now.timeIntervalSince(newestReading) > 6 * 60
     }
 
-    var isWatchStateDated: Bool {
+    var isWatchStateDated: Bool { isWatchStateDated(at: now) }
+
+    private func isWatchStateDated(at now: Date) -> Bool {
         // If `lastWatchStateUpdate` is nil, treat as "dated"
         guard let lastUpdateTimestamp = state.lastWatchStateUpdate else { return true }
         // Return true if last update older than 5 min, so 1 loop cycle
@@ -286,6 +288,12 @@ struct TrioMainWatchView: View {
         }
         .ignoresSafeArea()
         .onReceive(Self.ticker) { now = $0 }
+        .task(id: state.mealBolusRequestedAt) {
+            while state.mealBolusRequestedAt != nil, !Task.isCancelled {
+                openRequestedMealBolus()
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
     }
 
     private func updateRotation(for trend: String?) {
@@ -307,6 +315,23 @@ struct TrioMainWatchView: View {
         default:
             rotationDegrees = 0
         }
+    }
+
+    private func openRequestedMealBolus() {
+        if state.expireStaleEntry() {
+            navigationPath = NavigationPath()
+        }
+        // Keep an entry in progress
+        guard navigationPath.isEmpty else {
+            state.dropMealBolusRequest()
+            return
+        }
+        guard state.takeMealBolusRequest(isDataCurrent: !isWatchStateDated(at: Date()) && !isSessionUnreachable) else { return }
+
+        showingOverrideSheet = false
+        showingTempTargetSheet = false
+        selectedTreatment = .mealBolusCombo
+        handleTreatmentSelection()
     }
 
     private func handleTreatmentSelection() {

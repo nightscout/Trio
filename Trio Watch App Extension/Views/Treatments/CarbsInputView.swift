@@ -92,6 +92,7 @@ struct CarbsInputView: View {
             Button(buttonLabel) {
                 if continueToBolus {
                     state.carbsAmount = Int(min(carbsAmount, effectiveCarbsLimit))
+                    state.recommendedBolus = 0
                     navigationPath.append(NavigationDestinations.bolusInput)
                 } else {
                     state.sendCarbsEntry(Int(min(carbsAmount, effectiveCarbsLimit)))
@@ -100,7 +101,7 @@ struct CarbsInputView: View {
             }
             .buttonStyle(.bordered)
             .tint(.orange)
-            .disabled(!(carbsAmount > 0.0) || carbsAmount > effectiveCarbsLimit)
+            .disabled((!continueToBolus && carbsAmount <= 0) || carbsAmount > effectiveCarbsLimit)
         }
         .background(trioBackgroundColor)
         // The entry's 2 min clock restarts whenever the user touches it

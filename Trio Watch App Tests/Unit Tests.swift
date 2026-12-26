@@ -302,6 +302,28 @@ import WatchKit
         expectEntryCleared()
     }
 
+    @Test("The Action button's Meal & Bolus opens once, on current data only") func testMealBolusRequest() throws {
+        let usageMode = watchState.watchUsageMode
+        defer { watchState.watchUsageMode = usageMode }
+        watchState.watchUsageMode = .companion
+        let limit = WatchState.mealBolusRequestLifetime
+        #expect(!watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart))
+
+        watchState.requestMealBolusEntry(at: entryStart)
+        #expect(!watchState.takeMealBolusRequest(isDataCurrent: false, at: entryStart))
+        #expect(watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart.addingTimeInterval(limit)))
+        #expect(!watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart.addingTimeInterval(limit)))
+
+        watchState.requestMealBolusEntry(at: entryStart)
+        #expect(!watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart.addingTimeInterval(limit + 1)))
+        #expect(watchState.mealBolusRequestedAt == nil)
+
+        watchState.watchUsageMode = .view
+        watchState.requestMealBolusEntry(at: entryStart)
+        #expect(!watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart))
+        #expect(watchState.mealBolusRequestedAt == nil)
+    }
+
     @Test("Returning to the app with no entry in progress changes nothing") func testNoEntryOnReturn() throws {
         #expect(!watchState.expireStaleEntry(at: entryStart))
     }

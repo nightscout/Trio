@@ -52,6 +52,10 @@ import WidgetKit
         comment: "Watch message when a carbs or bolus entry was too old to send"
     )
 
+    private(set) var mealBolusRequestedAt: Date?
+    /// How long a request waits for current data from the phone
+    static let mealBolusRequestLifetime: TimeInterval = 15
+
     // Safety limits
     var maxBolus: Decimal = 10
     var maxCarbs: Decimal = 250
@@ -292,6 +296,29 @@ import WidgetKit
         guard entryEditedAt != nil, !isEntryFresh(at: now) else { return false }
         WatchLogger.shared.info(.treatments, "Entry older than \(Int(Self.entryLifetime / 60)) min cleared")
         clearEntry()
+        return true
+    }
+
+    func requestMealBolusEntry(at now: Date = Date()) {
+        WatchLogger.shared.info(.treatments, "Meal & Bolus requested by the Action button or a shortcut")
+        mealBolusRequestedAt = now
+    }
+
+    func dropMealBolusRequest() {
+        mealBolusRequestedAt = nil
+    }
+
+    /// Returns true once, when the requested "Meal & Bolus" may open
+    func takeMealBolusRequest(isDataCurrent: Bool, at now: Date = Date()) -> Bool {
+        guard let mealBolusRequestedAt else { return false }
+        guard watchUsageMode.allowsTreatments,
+              now.timeIntervalSince(mealBolusRequestedAt) <= Self.mealBolusRequestLifetime
+        else {
+            dropMealBolusRequest()
+            return false
+        }
+        guard isDataCurrent else { return false }
+        dropMealBolusRequest()
         return true
     }
 
