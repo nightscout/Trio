@@ -263090,6 +263090,17 @@
         }
       }
     },
+    "Opens Trio to log a meal and a bolus" : {
+      "comment" : "Description of the watch's 'Meal & Bolus' control and shortcut",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Trio, um eine Mahlzeit und einen Bolus einzutragen"
+          }
+        }
+      }
+    },
     "Opt out" : {
       "localizations" : {
         "bg" : {

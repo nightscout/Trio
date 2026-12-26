@@ -274,6 +274,24 @@ struct TrioWatchComplication: Widget {
     }
 }
 
+#if os(watchOS)
+
+    // MARK: - Meal & Bolus Control
+
+    /// For the Action button of an Apple Watch Ultra, Control Center and the Smart Stack.
+    @available(watchOS 26.0, *) struct TrioMealBolusControl: ControlWidget {
+        var body: some ControlWidgetConfiguration {
+            StaticControlConfiguration(kind: "TrioMealBolusControl") {
+                ControlWidgetButton(action: OpenMealBolusIntent()) {
+                    Label("Meal & Bolus", systemImage: "fork.knife")
+                }
+            }
+            .displayName("Meal & Bolus")
+            .description("Opens Trio to log a meal and a bolus")
+        }
+    }
+#endif
+
 @main struct TrioWatchComplicationBundle: WidgetBundle {
     var body: some Widget {
         TrioGlucoseComplication()
@@ -282,6 +300,11 @@ struct TrioWatchComplication: Widget {
         TrioChartComplication()
         TrioLoopComplication()
         TrioWatchComplication()
+        #if os(watchOS)
+            if #available(watchOS 26.0, *) {
+                TrioMealBolusControl()
+            }
+        #endif
     }
 }
 

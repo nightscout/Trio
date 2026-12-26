@@ -400,6 +400,7 @@
 		3E1D5E2E30B38482009336E6 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				App/OpenMealBolusIntent.swift,
 				ComplicationState.swift,
 				ComplicationViews.swift,
 			);
