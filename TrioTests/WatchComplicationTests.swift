@@ -649,6 +649,8 @@ import WatchConnectivity
         #expect(age(24 * 3600) == "1d")
         #expect(age(48 * 3600) == "2d")
         #expect(age(-300) == "<1m")
+        #expect(age(90 * 60) == "1h")
+        #expect(age(25 * 3600) == "1d")
     }
 
     @Test("The Bobble age shows unless it is a placeholder or switched off") func bobbleAgeText() {
@@ -710,6 +712,27 @@ import WatchConnectivity
         #expect(model("DoubleDown").bobbleTrendRotation == 90)
         #expect(model("").bobbleTrendRotation == nil)
         #expect(model("NOT COMPUTABLE").bobbleTrendRotation == nil)
+    }
+
+    @Test("The shared rotation covers every trend") func sharedTrendRotation() {
+        let expected: [BloodGlucose.Direction: Double?] = [
+            .tripleUp: -90,
+            .doubleUp: -90,
+            .singleUp: -90,
+            .fortyFiveUp: -45,
+            .flat: 0,
+            .fortyFiveDown: 45,
+            .singleDown: 90,
+            .doubleDown: 90,
+            .tripleDown: 90,
+            .none: nil,
+            .notComputable: nil,
+            .rateOutOfRange: nil
+        ]
+        for (direction, degrees) in expected {
+            #expect(GlucoseTrendTriangle.rotationDegrees(forTrend: direction.rawValue) == degrees)
+        }
+        #expect(GlucoseTrendTriangle.rotationDegrees(forTrend: nil) == nil)
     }
 
     @Test("Bobble draws two arrows for a double and three for a triple trend") func bobbleArrowCount() {
@@ -778,6 +801,22 @@ import WatchConnectivity
                 == "Glucose 120 mg/dL, in range, falling, delta -2, 1 minute ago"
         )
         #expect(spoken(inRange, at: now.addingTimeInterval(16 * 60)) == "Glucose unavailable, 16 minutes ago")
+        #expect(
+            spoken(bobbleState(trend: "Flat", delta: "+0", glucose: "399", glucoseValue: 399))
+                == "Glucose 399 mg/dL, above range, steady, delta +0, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(trend: "Flat", delta: "+0", glucose: "401", glucoseValue: 401))
+                == "Glucose 401 mg/dL, above range, steady, delta +0, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(trend: "Flat", delta: "+0.0", glucose: "22.1", glucoseValue: 22.1, units: "mmol/L"))
+                == "Glucose 22.1 mmol/L, above range, steady, delta +0.0, 1 minute ago"
+        )
+        #expect(
+            spoken(bobbleState(trend: "Flat", delta: "+0.0", glucose: "22.3", glucoseValue: 22.3, units: "mmol/L"))
+                == "Glucose 22.3 mmol/L, above range, steady, delta +0.0, 1 minute ago"
+        )
         #expect(placeholderModel(.glucoseBobble, inRange).bobbleAccessibilityText == "No glucose data")
     }
 
@@ -785,6 +824,9 @@ import WatchConnectivity
         #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(30)) == "less than a minute ago")
         #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(90)) == "1 minute ago")
         #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(119 * 60)) == "1 hour, 59 minutes ago")
+        #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(-5 * 60)) == "less than a minute ago")
+        #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(60)) == "1 minute ago")
+        #expect(ComplicationModel.bobbleSpokenAge(from: now, at: now.addingTimeInterval(25 * 3600)) == "1 day, 1 hour ago")
     }
 
     @Test("The Bobble is circular only and comes last") func bobbleKind() {

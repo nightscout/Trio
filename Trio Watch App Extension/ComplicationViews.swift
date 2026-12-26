@@ -232,11 +232,16 @@ struct ComplicationModel {
     }
 
     static func bobbleAge(from reading: Date, at reference: Date) -> String {
-        let minutes = max(0, Int(reference.timeIntervalSince(reading) / 60))
-        if minutes < 1 { return String(localized: "<1m", comment: "Glucose Bobble reading age under one minute, as Trio's app shows it") }
-        if minutes < 60 { return String(localized: "\(minutes)m", comment: "Glucose Bobble reading age in minutes") }
-        if minutes < 24 * 60 { return String(localized: "\(minutes / 60)h", comment: "Glucose Bobble reading age in hours") }
-        return String(localized: "\(minutes / (24 * 60))d", comment: "Glucose Bobble reading age in days")
+        // Floor of 1 second: a reading taken this instant (or slightly ahead) is "<1m", not "0m".
+        var seconds = max(1, Int(reference.timeIntervalSince(reading)))
+        // Minutes are dropped from an hour on: the timeline only refreshes each minute during the first hour
+        // (`bobbleAgeTransitionDates`), so they would go out of date.
+        if seconds >= 86400 {
+            seconds -= seconds % 86400
+        } else if seconds >= 3600 {
+            seconds -= seconds % 3600
+        }
+        return Duration.seconds(seconds).formattedTimeSpan(.largestTwoUnits)
     }
 
     var bobbleAgeText: String? {
@@ -282,32 +287,17 @@ struct ComplicationModel {
 
     var bobbleTrendRotation: Double? {
         guard !isStale, !isPlaceholder else { return nil }
-        switch displayedState.trend {
-        case "DoubleUp",
-             "SingleUp",
-             "TripleUp": return -90
-        case "FortyFiveUp": return -45
-        case "Flat": return 0
-        case "FortyFiveDown": return 45
-        case "DoubleDown",
-             "SingleDown",
-             "TripleDown": return 90
-        default: return nil
-        }
+        return GlucoseTrendTriangle.rotationDegrees(forTrend: displayedState.trend)
     }
 
-    /// Spoken age of a reading for VoiceOver, mirroring `Date.formattedSpokenTimeAgo()` (which the watch targets don't
-    /// compile): "less than a minute ago", "1 minute ago", "1 hour, 59 minutes ago".
+    /// Spoken age of a reading for VoiceOver: `Date.formattedSpokenTimeAgo()` measured from the timeline entry's date
+    /// rather than from now, e.g. "less than a minute ago", "1 minute ago", "1 hour, 59 minutes ago".
     static func bobbleSpokenAge(from reading: Date, at reference: Date) -> String {
         let seconds = reference.timeIntervalSince(reading)
         if seconds < 60 {
             return String(localized: "less than a minute ago", comment: "Accessibility: elapsed time")
         }
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.day, .hour, .minute]
-        formatter.unitsStyle = .full
-        formatter.maximumUnitCount = 2
-        let span = formatter.string(from: TimeInterval(Int(seconds / 60) * 60)) ?? ""
+        let span = Duration.seconds(Int(seconds)).formattedSpokenTimeSpan(.largestTwoUnits)
         return String(
             localized: "\(span) ago",
             comment: "Accessibility: elapsed time; %@ is a duration like \"1 hour, 59 minutes\". Word it so %@ stays unchanged (German: \"%@ her\")."
@@ -327,8 +317,11 @@ struct ComplicationModel {
                 .joined(separator: ", ")
         }
         let state = displayedState
-        let topOfScale = state.isMmol ? 22.2 : 400.0
-        let value = (state.glucoseValue ?? 0) >= topOfScale
+        // The HUD says "high" at exactly 400 mg/dL; mmol/L values are rounded to one decimal, so compare in mg/dL.
+        let glucoseMgdl = state.glucoseValue.map {
+            (state.isMmol ? $0 * WatchComplicationDefaults.mgdlPerMmol : $0).rounded()
+        }
+        let value = glucoseMgdl == 400
             ? String(localized: "high", comment: "Accessibility: glucose is at the top of the scale")
             : state.glucose
         var parts = [String(localized: "Glucose", comment: "Accessibility: glucose label") + " \(value) \(state.units)"]
