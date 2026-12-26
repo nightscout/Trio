@@ -1,6 +1,5 @@
 import AppIntents
 
-/// Offers "Meal & Bolus" to the Shortcuts app, Siri and, as a shortcut, the Action button of an Apple Watch Ultra.
 struct WatchShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

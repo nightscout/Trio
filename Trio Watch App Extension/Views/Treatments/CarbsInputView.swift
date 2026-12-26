@@ -92,7 +92,6 @@ struct CarbsInputView: View {
             Button(buttonLabel) {
                 if continueToBolus {
                     state.carbsAmount = Int(min(carbsAmount, effectiveCarbsLimit))
-                    // after going back, the last one is for other carbs
                     state.recommendedBolus = 0
                     navigationPath.append(NavigationDestinations.bolusInput)
                 } else {
@@ -102,7 +101,6 @@ struct CarbsInputView: View {
             }
             .buttonStyle(.bordered)
             .tint(.orange)
-            // "Meal & Bolus" goes on without carbs too, for a bolus alone
             .disabled((!continueToBolus && carbsAmount <= 0) || carbsAmount > effectiveCarbsLimit)
         }
         .background(trioBackgroundColor)

@@ -278,7 +278,6 @@ struct TrioWatchComplication: Widget {
 
     // MARK: - Meal & Bolus Control
 
-    /// For the Action button of an Apple Watch Ultra, Control Center and the Smart Stack.
     @available(watchOS 26.0, *) struct TrioMealBolusControl: ControlWidget {
         var body: some ControlWidgetConfiguration {
             StaticControlConfiguration(kind: "TrioMealBolusControl") {

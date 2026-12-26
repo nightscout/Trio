@@ -1,10 +1,6 @@
 import AppIntents
 
-/// Opens the watch app on the carbs entry of "Meal & Bolus". It only navigates: every amount starts at 0 and is
-/// confirmed as usual.
-///
-/// Part of the watch app and the complication extension, whose control runs it. Since it opens the app, the system
-/// performs it there, where `onPerform` is set.
+/// Opens the watch app on the carbs entry of "Meal & Bolus"; it only navigates.
 struct OpenMealBolusIntent: AppIntent {
     static var title: LocalizedStringResource = "Meal & Bolus"
     static var description = IntentDescription("Opens Trio to log a meal and a bolus")

@@ -314,7 +314,6 @@ import WatchKit
         #expect(watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart.addingTimeInterval(limit)))
         #expect(!watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart.addingTimeInterval(limit)))
 
-        // the phone's data came too late
         watchState.requestMealBolusEntry(at: entryStart)
         #expect(!watchState.takeMealBolusRequest(isDataCurrent: true, at: entryStart.addingTimeInterval(limit + 1)))
         #expect(watchState.mealBolusRequestedAt == nil)

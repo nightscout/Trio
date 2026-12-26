@@ -52,9 +52,8 @@ import WidgetKit
         comment: "Watch message when a carbs or bolus entry was too old to send"
     )
 
-    /// When the Action button or a shortcut last asked for "Meal & Bolus"; nil once opened or given up
     private(set) var mealBolusRequestedAt: Date?
-    /// The app often opens on old data: how long the phone has to send its current state
+    /// How long a request waits for current data from the phone
     static let mealBolusRequestLifetime: TimeInterval = 15
 
     // Safety limits
@@ -309,8 +308,7 @@ import WidgetKit
         mealBolusRequestedAt = nil
     }
 
-    /// True once for a request the main view may open now. It waits while `isDataCurrent` is false, as the "+" button
-    /// is disabled then, and is dropped after `mealBolusRequestLifetime` or when the usage mode allows no treatments.
+    /// Returns true once, when the requested "Meal & Bolus" may open
     func takeMealBolusRequest(isDataCurrent: Bool, at now: Date = Date()) -> Bool {
         guard let mealBolusRequestedAt else { return false }
         guard watchUsageMode.allowsTreatments,

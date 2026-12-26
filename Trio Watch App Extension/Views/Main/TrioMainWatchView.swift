@@ -317,12 +317,11 @@ struct TrioMainWatchView: View {
         }
     }
 
-    /// Opens "Meal & Bolus" for the Action button or a shortcut, as if picked from the treatment menu.
     private func openRequestedMealBolus() {
         if state.expireStaleEntry() {
             navigationPath = NavigationPath()
         }
-        // an entry in progress or a request waiting for its answer stays on screen
+        // Keep an entry in progress
         guard navigationPath.isEmpty else {
             state.dropMealBolusRequest()
             return
