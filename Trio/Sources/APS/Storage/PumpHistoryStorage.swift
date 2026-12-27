@@ -686,12 +686,24 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                     } else {
                         return nil
                     }
+                case PumpEvent.siteChange.rawValue:
+                    return Self.doselessEvent(.nsSiteChange, from: event)
+                case PumpEvent.prime.rawValue:
+                    return Self.doselessEvent(.prime, from: event)
+                case PumpEvent.rewind.rawValue:
+                    return Self.doselessEvent(.rewind, from: event)
 
                 default:
                     return nil
                 }
             }.compactMap { $0 }
         }
+    }
+
+    /// Without an id the row could never be marked as uploaded, so it is skipped.
+    private static func doselessEvent(_ type: EventType, from event: PumpEventStored) -> PumpHistoryEvent? {
+        guard let id = event.id, let timestamp = event.timestamp else { return nil }
+        return PumpHistoryEvent(id: id, type: type, timestamp: timestamp, note: event.note)
     }
 }
 
