@@ -477,6 +477,36 @@ import Testing
         #expect(result.insulinCalculated == 0, "Loop is stale; insulin calculated set to 0 U for safety!")
     }
 
+    @Test("Calculate insulin with raw glucose < 54 while smoothed glucose is above") func testRawBGGuardBolusCalculation() async throws {
+        let input = CalculationInput(
+            carbs: 30,
+            currentBG: 70, // smoothed, lagging a fast drop
+            deltaBG: -10,
+            target: 100,
+            isf: 40,
+            carbRatio: 10,
+            iob: 0,
+            cob: 0,
+            useFattyMealCorrectionFactor: false,
+            fattyMealFactor: 0.8,
+            useSuperBolus: false,
+            sweetMealFactor: 2,
+            basal: 1.5,
+            fraction: 1,
+            maxBolus: 10,
+            maxIOB: 15,
+            maxCOB: 120,
+            minPredBG: 80,
+            rawBG: 50,
+            lastLoopDate: Date()
+        )
+
+        let result = await calculator.calculateInsulin(input: input)
+
+        #expect(result.targetDifference == -30, "Correction uses the smoothed glucose")
+        #expect(result.insulinCalculated == 0, "Raw glucose < 54; insulin calculated set to 0 U for safety!")
+    }
+
     @Test("Calculate insulin with zero carbs") func testZeroCarbsCalculation() async throws {
         // Given
         let carbs: Decimal = 0

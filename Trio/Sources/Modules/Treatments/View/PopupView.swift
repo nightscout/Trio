@@ -233,8 +233,13 @@ struct PopupView: View {
             GridRow {
                 Text("(")
                     .operatorStyle()
-                Text(state.currentBG.formatted(for: state.units))
-                    .valueStyle()
+                (
+                    state.isCurrentBGSmoothed
+                        ? Text(Image(systemName: "sparkles")) + Text(verbatim: " ") +
+                        Text(state.currentBG.formatted(for: state.units))
+                        : Text(state.currentBG.formatted(for: state.units))
+                )
+                .valueStyle()
                 Text("−")
                     .operatorStyle()
                 Text(state.target.formatted(for: state.units))
@@ -836,7 +841,7 @@ struct PopupView: View {
             if isLoopStale {
                 Text("Last loop was > 15 m ago.")
                     .warningStyle(warningColor)
-            } else if state.currentBG < 54 {
+            } else if state.isGlucoseVeryLow {
                 Text("Glucose is very low.")
                     .warningStyle(.red)
             } else if state.minPredBG < 54 {
@@ -898,11 +903,6 @@ struct PopupView: View {
                                 }
                             }
                         }
-                    }
-                    .secondaryStyle()
-                }
-            }
-
             // What the algorithm itself asked for, shown because open loop never enacts it
             if state.algorithmSuggestedBolus > 0 {
                 HStack(alignment: .firstTextBaseline) {
@@ -920,6 +920,11 @@ struct PopupView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
+            }
+
+                    }
+                    .secondaryStyle()
+                }
             }
 
             // Recommended Bolus card with accent-colored background
