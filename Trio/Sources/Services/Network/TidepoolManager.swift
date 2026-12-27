@@ -62,8 +62,12 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
 
     /// Last-seen therapy-relevant TrioSettings values.
     /// Used to filter `settingsDidChange` so UI-only changes don't trigger uploads.
-    private var lastDosingMode: DosingMode?
+    private var lastDosingSettings: TidepoolAlgorithmSettings.DosingSettings?
     private var lastUnits: GlucoseUnits?
+
+    /// The fingerprint of the last settings built for upload and the sync identifier given to them.
+    @PersistedProperty(key: "TidepoolSettingsFingerprint") var lastSettingsFingerprint: String?
+    @PersistedProperty(key: "TidepoolSettingsSyncIdentifier") var lastSettingsSyncIdentifier: String?
     private var tidepoolService: RemoteDataService? {
         didSet {
             if let tidepoolService = tidepoolService {
@@ -139,6 +143,57 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
         return controller
     }()
 
+    /// Override and temp target presets are part of the uploaded settings, so editing one triggers a settings upload.
+    let overridePresetsControllerDelegate = FetchedResultsControllerDelegate()
+    private lazy var overridePresetsController: NSFetchedResultsController<OverrideStored> = {
+        let request = NSFetchRequest<OverrideStored>(entityName: "OverrideStored")
+        request.sortDescriptors = [NSSortDescriptor(keyPath: \OverrideStored.orderPosition, ascending: true)]
+        request.predicate = NSPredicate.allOverridePresets
+        let controller = NSFetchedResultsController(
+            fetchRequest: request,
+            managedObjectContext: viewContext,
+            sectionNameKeyPath: nil,
+            cacheName: nil
+        )
+        controller.delegate = overridePresetsControllerDelegate
+        return controller
+    }()
+
+    let tempTargetPresetsControllerDelegate = FetchedResultsControllerDelegate()
+    private lazy var tempTargetPresetsController: NSFetchedResultsController<TempTargetStored> = {
+        let request = NSFetchRequest<TempTargetStored>(entityName: "TempTargetStored")
+        request.sortDescriptors = [NSSortDescriptor(keyPath: \TempTargetStored.orderPosition, ascending: true)]
+        request.predicate = NSPredicate.allTempTargetPresets
+        let controller = NSFetchedResultsController(
+            fetchRequest: request,
+            managedObjectContext: viewContext,
+            sectionNameKeyPath: nil,
+            cacheName: nil
+        )
+        controller.delegate = tempTargetPresetsControllerDelegate
+        return controller
+    }()
+
+    /// The presets as uploaded when the preset controllers last fired. The controllers also fire when a preset is
+    /// activated, cancelled or uploaded to Nightscout, which changes nothing uploaded, so only a change here
+    /// schedules a settings upload.
+    /// - Important: Only access on the viewContext's queue (main), where the preset controllers deliver changes.
+    private var lastSeenPresets: TidepoolAlgorithmSettings.Presets?
+
+    private func currentPresets() -> TidepoolAlgorithmSettings.Presets {
+        TidepoolAlgorithmSettings.Presets(
+            overrides: overridePresetsController.fetchedObjects ?? [],
+            tempTargets: tempTargetPresetsController.fetchedObjects ?? []
+        )
+    }
+
+    private func presetsDidChange() {
+        let presets = currentPresets()
+        guard presets != lastSeenPresets else { return }
+        lastSeenPresets = presets
+        scheduleSettingsUpload()
+    }
+
     @PersistedProperty(key: "TidepoolState") var rawTidepoolManager: Service.RawValue?
     @PersistedProperty(key: "TidepoolLoginRequired") var persistedLoginRequired: Bool?
 
@@ -170,6 +225,12 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
         insulinUploadControllerDelegate.onContentChange = { [weak self] in
             Task { await self?.uploadInsulin() }
         }
+        overridePresetsControllerDelegate.onContentChange = { [weak self] in
+            self?.presetsDidChange()
+        }
+        tempTargetPresetsControllerDelegate.onContentChange = { [weak self] in
+            self?.presetsDidChange()
+        }
 
         // performFetch must run on the viewContext's queue (main).
         Task { @MainActor in
@@ -177,6 +238,9 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
                 try self.glucoseUploadController.performFetch()
                 try self.carbsUploadController.performFetch()
                 try self.insulinUploadController.performFetch()
+                try self.overridePresetsController.performFetch()
+                try self.tempTargetPresetsController.performFetch()
+                self.lastSeenPresets = self.currentPresets()
             } catch {
                 warning(.tidepool, "Failed to set up Tidepool upload controllers", error: error)
             }
@@ -872,12 +936,22 @@ extension BaseTidepoolManager {
         let fetchGlucoseManager = resolver?.resolve(FetchGlucoseManager.self)
         let cgmDevice = fetchGlucoseManager?.cgmManager?.cgmManagerStatus.device
 
-        guard let settings = createStoredSettings(cgmDevice: cgmDevice) else {
+        guard let presets = await fetchPresetsForTidepool(),
+              let built = createStoredSettings(
+                  cgmDevice: cgmDevice,
+                  overridePresets: presets.overrides,
+                  tempTargetPresets: presets.tempTargets
+              )
+        else {
             return
         }
+        let (settings, algorithmSettings) = built
 
         let result = await TidepoolUploadSerializer.awaitUpload("settings") {
-            try await tidepoolService.uploadSettingsData([settings])
+            try await tidepoolService.uploadSettingsData(
+                [settings],
+                algorithmSettings: algorithmSettings.map { [settings.syncIdentifier: $0] } ?? [:]
+            )
         }
         switch result {
         case .success:
@@ -894,13 +968,14 @@ extension BaseTidepoolManager: SettingsObserver {
     func settingsDidChange(_ settings: TrioSettings) {
         // Only trigger upload when therapy-relevant properties change.
         // TrioSettings has ~56 properties, most are UI-only (badges, colors, etc.).
-        let dosingModeChanged = lastDosingMode != settings.dosingMode
+        let dosingSettings = TidepoolAlgorithmSettings.DosingSettings(settings)
+        let dosingSettingsChanged = lastDosingSettings != dosingSettings
         let unitsChanged = lastUnits != settings.units
 
-        lastDosingMode = settings.dosingMode
+        lastDosingSettings = dosingSettings
         lastUnits = settings.units
 
-        guard dosingModeChanged || unitsChanged else { return }
+        guard dosingSettingsChanged || unitsChanged else { return }
         scheduleSettingsUpload()
     }
 }
@@ -927,9 +1002,38 @@ extension BaseTidepoolManager: StatefulPluggableDelegate {
 // MARK: - Settings Conversion
 
 extension BaseTidepoolManager {
-    /// Creates a StoredSettings object from current Trio settings
+    /// Reads the override and temp target presets on a background context.
+    /// Returns nil when they can't be read, so the upload is skipped rather than recording settings without presets.
+    private func fetchPresetsForTidepool() async -> TidepoolAlgorithmSettings.Presets? {
+        let context = CoreDataStack.shared.newTaskContext()
+        context.name = "fetchPresetsForTidepool"
+        return await context.perform {
+            let overrideRequest = NSFetchRequest<OverrideStored>(entityName: "OverrideStored")
+            overrideRequest.predicate = NSPredicate.allOverridePresets
+            overrideRequest.sortDescriptors = [NSSortDescriptor(keyPath: \OverrideStored.orderPosition, ascending: true)]
+            let tempTargetRequest = NSFetchRequest<TempTargetStored>(entityName: "TempTargetStored")
+            tempTargetRequest.predicate = NSPredicate.allTempTargetPresets
+            tempTargetRequest.sortDescriptors = [NSSortDescriptor(keyPath: \TempTargetStored.orderPosition, ascending: true)]
+            do {
+                return TidepoolAlgorithmSettings.Presets(
+                    overrides: try context.fetch(overrideRequest),
+                    tempTargets: try context.fetch(tempTargetRequest)
+                )
+            } catch {
+                warning(.tidepool, "Tidepool settings upload skipped: presets could not be loaded", error: error)
+                return nil
+            }
+        }
+    }
+
+    /// Creates a StoredSettings object from current Trio settings, and the oref settings that StoredSettings
+    /// has no field for (uploaded in the controllerSettings payload).
     /// - Parameter cgmDevice: Optional CGM device info (pass from FetchGlucoseManager to avoid circular dependency)
-    func createStoredSettings(cgmDevice: HKDevice? = nil) -> StoredSettings? {
+    func createStoredSettings(
+        cgmDevice: HKDevice? = nil,
+        overridePresets: [TidepoolAlgorithmSettings.OverridePreset] = [],
+        tempTargetPresets: [TidepoolAlgorithmSettings.TempTargetPreset] = []
+    ) -> (StoredSettings, [String: Any]?)? {
         guard let basalProfile: [BasalProfileEntry] = storage
             .retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self),
             let carbRatios: CarbRatios = storage.retrieve(OpenAPS.Settings.carbRatios, as: CarbRatios.self),
@@ -961,7 +1065,30 @@ extension BaseTidepoolManager {
             return GlucoseThreshold(unit: .milligramsPerDeciliter, value: thresholdValue)
         }
 
-        return StoredSettings(
+        let algorithmSettings = TidepoolAlgorithmSettings(
+            preferences: preferences,
+            trioSettings: TidepoolAlgorithmSettings.DosingSettings(settingsManager.settings),
+            overridePresets: overridePresets,
+            tempTargetPresets: tempTargetPresets
+        )
+        let insulinType = apsManager.pumpManager?.status.insulinType
+        let insulinModel = convertInsulinModel(preferences: preferences, pumpSettings: pumpSettings)
+
+        let fingerprint = Self.settingsFingerprint(
+            basalProfile: basalProfile,
+            carbRatios: carbRatios,
+            insulinSensitivities: insulinSensitivities,
+            bgTargets: bgTargets,
+            pumpSettings: pumpSettings,
+            preferences: preferences,
+            dosingMode: settingsManager.settings.dosingMode,
+            units: settingsManager.settings.units,
+            insulinType: insulinType,
+            insulinModel: insulinModel,
+            algorithmSettings: algorithmSettings
+        )
+
+        let storedSettings = StoredSettings(
             date: Date(),
             controllerTimeZone: TimeZone.current,
             dosingEnabled: settingsManager.settings.dosingMode.automation != .off,
@@ -971,8 +1098,8 @@ extension BaseTidepoolManager {
             maximumBasalRatePerHour: Double(pumpSettings.maxBasal),
             maximumBolus: Double(pumpSettings.maxBolus),
             suspendThreshold: suspendThreshold,
-            insulinType: apsManager.pumpManager?.status.insulinType,
-            defaultRapidActingModel: convertInsulinModel(preferences: preferences, pumpSettings: pumpSettings),
+            insulinType: insulinType,
+            defaultRapidActingModel: insulinModel,
             basalRateSchedule: basalRateSchedule,
             insulinSensitivitySchedule: insulinSensitivitySchedule,
             carbRatioSchedule: carbRatioSchedule,
@@ -981,16 +1108,26 @@ extension BaseTidepoolManager {
             cgmDevice: cgmDevice,
             pumpDevice: pumpDevice,
             bloodGlucoseUnit: bgUnit,
-            syncIdentifier: contentBasedSyncIdentifier(
-                basalProfile: basalProfile,
-                carbRatios: carbRatios,
-                insulinSensitivities: insulinSensitivities,
-                bgTargets: bgTargets,
-                pumpSettings: pumpSettings,
-                preferences: preferences,
-                dosingMode: settingsManager.settings.dosingMode
-            )
+            syncIdentifier: syncIdentifier(forFingerprint: fingerprint)
         )
+        return (storedSettings, algorithmSettings.dictionary)
+    }
+
+    /// The sync identifier for settings with this fingerprint: unchanged settings keep their identifier, and
+    /// every change gets a new one, including a change back to settings used before (A → B → A).
+    /// Tidepool's dataset deduplicator acts on the origin id, which comes from the sync identifier, so reusing
+    /// an earlier identifier would overwrite the record of the earlier period instead of adding a new one.
+    private func syncIdentifier(forFingerprint fingerprint: String) -> UUID {
+        if fingerprint == lastSettingsFingerprint,
+           let stored = lastSettingsSyncIdentifier,
+           let identifier = UUID(uuidString: stored)
+        {
+            return identifier
+        }
+        let identifier = UUID()
+        lastSettingsFingerprint = fingerprint
+        lastSettingsSyncIdentifier = identifier.uuidString
+        return identifier
     }
 
     private func convertBasalProfile(_ entries: [BasalProfileEntry]) -> BasalRateSchedule? {
@@ -1067,18 +1204,20 @@ extension BaseTidepoolManager {
         )
     }
 
-    /// Generates a deterministic UUID based on the content of the therapy settings.
-    /// If settings haven't changed, the same UUID is produced, enabling Tidepool
-    /// server-side deduplication via the origin ID.
-    private func contentBasedSyncIdentifier(
+    /// A hash of everything the settings upload carries, so any change to it is detected.
+    static func settingsFingerprint(
         basalProfile: [BasalProfileEntry],
         carbRatios: CarbRatios,
         insulinSensitivities: InsulinSensitivities,
         bgTargets: BGTargets,
         pumpSettings: PumpSettings,
         preferences: Preferences?,
-        dosingMode: DosingMode
-    ) -> UUID {
+        dosingMode: DosingMode,
+        units: GlucoseUnits,
+        insulinType: InsulinType?,
+        insulinModel: StoredInsulinModel?,
+        algorithmSettings: TidepoolAlgorithmSettings
+    ) -> String {
         var hasher = SHA256()
 
         for entry in basalProfile {
@@ -1087,30 +1226,34 @@ extension BaseTidepoolManager {
         for entry in carbRatios.schedule {
             hasher.update(data: Data("\(entry.offset):\(entry.ratio)".utf8))
         }
+        hasher.update(data: Data("isfUnits:\(insulinSensitivities.units.rawValue)".utf8))
         for entry in insulinSensitivities.sensitivities {
             hasher.update(data: Data("\(entry.offset):\(entry.sensitivity)".utf8))
         }
+        hasher.update(data: Data("targetUnits:\(bgTargets.units.rawValue)".utf8))
         for entry in bgTargets.targets {
             hasher.update(data: Data("\(entry.offset):\(entry.low):\(entry.high)".utf8))
         }
 
         hasher.update(data: Data("maxBasal:\(pumpSettings.maxBasal)".utf8))
         hasher.update(data: Data("maxBolus:\(pumpSettings.maxBolus)".utf8))
+        hasher.update(data: Data("dia:\(pumpSettings.insulinActionCurve)".utf8))
 
         if let prefs = preferences {
             hasher.update(data: Data("threshold:\(prefs.threshold_setting)".utf8))
         }
 
         hasher.update(data: Data("dosingMode:\(dosingMode.rawValue)".utf8))
+        hasher.update(data: Data("units:\(units.rawValue)".utf8))
+        hasher.update(data: Data("insulinType:\(insulinType.map { String(describing: $0) } ?? "none")".utf8))
+        if let model = insulinModel {
+            hasher.update(data: Data(
+                "insulinModel:\(model.modelType.rawValue):\(model.delay):\(model.actionDuration):\(model.peakActivity)".utf8
+            ))
+        }
+        hasher.update(data: algorithmSettings.canonicalData)
 
-        let digest = hasher.finalize()
-        let bytes = Array(digest.prefix(16))
-        return UUID(uuid: (
-            bytes[0], bytes[1], bytes[2], bytes[3],
-            bytes[4], bytes[5], bytes[6], bytes[7],
-            bytes[8], bytes[9], bytes[10], bytes[11],
-            bytes[12], bytes[13], bytes[14], bytes[15]
-        ))
+        return Data(hasher.finalize()).base64EncodedString()
     }
 
     private func createControllerDevice() -> StoredSettings.ControllerDevice {
