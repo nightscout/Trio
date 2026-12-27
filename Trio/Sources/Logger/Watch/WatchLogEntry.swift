@@ -57,6 +57,8 @@ enum WatchLogTransfer {
     /// On a send's first file: the seq it was sent after. The watch has nothing between it and `firstSeq`, so a phone
     /// that has stored up to it can give that gap up (the watch pruned those entries).
     static let sentAfter = "sentAfter"
+    /// The watch's acknowledged seq when it sent the file: a phone that knows nothing of the install starts there.
+    static let acked = "acked"
     static let watchBuild = "watchBuild"
     static let installID = "installID"
     static let created = "created"

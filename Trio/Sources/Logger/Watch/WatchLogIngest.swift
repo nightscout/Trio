@@ -12,6 +12,9 @@ final class WatchLogIngest: @unchecked Sendable {
         let lastSeq: UInt64
         /// The seq the watch sent this file after, on a send's first file (newer watches only)
         var sentAfter: UInt64? = nil
+        /// The watch's acknowledged seq when it sent this file (newer watches only): where a phone that knows nothing of
+        /// this install starts, instead of guessing from the file
+        var acked: UInt64? = nil
     }
 
     static let categoryPrefix = "Watch/"
@@ -20,6 +23,11 @@ final class WatchLogIngest: @unchecked Sendable {
     /// Entries stored above an unbroken run, by install: [[first, last], ...], and since when the gap below them waits.
     private static let aheadKey = "WatchLogIngest.ahead"
     private static let gapSinceKey = "WatchLogIngest.gapSince"
+    /// Entries below the acknowledged seq that never arrived, by install: [[first, last], ...]. The acknowledgement went on
+    /// without them; they are still stored if they come.
+    private static let lateKey = "WatchLogIngest.late"
+    /// Enough for a long run of lost batches; the oldest are let go first.
+    static let maxLateRanges = 64
     /// How long a gap waits for the watch to send its missing entries (it resends what isn't acknowledged when a
     /// transfer fails or is stuck, at its relaunch and when logs are shared) before the entries above it count as the
     /// new unbroken run.
@@ -27,13 +35,19 @@ final class WatchLogIngest: @unchecked Sendable {
 
     private let defaults: UserDefaults
     private let sink: () -> any LogSink
+    private let now: @Sendable () -> Date
     private let queue = DispatchQueue(label: "WatchLogIngest.queue", qos: .utility)
     private let ingestedBatches = OSAllocatedUnfairLock(initialState: 0)
     private let lastStore = OSAllocatedUnfairLock<Task<UInt64, Never>?>(initialState: nil)
 
-    init(defaults: UserDefaults = .standard, sink: @escaping () -> any LogSink = { TrioLogger.sink }) {
+    init(
+        defaults: UserDefaults = .standard,
+        sink: @escaping () -> any LogSink = { TrioLogger.sink },
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.defaults = defaults
         self.sink = sink
+        self.now = now
     }
 
     static var stagingDirectory: URL {
@@ -61,7 +75,8 @@ final class WatchLogIngest: @unchecked Sendable {
             return nil
         }
         let sentAfter = (metadata[WatchLogTransfer.sentAfter] as? NSNumber)?.uint64Value
-        return Batch(file: staged, installID: installID, firstSeq: firstSeq, lastSeq: lastSeq, sentAfter: sentAfter)
+        let acked = (metadata[WatchLogTransfer.acked] as? NSNumber)?.uint64Value
+        return Batch(file: staged, installID: installID, firstSeq: firstSeq, lastSeq: lastSeq, sentAfter: sentAfter, acked: acked)
     }
 
     // Returns the seq to acknowledge to the watch, once the records are stored
@@ -84,19 +99,25 @@ final class WatchLogIngest: @unchecked Sendable {
     }
 
     /// Stores the entries this phone doesn't have yet, also those that arrive after newer ones: batches can arrive out of
-    /// order, and a stuck earlier one often arrives last (24 December: a day of the watch's lines dropped because a newer
-    /// batch had raised the high-water mark first). The acknowledgement is the end of the unbroken run, so the watch
-    /// resends what is missing below it.
-    private func store(_ batch: Batch, now: Date = Date()) async -> UInt64 {
+    /// order, and a stuck earlier one often arrives last. The acknowledgement is the end of the unbroken run, so the watch
+    /// resends what is missing below it. When a gap is given up the acknowledgement goes on, and the entries that never
+    /// came are still stored if they come later (`late`).
+    private func store(_ batch: Batch) async -> UInt64 {
         defer { try? FileManager.default.removeItem(at: batch.file) }
-        let (previous, ahead) = queue.sync { (lastSeq(for: batch.installID), aheadRanges(for: batch.installID)) }
+        let now = self.now()
+        let (previous, ahead, late) = queue.sync {
+            (lastSeq(for: batch.installID), aheadRanges(for: batch.installID), lateRanges(for: batch.installID))
+        }
         let data = (try? Data(contentsOf: batch.file)) ?? Data()
         var seen = Set<UInt64>()
         let parsed = WatchLogEntry.entries(fromJSONLines: data)
         // the whole file arrived: its last entry is there
         let complete = parsed.contains { $0.seq == batch.lastSeq }
         let fresh = parsed
-            .filter { $0.seq > previous && !Self.contains(ahead, $0.seq) && seen.insert($0.seq).inserted }
+            .filter {
+                let wanted = ($0.seq > previous && !Self.contains(ahead, $0.seq)) || Self.contains(late, $0.seq)
+                return wanted && seen.insert($0.seq).inserted
+            }
             .sorted { $0.seq < $1.seq }
         let sink = self.sink()
         fresh.map(Self.record).forEach(sink.accept)
@@ -106,10 +127,17 @@ final class WatchLogIngest: @unchecked Sendable {
         let ack = queue.sync {
             var last = lastSeq(for: batch.installID)
             let savedRanges = aheadRanges(for: batch.installID)
-            // nothing known for this install (a new phone, a reinstall): the watch has acknowledged entries before
-            // this batch, which it won't send again
-            if last == 0, savedRanges.isEmpty, batch.firstSeq > 1 {
-                last = batch.firstSeq - 1
+            var late = Self.removing(fresh.map(\.seq), from: lateRanges(for: batch.installID))
+            // nothing known for this install (a new phone, a reinstall): start where the watch's acknowledgement is; it
+            // won't send what is below it again. An older watch doesn't say: the run starts below this file, and what is
+            // below is still stored if it comes
+            if last == 0, savedRanges.isEmpty, late.isEmpty, batch.firstSeq > 1 {
+                if let acked = batch.acked {
+                    last = min(acked, batch.firstSeq - 1)
+                } else {
+                    late = [1 ... batch.firstSeq - 1]
+                    last = batch.firstSeq - 1
+                }
             }
             // the watch sent this after a seq this phone has: it has nothing between that and this file any more
             // (pruned), so that gap is given up at once. A late original batch was sent after a higher seq, and a
@@ -128,19 +156,24 @@ final class WatchLogIngest: @unchecked Sendable {
             var gapSince = gapStart(for: batch.installID)
             if ranges.isEmpty {
                 gapSince = nil
-            } else if gapSince.map({ now.timeIntervalSince($0) > Self.gapWait }) == true,
-                      let top = ranges.last?.upperBound
-            {
-                let missing = (ranges.first?.lowerBound ?? last + 1) - last - 1
-                warning(.watch, "Watch log: \(missing) or more of the watch's entries never arrived; going on without them")
-                last = top
-                ranges = []
-                gapSince = nil
             } else if gapSince == nil || last > lastBefore {
                 // a new gap, or the lowest one filled and the next one waits from now
                 gapSince = now
+            } else if let since = gapSince, now.timeIntervalSince(since) > Self.gapWait, let top = ranges.last?.upperBound {
+                // the acknowledgement goes on; what never came is still stored if it comes
+                let holes = Self.holes(above: last, below: ranges)
+                let missing = holes.reduce(UInt64(0)) { $0 + ($1.upperBound - $1.lowerBound + 1) }
+                warning(
+                    .watch,
+                    "Watch log: \(missing) of the watch's entries didn't arrive in 6 hours; going on, they are still stored if they come"
+                )
+                late = Self.merged(late + holes)
+                last = top
+                ranges = []
+                gapSince = nil
             }
-            save(last: last, ahead: ranges, gapSince: gapSince, for: batch.installID)
+            if late.count > Self.maxLateRanges { late = Array(late.suffix(Self.maxLateRanges)) }
+            save(last: last, ahead: ranges, late: late, gapSince: gapSince, for: batch.installID)
             return last
         }
         ingestedBatches.withLock { $0 += 1 }
@@ -155,18 +188,35 @@ final class WatchLogIngest: @unchecked Sendable {
         }
     }
 
+    private func lateRanges(for installID: String) -> [ClosedRange<UInt64>] {
+        let all = defaults.dictionary(forKey: Self.lateKey) as? [String: [[NSNumber]]] ?? [:]
+        return (all[installID] ?? []).compactMap { pair in
+            guard pair.count == 2, pair[0].uint64Value <= pair[1].uint64Value else { return nil }
+            return pair[0].uint64Value ... pair[1].uint64Value
+        }
+    }
+
     private func gapStart(for installID: String) -> Date? {
         let all = defaults.dictionary(forKey: Self.gapSinceKey) as? [String: Double] ?? [:]
         return all[installID].map { Date(timeIntervalSince1970: $0) }
     }
 
-    private func save(last: UInt64, ahead: [ClosedRange<UInt64>], gapSince: Date?, for installID: String) {
+    private func save(
+        last: UInt64,
+        ahead: [ClosedRange<UInt64>],
+        late: [ClosedRange<UInt64>],
+        gapSince: Date?,
+        for installID: String
+    ) {
         var lastSeqs = defaults.dictionary(forKey: Self.lastSeqKey) as? [String: NSNumber] ?? [:]
         lastSeqs[installID] = NSNumber(value: last)
         defaults.set(lastSeqs, forKey: Self.lastSeqKey)
         var aheads = defaults.dictionary(forKey: Self.aheadKey) as? [String: [[NSNumber]]] ?? [:]
         aheads[installID] = ahead.isEmpty ? nil : ahead.map { [NSNumber(value: $0.lowerBound), NSNumber(value: $0.upperBound)] }
         defaults.set(aheads, forKey: Self.aheadKey)
+        var lates = defaults.dictionary(forKey: Self.lateKey) as? [String: [[NSNumber]]] ?? [:]
+        lates[installID] = late.isEmpty ? nil : late.map { [NSNumber(value: $0.lowerBound), NSNumber(value: $0.upperBound)] }
+        defaults.set(lates, forKey: Self.lateKey)
         var gaps = defaults.dictionary(forKey: Self.gapSinceKey) as? [String: Double] ?? [:]
         gaps[installID] = gapSince?.timeIntervalSince1970
         defaults.set(gaps, forKey: Self.gapSinceKey)
@@ -185,6 +235,36 @@ final class WatchLogIngest: @unchecked Sendable {
             } else {
                 result.append(seq ... seq)
             }
+        }
+        return result
+    }
+
+    /// The seqs between `last` and the top of `ranges` that `ranges` doesn't cover: [12...20, 31...40] above 10 →
+    /// [11...11, 21...30].
+    static func holes(above last: UInt64, below ranges: [ClosedRange<UInt64>]) -> [ClosedRange<UInt64>] {
+        var holes: [ClosedRange<UInt64>] = []
+        var next = last + 1
+        for range in merged(ranges) where range.upperBound >= next {
+            if range.lowerBound > next { holes.append(next ... range.lowerBound - 1) }
+            next = range.upperBound + 1
+        }
+        return holes
+    }
+
+    /// `ranges` without `seqs`.
+    static func removing(_ seqs: [UInt64], from ranges: [ClosedRange<UInt64>]) -> [ClosedRange<UInt64>] {
+        guard !seqs.isEmpty, !ranges.isEmpty else { return ranges }
+        let removed = Set(seqs)
+        var result: [ClosedRange<UInt64>] = []
+        for range in ranges {
+            // only the removed seqs inside it are walked: a range can be large
+            let inside = removed.filter { range.contains($0) }.sorted()
+            var start = range.lowerBound
+            for seq in inside {
+                if seq > start { result.append(start ... seq - 1) }
+                start = seq + 1
+            }
+            if start <= range.upperBound { result.append(start ... range.upperBound) }
         }
         return result
     }

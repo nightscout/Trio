@@ -199,6 +199,7 @@ private actor WatchLogShipper {
             WatchLogTransfer.created: Date().timeIntervalSince1970
         ]
         metadata[WatchLogTransfer.sentAfter] = NSNumber(value: from)
+        metadata[WatchLogTransfer.acked] = NSNumber(value: ring.ackedSeq)
         session.transferFile(url, metadata: metadata)
         sentSeq = last.seq
         Self.osLog.debug("Queued watch log entries \(first.seq)-\(last.seq) for transfer")

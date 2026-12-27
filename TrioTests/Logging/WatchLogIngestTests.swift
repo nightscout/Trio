@@ -4,7 +4,14 @@ import Testing
 @testable import Trio
 
 @Suite("Watch Log Ingest Tests") struct WatchLogIngestTests {
+    /// The time `WatchLogIngest` reads, moved on by hand.
+    private final class Clock: @unchecked Sendable {
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        func advance(hours: Double) { now = now.addingTimeInterval(hours * 3600) }
+    }
+
     private final class Fixture {
+        let clock = Clock()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let suiteName: String
         let defaults: UserDefaults
@@ -18,7 +25,8 @@ import Testing
             let sink = InMemoryLogSink()
             self.defaults = defaults
             self.sink = sink
-            ingest = WatchLogIngest(defaults: defaults, sink: { sink })
+            let clock = self.clock
+            ingest = WatchLogIngest(defaults: defaults, sink: { sink }, now: { clock.now })
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
 
@@ -66,7 +74,7 @@ import Testing
     @Test("A batch arriving after a newer one is still stored; the ack waits for the gap") func lateBatch() async throws {
         let fixture = try Fixture()
         _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(1 ... 10)))
-        // 24 December: the newest lines arrived while an earlier, stuck batch was still on its way
+        // the newest lines arrive while an earlier, stuck batch is still on its way
         let newer = try fixture.stage(Self.entries(51 ... 80))
         let older = try fixture.stage(Self.entries(11 ... 50))
         let firstAck = await fixture.ingest.ingest(newer)
@@ -120,6 +128,107 @@ import Testing
         // the file claims 16...40, only 16...30 arrived
         let cut = WatchLogIngest.Batch(file: staged.file, installID: staged.installID, firstSeq: 16, lastSeq: 40, sentAfter: 10)
         #expect(await fixture.ingest.ingest(cut) == 10)
+    }
+
+    // MARK: - Giving a gap up
+
+    private func messages(_ fixture: Fixture) -> Set<String> {
+        Set(fixture.sink.snapshot().map(\.message))
+    }
+
+    @Test("A gap given up after 6 hours: the ack goes on, the missing entries are still stored when they come")
+    func givenUpGapStillStored() async throws {
+        let fixture = try Fixture()
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(1 ... 10)))
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(51 ... 80))) == 10)
+        fixture.clock.advance(hours: 7)
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(81 ... 100))) == 100)
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(11 ... 50))) == 100)
+        #expect(messages(fixture) == Set((1 ... 100).map { "entry \($0)" }))
+        #expect(fixture.sink.snapshot().count == 100)
+    }
+
+    @Test("A gap that is filling waits again from its progress, and nothing above it is dropped")
+    func fillingGapWaitsAgain() async throws {
+        let fixture = try Fixture()
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(1 ... 10)))
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(51 ... 80)))
+        fixture.clock.advance(hours: 7)
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(11 ... 30))) == 30)
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(31 ... 50))) == 80)
+        #expect(messages(fixture) == Set((1 ... 80).map { "entry \($0)" }))
+    }
+
+    @Test("Part of a given-up gap arriving later is stored; the rest still waits to be stored")
+    func givenUpGapInParts() async throws {
+        let fixture = try Fixture()
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(1 ... 10)))
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(51 ... 80)))
+        fixture.clock.advance(hours: 7)
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(81 ... 90)))
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(11 ... 20)))
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(11 ... 50)))
+        #expect(fixture.sink.snapshot().count == 90)
+        #expect(messages(fixture) == Set((1 ... 90).map { "entry \($0)" }))
+    }
+
+    @Test("Before 6 hours nothing is given up") func gapWaits() async throws {
+        let fixture = try Fixture()
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(1 ... 10)))
+        _ = await fixture.ingest.ingest(try fixture.stage(Self.entries(51 ... 80)))
+        fixture.clock.advance(hours: 5)
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(81 ... 100))) == 10)
+    }
+
+    // MARK: - First contact
+
+    @Test("A new phone starts at the watch's acknowledgement: an older batch arriving second is stored")
+    func newPhoneNewerFirst() async throws {
+        let fixture = try Fixture()
+        var newer = try fixture.stage(Self.entries(51 ... 80))
+        newer.acked = 0
+        newer.sentAfter = 50
+        #expect(await fixture.ingest.ingest(newer) == 0)
+        var older = try fixture.stage(Self.entries(1 ... 50))
+        older.acked = 0
+        older.sentAfter = 0
+        #expect(await fixture.ingest.ingest(older) == 80)
+        #expect(messages(fixture) == Set((1 ... 80).map { "entry \($0)" }))
+    }
+
+    @Test("A new phone with a watch that acknowledged entries elsewhere waits only for the rest")
+    func newPhoneAckedElsewhere() async throws {
+        let fixture = try Fixture()
+        var newer = try fixture.stage(Self.entries(51 ... 80))
+        newer.acked = 40
+        newer.sentAfter = 50
+        #expect(await fixture.ingest.ingest(newer) == 40)
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(41 ... 50))) == 80)
+    }
+
+    @Test("An older watch that doesn't send its acknowledgement: what is below the first file is still stored")
+    func newPhoneOlderWatch() async throws {
+        let fixture = try Fixture()
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(51 ... 80))) == 80)
+        #expect(await fixture.ingest.ingest(try fixture.stage(Self.entries(1 ... 50))) == 80)
+        #expect(messages(fixture) == Set((1 ... 80).map { "entry \($0)" }))
+    }
+
+    @Test("The watch's acknowledgement comes with the file's metadata") func stagesAcked() throws {
+        let fixture = try Fixture()
+        let entries = Self.entries(5 ... 9)
+        let (url, metadata) = try fixture.received(entries)
+        var withAcked = metadata
+        withAcked[WatchLogTransfer.acked] = NSNumber(value: 4)
+        let batch = try #require(WatchLogIngest.stage(url, metadata: withAcked, into: fixture.directory.appendingPathComponent("s")))
+        #expect(batch.acked == 4)
+        try? FileManager.default.removeItem(at: batch.file)
+    }
+
+    @Test("Holes and removing seqs from runs") func holesAndRemoving() {
+        #expect(WatchLogIngest.holes(above: 10, below: [12 ... 20, 31 ... 40]) == [11 ... 11, 21 ... 30])
+        #expect(WatchLogIngest.holes(above: 10, below: [11 ... 20]) == [])
+        #expect(WatchLogIngest.removing([11, 15, 16, 30], from: [11 ... 20, 30 ... 30]) == [12 ... 14, 17 ... 20])
     }
 
     @Test("A first batch on a new phone starts the run where the watch is") func newPhone() async throws {
