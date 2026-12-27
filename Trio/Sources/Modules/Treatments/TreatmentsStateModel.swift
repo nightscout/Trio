@@ -64,16 +64,6 @@ extension Treatments {
         var wholeCobInsulin: Decimal = 0
         var iobInsulinReduction: Decimal = 0
         var wholeCalc: Decimal = 0
-        var dosingMode: DosingMode = .open
-
-        /// What oref says is still needed on top of scheduled basal, discounted by the user's
-        /// Recommended Bolus Percentage and capped at Max Bolus. Never `smbToDeliver`, which oref
-        /// pairs with a compensating low temp that is not enacted here.
-        var algorithmSuggestedBolus: Decimal {
-            guard insulinRequired > 0 else { return 0 }
-            return min(insulinRequired * fraction, maxBolus)
-        }
-
         var factoredInsulin: Decimal = 0
         var insulinCalculated: Decimal = 0
         var fraction: Decimal = 0
@@ -361,7 +351,6 @@ extension Treatments {
         }
 
         @MainActor private func setupSettings() async {
-            dosingMode = settings.settings.dosingMode
             units = settingsManager.settings.units
             fraction = settings.settings.overrideFactor
             fattyMeals = settings.settings.fattyMeals
