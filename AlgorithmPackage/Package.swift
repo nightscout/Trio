@@ -74,7 +74,6 @@ let algorithmHelpers = [
     "Decimal+Extensions",
     "Formatters",
     "JSON",
-    "Rounding",
     "String+Extensions",
     "TherapySettingsUtil",
     "TimeInterval+Convenience"

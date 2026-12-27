@@ -194,19 +194,9 @@ public enum GlucoseUnits: String, JSON, Equatable, CaseIterable, Identifiable {
     public var id: String { rawValue }
 }
 
-/// File-local copy of `rounded(_:scale:roundingMode:)` from Helpers/Rounding.swift. Inside the
-/// numeric extensions below an unqualified `rounded` resolves to the instance methods, and
-/// qualifying the call with the module name would tie this file to the app module.
-private func roundGlucose(_ value: Decimal, scale: Int, roundingMode: NSDecimalNumber.RoundingMode) -> Decimal {
-    var result = Decimal()
-    var toRound = value
-    NSDecimalRound(&result, &toRound, scale, roundingMode)
-    return result
-}
-
 extension Int {
     var asMmolL: Decimal {
-        roundGlucose(Decimal(self) * GlucoseUnits.exchangeRate, scale: 1, roundingMode: .plain)
+        (Decimal(self) * GlucoseUnits.exchangeRate).rounded(toPlaces: 1)
     }
 
     func formatted(for units: GlucoseUnits) -> String {
@@ -224,11 +214,11 @@ extension Decimal {
     }
 
     var asMmolL: Decimal {
-        roundGlucose(self * GlucoseUnits.exchangeRate, scale: 1, roundingMode: .plain)
+        (self * GlucoseUnits.exchangeRate).rounded(toPlaces: 1)
     }
 
     var asMgdL: Decimal {
-        roundGlucose(self / GlucoseUnits.exchangeRate, scale: 0, roundingMode: .plain)
+        (self / GlucoseUnits.exchangeRate).rounded(toPlaces: 0)
     }
 
     func formatted(for units: GlucoseUnits, locale: Locale = .autoupdatingCurrent) -> String {
@@ -268,11 +258,11 @@ extension Double {
     }
 
     var asMmolL: Decimal {
-        roundGlucose(Decimal(self) * GlucoseUnits.exchangeRate, scale: 1, roundingMode: .plain)
+        (Decimal(self) * GlucoseUnits.exchangeRate).rounded(toPlaces: 1)
     }
 
     var asMgdL: Decimal {
-        roundGlucose(Decimal(self) / GlucoseUnits.exchangeRate, scale: 0, roundingMode: .plain)
+        (Decimal(self) / GlucoseUnits.exchangeRate).rounded(toPlaces: 0)
     }
 
     func formatted(for units: GlucoseUnits) -> String {
