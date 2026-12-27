@@ -67,17 +67,34 @@ import Testing
         let fixture = try Fixture()
         let batches = try [Self.entries(1 ... 40), Self.entries(1 ... 60), Self.entries(21 ... 80)].map { try fixture.stage($0) }
 
-        let acks = await withTaskGroup(of: UInt64.self) { group in
-            for batch in batches {
-                group.addTask { await fixture.ingest.ingest(batch) }
-            }
-            return await group.reduce(into: []) { $0.append($1) }
+        // All queued before the first one is awaited
+        let stores = batches.map { fixture.ingest.enqueue($0) }
+        var acks: [UInt64] = []
+        for store in stores {
+            acks.append(await store.value)
         }
 
         let messages = fixture.sink.snapshot().map(\.message)
-        #expect(messages.count == 80)
-        #expect(Set(messages).count == 80)
-        #expect(acks.max() == 80)
+        #expect(messages == (1 ... 80).map { "entry \($0)" })
+        #expect(acks == [40, 60, 80])
+    }
+
+    @Test("Files received back to back are stored in the order they arrive") func receivesInOrder() async throws {
+        let fixture = try Fixture()
+        let files = try (0 ..< 50).map { index in
+            let first = UInt64(index * 2 + 1)
+            return try fixture.received(Self.entries(first ... first + 1))
+        }
+        let last = try fixture.stage(Self.entries(101 ... 102))
+
+        for (url, metadata) in files {
+            fixture.ingest.receive(url, metadata: metadata)
+        }
+        // Stored after everything received before it
+        let ack = await fixture.ingest.ingest(last)
+
+        #expect(ack == 102)
+        #expect(fixture.sink.snapshot().map(\.message) == (1 ... 102).map { "entry \($0)" })
     }
 
     @Test("Entries survive a JSON lines round trip with millisecond dates") func codecRoundTrip() {

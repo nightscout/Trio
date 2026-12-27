@@ -2,9 +2,7 @@ import Foundation
 import LoopKit
 import Swinject
 
-#if canImport(AlarmKit)
-    import AlarmKit
-#endif
+import AlarmKit
 
 struct PendingMealTimeReminder: Equatable, Codable {
     var fireDate: Date
@@ -48,14 +46,12 @@ protocol MealTimeReminderService: AnyObject {
     }
 
     func requestAuthorization() async {
-        #if canImport(AlarmKit)
-            if #available(iOS 26.0, *) {
-                let manager = AlarmManager.shared
-                if manager.authorizationState == .notDetermined {
-                    _ = try? await manager.requestAuthorization()
-                }
+        if #available(iOS 26.0, *) {
+            let manager = AlarmManager.shared
+            if manager.authorizationState == .notDetermined {
+                _ = try? await manager.requestAuthorization()
             }
-        #endif
+        }
     }
 
     @discardableResult func scheduleEatReminder(
@@ -67,20 +63,18 @@ protocol MealTimeReminderService: AnyObject {
 
         await cancelPendingReminders()
 
-        #if canImport(AlarmKit)
-            if #available(iOS 26.0, *) {
-                if let alarmID = await scheduleAlarm(leadTime: leadTime, carbs: carbs, bolusAmount: bolusAmount) {
-                    await setPendingReminder(PendingMealTimeReminder(
-                        fireDate: Date().addingTimeInterval(leadTime),
-                        carbs: carbs,
-                        bolusAmount: bolusAmount,
-                        alarmID: alarmID
-                    ))
-                    return true
-                }
-                // Fall through to a LoopKit alert so the user still gets told when to eat.
+        if #available(iOS 26.0, *) {
+            if let alarmID = await scheduleAlarm(leadTime: leadTime, carbs: carbs, bolusAmount: bolusAmount) {
+                await setPendingReminder(PendingMealTimeReminder(
+                    fireDate: Date().addingTimeInterval(leadTime),
+                    carbs: carbs,
+                    bolusAmount: bolusAmount,
+                    alarmID: alarmID
+                ))
+                return true
             }
-        #endif
+            // Fall through to a LoopKit alert so the user still gets told when to eat.
+        }
 
         issueEatAlert(leadTime: leadTime, carbs: carbs, bolusAmount: bolusAmount)
         await setPendingReminder(PendingMealTimeReminder(
@@ -94,23 +88,21 @@ protocol MealTimeReminderService: AnyObject {
 
     @MainActor func cancelPendingReminders() {
         // Must run before setPendingReminder(nil), which is what scheduledAlarmID mirrors.
-        #if canImport(AlarmKit)
-            if #available(iOS 26.0, *), let alarmID = scheduledAlarmID {
-                // cancel clears a scheduled or counting-down alarm; an already alerting one
-                // rejects cancel and needs stop instead.
+        if #available(iOS 26.0, *), let alarmID = scheduledAlarmID {
+            // cancel clears a scheduled or counting-down alarm; an already alerting one
+            // rejects cancel and needs stop instead.
+            do {
+                try AlarmManager.shared.cancel(id: alarmID)
+                debug(.bolus, "Meal-time reminder alarm canceled: \(alarmID)")
+            } catch {
                 do {
-                    try AlarmManager.shared.cancel(id: alarmID)
-                    debug(.bolus, "Meal-time reminder alarm canceled: \(alarmID)")
+                    try AlarmManager.shared.stop(id: alarmID)
+                    debug(.bolus, "Meal-time reminder alarm stopped: \(alarmID)")
                 } catch {
-                    do {
-                        try AlarmManager.shared.stop(id: alarmID)
-                        debug(.bolus, "Meal-time reminder alarm stopped: \(alarmID)")
-                    } catch {
-                        warning(.bolus, "Meal-time reminder alarm cancel/stop failed", error: error)
-                    }
+                    warning(.bolus, "Meal-time reminder alarm cancel/stop failed", error: error)
                 }
             }
-        #endif
+        }
 
         setPendingReminder(nil)
 
@@ -161,83 +153,79 @@ protocol MealTimeReminderService: AnyObject {
             "Meal-time reminder restored: fires at \(reminder.fireDate), alarmID \(reminder.alarmID?.uuidString ?? "none")"
         )
 
-        #if canImport(AlarmKit)
-            if #available(iOS 26.0, *) {
-                let alarmCount = (try? AlarmManager.shared.alarms.count) ?? 0
-                debug(.bolus, "Meal-time reminder sees \(alarmCount) system alarm(s)")
-            }
-        #endif
+        if #available(iOS 26.0, *) {
+            let alarmCount = (try? AlarmManager.shared.alarms.count) ?? 0
+            debug(.bolus, "Meal-time reminder sees \(alarmCount) system alarm(s)")
+        }
     }
 
     // MARK: - AlarmKit (iOS 26+)
 
-    #if canImport(AlarmKit)
-        @available(iOS 26.0, *) private func scheduleAlarm(
-            leadTime: TimeInterval,
-            carbs: Decimal,
-            bolusAmount: Decimal
-        ) async -> UUID? {
-            let manager = AlarmManager.shared
+    @available(iOS 26.0, *) private func scheduleAlarm(
+        leadTime: TimeInterval,
+        carbs: Decimal,
+        bolusAmount: Decimal
+    ) async -> UUID? {
+        let manager = AlarmManager.shared
 
-            var authorization = manager.authorizationState
-            if authorization == .notDetermined {
-                authorization = (try? await manager.requestAuthorization()) ?? .denied
-            }
-            guard authorization == .authorized else {
-                debug(.bolus, "Meal-time reminder alarm not scheduled: AlarmKit authorization is \(authorization)")
-                return nil
-            }
-
-            let presentation = AlarmPresentation(
-                alert: makeAlert(),
-                countdown: AlarmPresentation.Countdown(title: "Time to eat in")
-            )
-
-            let attributes = AlarmAttributes<MealTimeReminderMetadata>(
-                presentation: presentation,
-                metadata: MealTimeReminderMetadata(
-                    carbs: NSDecimalNumber(decimal: carbs).doubleValue,
-                    bolusAmount: NSDecimalNumber(decimal: bolusAmount).doubleValue
-                ),
-                tintColor: MealTimeReminderStyle.tint
-            )
-
-            let configuration = AlarmManager.AlarmConfiguration.timer(
-                duration: leadTime,
-                attributes: attributes,
-                sound: .default
-            )
-
-            do {
-                let alarmID = UUID()
-                _ = try await manager.schedule(id: alarmID, configuration: configuration)
-                debug(.bolus, "Meal-time reminder alarm scheduled for \(Int(leadTime / 60)) min")
-                return alarmID
-            } catch {
-                warning(.bolus, "Failed to schedule meal-time reminder alarm", error: error)
-                return nil
-            }
+        var authorization = manager.authorizationState
+        if authorization == .notDetermined {
+            authorization = (try? await manager.requestAuthorization()) ?? .denied
+        }
+        guard authorization == .authorized else {
+            debug(.bolus, "Meal-time reminder alarm not scheduled: AlarmKit authorization is \(authorization)")
+            return nil
         }
 
-        /// `AlarmPresentation.Alert`'s initializer without a stop button is iOS 26.1+; on 26.0 we have to
-        /// supply one even though the system no longer renders it.
-        @available(iOS 26.0, *) private func makeAlert() -> AlarmPresentation.Alert {
-            let title: LocalizedStringResource = "Time to eat"
+        let presentation = AlarmPresentation(
+            alert: makeAlert(),
+            countdown: AlarmPresentation.Countdown(title: "Time to eat in")
+        )
 
-            if #available(iOS 26.1, *) {
-                return AlarmPresentation.Alert(title: title)
-            } else {
-                return AlarmPresentation.Alert(
-                    title: title,
-                    stopButton: AlarmButton(
-                        text: "Eating now",
-                        textColor: .white,
-                        systemImageName: "fork.knife"
-                    )
+        let attributes = AlarmAttributes<MealTimeReminderMetadata>(
+            presentation: presentation,
+            metadata: MealTimeReminderMetadata(
+                carbs: NSDecimalNumber(decimal: carbs).doubleValue,
+                bolusAmount: NSDecimalNumber(decimal: bolusAmount).doubleValue
+            ),
+            tintColor: MealTimeReminderStyle.tint
+        )
+
+        let configuration = AlarmManager.AlarmConfiguration.timer(
+            duration: leadTime,
+            attributes: attributes,
+            sound: .default
+        )
+
+        do {
+            let alarmID = UUID()
+            _ = try await manager.schedule(id: alarmID, configuration: configuration)
+            debug(.bolus, "Meal-time reminder alarm scheduled for \(Int(leadTime / 60)) min")
+            return alarmID
+        } catch {
+            warning(.bolus, "Failed to schedule meal-time reminder alarm", error: error)
+            return nil
+        }
+    }
+
+    /// `AlarmPresentation.Alert`'s initializer without a stop button is iOS 26.1+; on 26.0 we have to
+    /// supply one even though the system no longer renders it.
+    @available(iOS 26.0, *) private func makeAlert() -> AlarmPresentation.Alert {
+        let title: LocalizedStringResource = "Time to eat"
+
+        if #available(iOS 26.1, *) {
+            return AlarmPresentation.Alert(title: title)
+        } else {
+            return AlarmPresentation.Alert(
+                title: title,
+                stopButton: AlarmButton(
+                    text: "Eating now",
+                    textColor: .white,
+                    systemImageName: "fork.knife"
                 )
-            }
+            )
         }
-    #endif
+    }
 
     // MARK: - LoopKit alert (pre-iOS 26)
 

@@ -32,9 +32,7 @@ import Testing
         #expect(resolver.resolve(GlucoseAlertCoordinator.self) != nil)
         #expect(resolver.resolve(NotLoopingMonitor.self) != nil)
         #expect(resolver.resolve(TrioAlertManager.self) != nil)
-        if #available(iOS 16.2, *) {
-            #expect(resolver.resolve(LiveActivityManager.self) != nil)
-        }
+        #expect(resolver.resolve(LiveActivityManager.self) != nil)
     }
 
     @Test("Container-scoped singletons resolve and stay identical") func testConvertedSingletons() async throws {

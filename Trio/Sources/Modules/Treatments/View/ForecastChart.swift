@@ -347,12 +347,15 @@ struct ForecastChart: View {
 
     private func drawForecastsCone() -> some ChartContent {
         let top = NSDecimalNumber(decimal: maxGlucoseMgDl).intValue
-        let count = min(state.minForecast.count, state.maxForecast.count)
+        // Charts runs the closure after this returns, when state may already hold shorter forecasts
+        let minForecast = state.minForecast
+        let maxForecast = state.maxForecast
+        let count = min(minForecast.count, maxForecast.count)
 
         return ForEach(0 ..< count, id: \.self) { index in
             // capped at the chart's top, so the cone can't reach over the pills
-            let lower = min(state.minForecast[index], top)
-            let upper = min(state.maxForecast[index], top)
+            let lower = min(minForecast[index], top)
+            let upper = min(maxForecast[index], top)
             // a band of 2 mg/dL where min and max agree, so the cone stays visible
             let yMin = Decimal(lower == upper ? lower - 1 : lower)
             let yMax = Decimal(lower == upper ? min(upper + 1, top) : upper)

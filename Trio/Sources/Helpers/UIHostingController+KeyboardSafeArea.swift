@@ -8,9 +8,7 @@ protocol KeyboardSafeAreaExcludable {
 
 extension UIHostingController: KeyboardSafeAreaExcludable {
     func excludeKeyboardFromSafeArea() {
-        if #available(iOS 16.4, *) {
-            safeAreaRegions = .container
-        }
+        safeAreaRegions = .container
     }
 }
 

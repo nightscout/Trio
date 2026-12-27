@@ -4,7 +4,6 @@ import Foundation
 /// Confirm that you have enough local storage space for a large amount of data.
 ///
 /// Source: https://developer.apple.com/documentation/foundation/nsurlresourcekey/checking_volume_storage_capacity?changes=latest_major&language=objc
-@available(iOS 11.0, *)
 public extension Disk {
     /// Helper method to query against a resource value key
     private static func getVolumeResourceValues(for key: URLResourceKey) -> URLResourceValues? {
