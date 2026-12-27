@@ -79,7 +79,7 @@ enum DiagnosticsSharingOption: String, Equatable, CaseIterable, Identifiable {
         case .crashOnly:
             return String(localized: "Share only crash reports — no usage data.")
         case .disabled:
-            return String(localized: "Do not share any diagnostic data.")
+            return String(localized: "No crash reports or usage data. A minimal daily version check is still sent.")
         }
     }
 

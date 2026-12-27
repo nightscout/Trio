@@ -19,7 +19,6 @@ protocol GlucoseStorage {
     func isGlucoseFresh() -> Bool
     func getGlucoseForAlgorithm(shouldSmoothGlucose: Bool, fetchHours: Decimal) async throws -> [BloodGlucose]
     func getGlucoseNotYetUploadedToNightscout() async throws -> [BloodGlucose]
-    func getCGMStateNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
     func getGlucoseNotYetUploadedToHealth() async throws -> [BloodGlucose]
     func getManualGlucoseNotYetUploadedToHealth() async throws -> [BloodGlucose]
     func getGlucoseNotYetUploadedToTidepool() async throws -> [StoredGlucoseSample]
@@ -31,7 +30,7 @@ protocol GlucoseStorage {
 
 final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     private let processQueue = DispatchQueue(label: "BaseGlucoseStorage.processQueue")
-    @Injected() private var storage: FileStorage!
+    @Injected() private var sensorChangeStorage: SensorChangeStorage!
     @Injected() private var broadcaster: Broadcaster!
     @Injected() private var settingsManager: SettingsManager!
 
@@ -53,17 +52,6 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         injectServices(resolver)
     }
 
-    private var glucoseFormatter: NumberFormatter {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        if settingsManager.settings.units == .mmolL {
-            formatter.maximumFractionDigits = 1
-        }
-        formatter.decimalSeparator = "."
-        return formatter
-    }
-
     /// Backfills glucose values and stores in CoreData
     ///
     /// CGM managers will sometimes backfill glucose readings. To handle these backfilled values
@@ -80,7 +68,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     func backfillGlucose(_ glucose: [BloodGlucose]) async throws {
         let context = makeContext()
         context.name = "backfillGlucose"
-        let clamped = clampToMinimum(glucose)
+        let clamped = clampToMinimum(dropFutureGlucose(glucose))
 
         try await context.perform {
             // remove already deleted glucose values
@@ -96,6 +84,8 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                 withoutDeletedGlucose,
                 fetchRequest: GlucoseStored.fetchRequest(),
                 timeBuffer: 3.5 * 60,
+                // Manual entries must not shadow CGM readings
+                predicate: .cgmGlucose,
                 context: context
             )
 
@@ -116,7 +106,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     func storeGlucose(_ glucose: [BloodGlucose]) async throws {
         let context = makeContext()
         context.name = "storeGlucose"
-        let clamped = clampToMinimum(glucose)
+        let clamped = clampToMinimum(dropFutureGlucose(glucose))
 
         try await context.perform {
             // Get new glucose values that don't exist yet
@@ -138,9 +128,18 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                 )
             }
 
-            // Store CGM state if needed
-            self.storeCGMState(clamped)
+            self.sensorChangeStorage.storeSensorChanges(from: clamped)
         }
+    }
+
+    /// Drops readings dated in the future, e.g. from a misparsed CGM backfill.
+    /// A stored future reading would become the sync date and block all new CGM data.
+    private func dropFutureGlucose(_ glucose: [BloodGlucose]) -> [BloodGlucose] {
+        let limit = Date.glucoseFutureLimit
+        let dropped = glucose.filter { $0.dateString > limit }
+        guard dropped.isNotEmpty else { return glucose }
+        warning(.cgm, "Dropped \(dropped.count) future-dated glucose readings: \(dropped.map(\.dateString))")
+        return glucose.filter { $0.dateString <= limit }
     }
 
     /// Clamps CGM-sourced glucose readings to a minimum of `Config.minimumGlucose`
@@ -154,10 +153,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         glucose.map { entry in
             var clamped = entry
             if let raw = entry.glucose, raw < Config.minimumGlucose {
-                debug(
-                    .deviceManager,
-                    "Clamping sub-\(Config.minimumGlucose) glucose: raw=\(raw) at \(entry.dateString) -> \(Config.minimumGlucose)"
-                )
+                debug(.cgm, "Clamped BG \(raw) mg/dL at \(entry.dateString) to \(Config.minimumGlucose) mg/dL")
                 clamped.glucose = Config.minimumGlucose
             }
             if let raw = entry.sgv, raw < Config.minimumGlucose {
@@ -176,6 +172,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         _ glucose: [BloodGlucose],
         fetchRequest: NSFetchRequest<NSFetchRequestResult>,
         timeBuffer: TimeInterval,
+        predicate: NSPredicate? = nil,
         context: NSManagedObjectContext
     ) -> [BloodGlucose] {
         let datesToCheck = glucose.map(\.dateString).sorted()
@@ -187,7 +184,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             NSPredicate(format: "date >= %@", firstDate as NSDate),
             NSPredicate(format: "date <= %@", lastDate as NSDate)
-        ])
+        ] + [predicate].compactMap { $0 })
         fetchRequest.propertiesToFetch = ["date"]
         fetchRequest.resultType = .dictionaryResultType
 
@@ -196,7 +193,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
             let results = try context.fetch(fetchRequest) as? [NSDictionary]
             existingDates = results?.compactMap({ $0["date"] as? Date }) ?? []
         } catch {
-            debugPrint("Failed to fetch existing glucose dates: \(error)")
+            warning(.storage, "Fetching existing glucose dates failed", error: error)
         }
 
         // This is an inefficient filtering algorithm, but I'm assuming that the
@@ -256,76 +253,10 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         entry.glucose = Int16(glucose.glucose ?? 0)
         entry.date = glucose.dateString
         entry.direction = glucose.direction?.rawValue
+        entry.isManual = glucose.mbg != nil
         entry.isUploadedToNS = false
         entry.isUploadedToHealth = false
         entry.isUploadedToTidepool = false
-    }
-
-    private func storeCGMState(_ glucose: [BloodGlucose]) {
-        debug(.deviceManager, "start storage cgmState")
-        storage.transaction { storage in
-            let file = OpenAPS.Monitor.cgmState
-            var treatments = storage.retrieve(file, as: [NightscoutTreatment].self) ?? []
-            var updated = false
-
-            for x in glucose {
-                guard let sessionStartDate = x.sessionStartDate else { continue }
-
-                // Skip if we already have a recent treatment
-                if let lastTreatment = treatments.last,
-                   let createdAt = lastTreatment.createdAt,
-                   abs(createdAt.timeIntervalSince(sessionStartDate)) < TimeInterval(60)
-                {
-                    continue
-                }
-
-                let notes = createCGMStateNotes(transmitterID: x.transmitterID, activationDate: x.activationDate)
-                let treatment = createCGMStateTreatment(sessionStartDate: sessionStartDate, notes: notes)
-
-                debug(.deviceManager, "CGM sensor change \(treatment)")
-                treatments.append(treatment)
-                updated = true
-            }
-
-            if updated {
-                storage.save(
-                    treatments.filter { $0.createdAt?.addingTimeInterval(30.days.timeInterval) ?? .distantPast > Date() },
-                    as: file
-                )
-            }
-        }
-    }
-
-    private func createCGMStateNotes(transmitterID: String?, activationDate: Date?) -> String {
-        var notes = ""
-        if let t = transmitterID {
-            notes = t
-        }
-        if let a = activationDate {
-            notes = "\(notes) activated on \(a)"
-        }
-        return notes
-    }
-
-    private func createCGMStateTreatment(sessionStartDate: Date, notes: String) -> NightscoutTreatment {
-        NightscoutTreatment(
-            duration: nil,
-            rawDuration: nil,
-            rawRate: nil,
-            absolute: nil,
-            rate: nil,
-            eventType: .nsSensorChange,
-            createdAt: sessionStartDate,
-            enteredBy: NightscoutTreatment.local,
-            bolus: nil,
-            insulin: nil,
-            notes: notes,
-            carbs: nil,
-            fat: nil,
-            protein: nil,
-            targetTop: nil,
-            targetBottom: nil
-        )
     }
 
     func addManualGlucose(glucose: Int) {
@@ -349,9 +280,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                 // Glucose subscribers already listen to the update publisher, so call here to update glucose-related data.
                 self.updateSubject.send()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to save manual glucose to Core Data with error: \(error)"
-                )
+                warning(.storage, "Saving manual glucose failed", error: error)
             }
         }
     }
@@ -367,7 +296,12 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
 
         // Optimize fetch request to only get the date
         let fr = NSFetchRequest<NSDictionary>(entityName: "GlucoseStored")
-        fr.predicate = NSPredicate.predicateForOneDayAgo
+        // Only CGM readings; a manual entry would filter out the next CGM reading
+        fr.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate.predicateForOneDayAgo,
+            NSPredicate.cgmGlucose,
+            NSPredicate.glucoseNotInFuture
+        ])
         fr.propertiesToFetch = ["date"]
         fr.fetchLimit = 1
         fr.resultType = .dictionaryResultType
@@ -383,7 +317,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                     fetchedDate = date
                 }
             } catch {
-                debugPrint("Fetch error: \(DebuggingIdentifiers.failed) \(error)")
+                warning(.storage, "Fetching latest glucose date failed", error: error)
             }
         }
 
@@ -395,7 +329,12 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         context.name = "lastGlucoseDate"
 
         let fetchRequest = GlucoseStored.fetchRequest()
-        fetchRequest.predicate = NSPredicate.predicateForOneDayAgo
+        // CGM plugins drop readings older than this, so manual entries must not count
+        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate.predicateForOneDayAgo,
+            NSPredicate.cgmGlucose,
+            NSPredicate.glucoseNotInFuture
+        ])
         fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \GlucoseStored.date, ascending: false)]
         fetchRequest.fetchLimit = 1
 
@@ -405,7 +344,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                 let results = try context.fetch(fetchRequest)
                 date = results.first?.date
             } catch let error as NSError {
-                debug(.storage, "Fetch error: \(DebuggingIdentifiers.failed) \(error), \(error.userInfo)")
+                warning(.storage, "Fetching last glucose date failed", error: error)
             }
         }
 
@@ -433,7 +372,10 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
     }
 
     func fetchLatestGlucose(context: NSManagedObjectContext) throws -> GlucoseStored? {
-        let predicate = NSPredicate.predicateFor20MinAgo
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate.predicateFor20MinAgo,
+            NSPredicate.glucoseNotInFuture
+        ])
         return (try CoreDataStack.shared.fetchEntities(
             ofType: GlucoseStored.self,
             onContext: context,
@@ -456,7 +398,10 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         let results = try await CoreDataStack.shared.fetchEntitiesAsync(
             ofType: GlucoseStored.self,
             onContext: context,
-            predicate: NSPredicate(format: "date >= %@", cutoff as NSDate),
+            predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "date >= %@", cutoff as NSDate),
+                NSPredicate.glucoseNotInFuture
+            ]),
             key: "date",
             ascending: false,
             batchSize: 48
@@ -585,16 +530,6 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                 }
             }
         }
-    }
-
-    func getCGMStateNotYetUploadedToNightscout() async -> [NightscoutTreatment] {
-        async let alreadyUploaded: [NightscoutTreatment] = storage
-            .retrieveAsync(OpenAPS.Nightscout.uploadedCGMState, as: [NightscoutTreatment].self) ?? []
-        async let allValues: [NightscoutTreatment] = storage
-            .retrieveAsync(OpenAPS.Monitor.cgmState, as: [NightscoutTreatment].self) ?? []
-
-        let (alreadyUploadedValues, allValuesSet) = await (alreadyUploaded, allValues)
-        return Array(Set(allValuesSet).subtracting(Set(alreadyUploadedValues)))
     }
 
     // Fetch glucose that is not uploaded to Nightscout yet
@@ -870,7 +805,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
                 let result = try context.existingObject(with: treatmentObjectID) as? GlucoseStored
 
                 guard let glucoseToDelete = result else {
-                    debugPrint("Data Table State: \(#function) \(DebuggingIdentifiers.failed) glucose not found in core data")
+                    warning(.storage, "Glucose entry to delete not found")
                     return
                 }
 
@@ -886,11 +821,9 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
 
                 guard context.hasChanges else { return }
                 try context.save()
-                debugPrint("\(#file) \(#function) \(DebuggingIdentifiers.succeeded) deleted glucose from core data")
+                debug(.storage, "Deleted glucose entry")
             } catch {
-                debugPrint(
-                    "\(#file) \(#function) \(DebuggingIdentifiers.failed) error while deleting glucose from core data: \(error)"
-                )
+                warning(.storage, "Deleting glucose entry failed", error: error)
             }
         }
     }
@@ -916,7 +849,7 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
 
                 return nil
             } catch {
-                debugPrint("Error fetching latest glucose: \(error)")
+                warning(.storage, "Fetching latest glucose for alarm failed", error: error)
                 return nil
             }
         }

@@ -1,19 +1,8 @@
 {
   "images" : [
     {
-      "filename" : "catWithPod 1.png",
-      "idiom" : "universal",
-      "scale" : "1x"
-    },
-    {
-      "filename" : "catWithPod 2.png",
-      "idiom" : "universal",
-      "scale" : "2x"
-    },
-    {
-      "filename" : "catWithPod 3.png",
-      "idiom" : "universal",
-      "scale" : "3x"
+      "filename" : "catWithPod.png",
+      "idiom" : "universal"
     }
   ],
   "info" : {

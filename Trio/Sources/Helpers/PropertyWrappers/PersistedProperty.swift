@@ -2,10 +2,16 @@ import Foundation
 
 /// Attention! Do not use this wrapper for mutating structure with `didSet` handler into property owner!
 /// `didSet` will never called if structure mutate into itself (by "mutating functions").
+///
+/// The value lives in `storage`, never in the wrapper, so the setter is `nonmutating`. A mutating setter
+/// made every write a Swift write access to the owner's stored `_property`, which raced with reads of the
+/// same property from other threads (for example `BaseAPSManager.isSuspended`, written on the main thread
+/// and read by `NotLoopingMonitor` on the loop's thread). With a nonmutating setter both reads and writes
+/// only read the wrapper, and `storage` (`UserDefaults` by default, which is thread-safe) synchronizes the value.
 @propertyWrapper struct Persisted<Value: Codable & Equatable> {
     var wrappedValue: Value {
         get { getValue() ?? initialValue }
-        set { setValue(newValue) }
+        nonmutating set { setValue(newValue) }
     }
 
     private func getValue() -> Value? {
@@ -14,7 +20,7 @@ import Foundation
         return storage.getValue(Value.self, forKey: key)
     }
 
-    private mutating func setValue(_ value: Value) {
+    private func setValue(_ value: Value) {
         lock?.lock()
         defer { lock?.unlock() }
         storage.setValue(value, forKey: key)
@@ -77,12 +83,12 @@ import Foundation
 
                 guard let value = try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? Value
                 else {
-                    debug(.storage, "[PersistedProperty:\(key)] Could not cast property list to expected type.")
+                    warning(.storage, "Persisted value '\(key)' has an unexpected type")
                     return nil
                 }
                 return value
             } catch {
-                debug(.storage, "❌ [PersistedProperty:\(key)] Failed to read value: \(error)")
+                warning(.storage, "Reading persisted value '\(key)' failed", error: error)
                 return nil
             }
         }
@@ -91,9 +97,9 @@ import Foundation
                 guard FileManager.default.fileExists(atPath: storageURL.path) else { return }
                 do {
                     try FileManager.default.removeItem(at: storageURL)
-                    debug(.storage, "[PersistedProperty:\(key)] Removed value.")
+                    debug(.storage, "Removed persisted value '\(key)'")
                 } catch {
-                    debug(.storage, "❌ [PersistedProperty:\(key)] Failed to remove value: \(error)")
+                    warning(.storage, "Removing persisted value '\(key)' failed", error: error)
                 }
                 return
             }
@@ -108,9 +114,9 @@ import Foundation
                     ofItemAtPath: storageURL.path
                 )
 
-                debug(.storage, "✅ [PersistedProperty:\(key)] Saved value successfully.")
+                debug(.storage, "Saved persisted value '\(key)'")
             } catch {
-                debug(.storage, "❌ [PersistedProperty:\(key)] Failed to write value: \(error)")
+                warning(.storage, "Saving persisted value '\(key)' failed", error: error)
             }
         }
     }
@@ -146,7 +152,7 @@ enum FileProtectionFixer {
             appropriateFor: nil,
             create: false
         ) else {
-            debug(.storage, "⚠️ Could not access the documents directory.")
+            warning(.storage, "Documents directory unavailable, skipping file protection update")
             return
         }
 
@@ -162,9 +168,9 @@ enum FileProtectionFixer {
                     [.protectionKey: FileProtectionType.none],
                     ofItemAtPath: fileURL.path
                 )
-                debug(.storage, "✅ Updated protection for \(fileName)")
+                debug(.storage, "Updated file protection for \(fileName)")
             } catch {
-                debug(.storage, "❌ Failed to update protection for \(fileName): \(error)")
+                warning(.storage, "Updating file protection for \(fileName) failed", error: error)
             }
         }
     }

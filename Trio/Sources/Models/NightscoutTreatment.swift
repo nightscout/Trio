@@ -23,6 +23,9 @@ struct NightscoutTreatment: JSON, Hashable, Equatable {
     var units: String?
     var id: String?
     var fpuID: String?
+    var isProgrammedByPumpUI: Bool?
+    /// Name of the profile a `Profile Switch` activates.
+    var profile: String? = nil
 
     static let local = "Trio"
 
@@ -61,5 +64,7 @@ extension NightscoutTreatment {
         case units
         case id
         case fpuID
+        case isProgrammedByPumpUI
+        case profile
     }
 }

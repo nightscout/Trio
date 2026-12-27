@@ -8,16 +8,38 @@ committed to protecting your personal data. Please read this Privacy
 Policy carefully to understand our practices regarding your personal
 data.
 
+Trio is open-source software. It is not a company or other legal entity,
+and it does not collect anything on its own behalf. In this policy, "we",
+"us", "the Trio developers" and "the Trio team" mean the volunteer
+maintainers who run the services described below: crash reporting, the
+telemetry endpoint, and the support server for problem reports.
+
 ## Information We Collect
 
-### What We Do NOT Collect
+### What Trio Does Not Collect On Its Own
 
-For complete transparency, we want to clarify that Trio does not collect:
+Trio never sends any of the following as part of usage telemetry or
+automatic crash reporting:
+
 - Blood glucose (BG) readings
 - Treatment data
 - Total daily doses (TDD)
 - Any health-related statistics or personal medical information
 - Personal identifiable information such as name, address, or email
+
+There is one exception, and it is always your decision: a problem report that
+you write and send yourself from Settings → Report a Problem can include your
+logs, your screenshots and, if you choose, your contact details. Nothing leaves
+your phone through that screen unless you tap send.
+
+Before a report is sent, Trio removes sensitive details such as passwords,
+access tokens, your Nightscout address and device serial numbers from your
+logs. Health data such as glucose readings and treatment data stays in the
+logs, because it is needed to investigate the problem. The Trio developers do
+not set out to collect this health data, and use it only to investigate the
+problem you chose to report. You can turn off "Attach My Logs" to leave your
+logs out. See [Problem Reports](#problem-reports-sent-only-when-you-send-one)
+below.
 
 ### Crash Reporting (Enabled by default, with ability to Opt-Out)
 
@@ -36,8 +58,8 @@ The following information may be sent to Crashlytics when Trio crashes:
 ### Anonymous Usage Telemetry (Enabled by default, with ability to Opt-Out)
 
 Trio periodically sends a small anonymous usage report to a
-self-hosted telemetry endpoint operated by the Trio team. No
-third-party analytics service is involved. Telemetry is enabled by
+self-hosted telemetry endpoint operated by the Trio team and hosted in
+the European Union. No third-party analytics service is involved. Telemetry is enabled by
 default. You can opt out at any time in Settings → Features → App
 Diagnostics, and you can inspect the exact JSON that would be sent
 under "What's sent" on that same screen.
@@ -55,7 +77,8 @@ The diagnostics-sharing selection offers three options:
 
 - **Enable Full Sharing** — crash reports AND anonymous usage telemetry.
 - **Crash Reports Only** — crash reports, no usage telemetry.
-- **Disable Sharing** — neither.
+- **Disable Sharing** — neither. A minimal daily version check is still
+  sent; see [Anonymous Telemetry](#anonymous-telemetry) below.
 
 The following information is included in the telemetry payload:
 
@@ -108,6 +131,72 @@ contents of the telemetry payload are:
   type of error occurred (no logs, error traceback, or personal
   identifiers)
 
+### Problem Reports (Sent Only When You Send One)
+
+Trio has a **Report a Problem** screen under Settings. It is the one part of
+Trio that can transmit your health data, and it does so only when you fill the
+form in and tap send. Nothing on that screen is sent in the background, and
+there is nothing to opt out of, because it never runs on its own.
+
+A report contains:
+
+- **What you write** — the title and the description.
+- **Screenshots or photos you attach** (up to 8). Trio redraws every image
+  before sending it, so location, camera and other image metadata stay on your
+  phone.
+- **Your logs**, if "Attach My Logs" is left on. The log bundle covers the last
+  3 days and **does include your health data**: glucose values, insulin doses,
+  carb entries, your therapy settings and your alert history. Trio removes
+  passwords, API tokens, your Nightscout address and device serial numbers
+  before packing the bundle, but it does not remove the therapy data itself —
+  that is what makes a log useful for finding a bug. You can turn this toggle
+  off and still send the report.
+- **Build and device context** — app version, build number, branch, commit SHA,
+  iPhone model, iOS version, and the pump and CGM model you have paired. This
+  is listed on the screen under "Also Sent" before you send.
+- **Contact details, only if you turn "Stay Anonymous" off** — any of name,
+  email, Discord name and GitHub username that you choose to fill in. "Stay
+  Anonymous" is on by default, and with it on no name or contact detail is
+  attached to the report.
+
+Please read your description and look at your screenshots before you send, and
+leave out anything about other people that you do not want to share.
+
+#### Where reports go
+
+Reports are sent to a support server operated by the Trio developer team and
+hosted in the European Union. No third-party analytics or crash-reporting
+service is involved, and reports are not sent to Crashlytics or to Google.
+
+Requests are authenticated with Apple App Attest, the same mechanism described
+under Anonymous Usage Telemetry: Apple cryptographically vouches that the
+request came from a genuine, unmodified copy of Trio on a real Apple device.
+App Attest transmits no personal data, device identifiers or location
+information. On devices that do not support App Attest, the Report a Problem
+screen cannot send and will say so.
+
+#### Who can see a report
+
+Members of the Trio developer team who triage reports. When fixing a bug needs
+discussion in public — a GitHub issue or a Discord thread — contributors are
+expected to quote only what is necessary and to remove identifying details
+first. Please assume that anything you put in the description could end up
+being quoted while the bug is worked on.
+
+#### Keeping and deleting a report
+
+Reports are kept for **90 days at most**, and deletion is automatic: the
+support server removes every report and its files once it is 90 days old. You
+do not need to do anything for this to happen.
+
+You can also delete a report yourself at any time before that: Settings →
+Report a Problem → Sent Reports, then delete the entry. This removes the report
+and its attachments from the server right away.
+
+So that this stays possible, Trio keeps a list of your own report IDs and send
+dates on your phone for those 90 days. That list never leaves the device, and
+entries older than 90 days drop off by themselves.
+
 ### Debug Symbols (dSYMs)
 
 When we build the Trio app, we create special files called debug
@@ -129,8 +218,12 @@ We use anonymous crash report information exclusively to:
 - Identify and fix bugs and crashes
 - Improve Trio's stability
 
-We do not use this information for any other purpose, such as
-analytics, marketing, or user profiling.
+We use problem reports exclusively to understand, reproduce and fix the problem
+you reported, and to reply to you if you gave us a way to reach you.
+
+We do not use any of this information for any other purpose, such as
+analytics, marketing, or user profiling, and we do not sell it or pass it to
+anyone outside the people described in this policy.
 
 ## Data Sharing and Third-Party Services
 
@@ -138,16 +231,27 @@ analytics, marketing, or user profiling.
 
 We use Google Firebase Crashlytics to collect and analyze crash
 reports. Crashlytics' privacy practices are governed by the [Google
-Privacy Policy](https://policies.google.com/privacy). For more
-information about how Crashlytics processes data, please visit their
-documentation.
+Privacy Policy](https://policies.google.com/privacy). Crashlytics is
+the only service described in this policy that is not hosted in the
+European Union: Google may process crash reports in other countries,
+including the United States. For more information about how
+Crashlytics processes data, please visit their documentation.
+
+### Trio Support Server
+
+Problem reports you send from Settings → Report a Problem go to a support
+server operated by the Trio developer team, hosted in the European Union. It is
+not a third-party analytics product, and the reports on it are not shared with
+Google, Crashlytics or any other outside service.
 
 ### Open Source Contributors
 
-As an open source project, crash reports and debugging information may
-be visible to project contributors who help maintain and improve
-Trio. All contributors are expected to adhere to this privacy policy
-and handle any data responsibly.
+Contributing code, documentation or translations to Trio does not give
+anyone access to the data described in this policy. Access to crash
+reports, telemetry and problem reports is limited to the small group of
+maintainers responsible for each service. Contributors who are not part
+of that group have no access to this data and no control over how it is
+collected or used.
 
 ## Opting Out and Data Retention
 
@@ -165,6 +269,12 @@ will be collected or sent, apart from the "Anonymous Telemetry"
 described above. Previously sent telemetry rows are retained on the
 Trio team's telemetry endpoint per its own retention policy.
 
+Problem reports work differently: there is nothing to opt out of, because a
+report is only ever sent when you write one and tap send. Each report and its
+files are deleted from the support server 90 days after it was sent, and you
+can delete one yourself at any point before that under Settings → Report a
+Problem → Sent Reports.
+
 To avoid sending dSYMs to Crashlytics, you can delete the Trio target
 Build Phase script, titled "Copy dSYMs to Crashlytics".
 
@@ -172,17 +282,24 @@ Build Phase script, titled "Copy dSYMs to Crashlytics".
 
 You have certain rights regarding your information, including:
 
-- The right to opt-out of crash reporting
+- The right to opt-out of crash reporting and anonymous usage telemetry
 - The right to request deletion of your data
+- The right to delete any problem report you have sent
 
 To opt-out of crash reporting, please see the section above for
 details about how to configure Trio to not record crash reports.
 
-The information we store is anonymous, so we are unable to look up
+Crash reports and telemetry are anonymous, so we are unable to look up
 information for a particular individual. However, our general data
 retention policy ensures that data older than 90 days is deleted,
 enabling us to accommodate data deletion requests by design despite
 having anonymous data.
+
+Problem reports are the exception, because you may have attached your logs and
+your contact details to one. You can delete any report you sent directly in the
+app, under Settings → Report a Problem → Sent Reports. If you can no longer
+reach the app — for example after reinstalling Trio — contact us with the report
+ID shown when you sent it, and we will delete it.
 
 ## Changes to This Privacy Policy
 
@@ -198,4 +315,4 @@ trio.diy.diabetes@gmail.com.
 
 ## Last Updated
 
-September 14, 2026
+December 4, 2026

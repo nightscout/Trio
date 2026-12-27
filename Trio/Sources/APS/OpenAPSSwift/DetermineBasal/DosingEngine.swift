@@ -799,7 +799,18 @@ enum DosingEngine {
             durationRequired = min(60, max(0, durationRequired))
         } else {
             // Note: we're using the fully adjusted basal here
-            smbLowTempRequired = (basal * durationRequired / 30).jsRounded(scale: 2)
+            // Intentional deviation from oref JS (basal * durationReq / 30) as that formula is,
+            // inverted, so a longer required suspension gets a higher rate instead of a lower one.
+            // See https://github.com/nightscout/Trio/issues/1359
+            smbLowTempRequired = (basal * (30 - durationRequired) / 30).jsRounded(scale: 2)
+            // The fully adjusted basal can be above maxSafeBasal (e.g. sensitivity ratio > 1 with a
+            // Max Basal close to the scheduled basal). Every other temp path goes through
+            // TempBasalFunctions.setTempBasal, which caps and floors; do the same here.
+            let maxSafeBasal = try TempBasalFunctions.getMaxSafeBasalRate(profile: profile)
+            smbLowTempRequired = TempBasalFunctions.roundBasal(
+                profile: profile,
+                basalRate: min(smbLowTempRequired, maxSafeBasal)
+            )
             durationRequired = 30
         }
 

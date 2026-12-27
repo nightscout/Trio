@@ -32,14 +32,6 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
         injectServices(resolver)
     }
 
-    private var dateFormatter: DateFormatter {
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateStyle = .short
-        dateFormatter.timeStyle = .short
-        dateFormatter.locale = Locale.current
-        return dateFormatter
-    }
-
     func fetchLastCreatedOverride() async throws -> [NSManagedObjectID] {
         let context = makeContext()
         context.name = "fetchLastCreatedOverride"
@@ -133,8 +125,7 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
             if !override.name.isEmpty {
                 newOverride.name = override.name
             } else {
-                let formattedDate = self.dateFormatter.string(from: Date())
-                newOverride.name = "Override \(formattedDate)"
+                newOverride.name = "Override \(Date().formatted(.dateAndTime))"
             }
             newOverride.id = UUID().uuidString
             newOverride.date = override.date
@@ -214,9 +205,7 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
                 guard self.viewContext.hasChanges else { return }
                 try self.viewContext.save()
             } catch let error as NSError {
-                debugPrint(
-                    "\(DebuggingIdentifiers.failed) \(#file) \(#function) Failed to copy Override with error: \(error.userInfo)"
-                )
+                warning(.storage, "Saving copied override failed", error: error)
             }
         }
 
@@ -232,7 +221,7 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
         await taskContext.perform {
             do {
                 guard let override = try taskContext.existingObject(with: objectID) as? OverrideStored else {
-                    debugPrint("Override for batch delete not found. \(DebuggingIdentifiers.failed)")
+                    warning(.storage, "Override preset to delete not found")
                     return
                 }
 
@@ -241,11 +230,9 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
                 guard taskContext.hasChanges else { return }
                 try taskContext.save()
 
-                debugPrint(
-                    "OverrideStorage: \(#function) \(DebuggingIdentifiers.succeeded) deleted override from core data"
-                )
+                debug(.storage, "Deleted override preset")
             } catch {
-                debugPrint("\(DebuggingIdentifiers.failed) Error deleting override: \(error)")
+                warning(.storage, "Deleting override preset failed", error: error)
             }
         }
     }
@@ -325,11 +312,8 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
         newDuration: Int?,
         using nightscout: NightscoutAPI
     ) async throws {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
-        guard let jsonDate = formatter.date(from: createdAtString) else {
-            debug(.nightscout, "Could not parse override created_at string: \(createdAtString)")
+        guard let jsonDate = Formatter.iso8601withFractionalSeconds.date(from: createdAtString) else {
+            warning(.nightscout, "Parsing override creation date '\(createdAtString)' failed")
             return
         }
 

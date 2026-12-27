@@ -15,6 +15,9 @@ struct CgmDisplayState: Equatable {
     let localizedMessage: String
     let imageName: String
     let status: CgmDisplayStatus
+    // Nil falls back to the manager's status text.
+    var isWarmingUp: Bool? = nil
+    var alwaysShow = false
 }
 
 enum CgmDisplayStatus {

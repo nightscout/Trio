@@ -58,6 +58,21 @@ Trio is a collaborative project, and contributions of all kinds are welcome. Whe
 - Translation and localization for other languages should go through [Crowdin](https://crowdin.triodocs.org/).
 - Translations from shared pump managers, CGM managers and services are handled by the [Loop lokalise project](https://loopkit.github.io/loopdocs/faqs/app-translation/#code-translation).
 
+### Logging
+
+Users share Trio's logs when they ask for help, and logs also travel to the Trio team inside problem reports sent from Settings → Report a Problem. Every line should make sense to someone who doesn't know the code, and no line should contain anything a user would not want shared.
+
+- Use `debug`, `info`, `warning`, `error`, or `fault`; never `print`, `debugPrint`, or `NSLog`.
+  - `debug`: detail for developers.
+  - `info`: something meaningful happened (loop ran, bolus delivered, pump connected, setting changed).
+  - `warning`: something failed and Trio recovered or will retry.
+  - `error`: something failed and the user may notice.
+  - `fault`: something that should never happen.
+- Pick the category by what the line is about (`loop`, `pump`, `cgm`, `nightscout`, `storage`, …), not by folder.
+- Write a short plain sentence: no emoji, no decorative prefixes, no "function called" traces, units with numbers (`BG 123 mg/dL`, `IOB 1.25 U`).
+- Don't log whole objects or JSON, and never log secrets, tokens, names, or emails.
+- A `catch` that swallows an error logs at `warning` or higher and passes it: `warning(.nightscout, "Upload of glucose failed", error: error)`.
+
 ### Documentation
 
 - Update docstrings when your change affects setup, configuration, behavior, workflows, or troubleshooting.
@@ -129,6 +144,16 @@ To help keep reviews efficient:
 - AI-assisted work is welcome for limited, well-understood tasks, but contributions should remain author-driven and must be code you fully understand, and can explain.
 
 We do not accept pull requests that are largely AI-generated or submitted without careful engineering judgment, testing, and alignment with Trio’s existing patterns.
+
+## Licensing of contributions
+
+Trio is licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. See [`LICENSE.txt`](LICENSE.txt) and [`NOTICE.md`](NOTICE.md).
+
+By opening a pull request against this repository, you agree that your contribution is licensed under AGPL-3.0-or-later, and you confirm that you have the right to license it that way. Keep existing copyright and license notices intact, and do not add code to Trio under a license that is incompatible with the AGPL.
+
+The pump drivers, CGM drivers, service integrations, and algorithm packages included as submodules are separate projects under their own licenses. Contribute to those upstream, under their terms, rather than relicensing their code here.
+
+If you bundle any third-party material (sounds, images, fonts, data), record where it came from and the terms it is used under in [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md) as part of the same pull request.
 
 ## Final note
 

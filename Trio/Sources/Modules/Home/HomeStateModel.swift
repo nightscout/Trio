@@ -1,8 +1,9 @@
-import CGMBLEKit
-import CGMBLEKitUI
+import AccuChekKit
 import Combine
 import CoreData
+import EversenseKit
 import Foundation
+import G6SensorKit
 import G7SensorKit
 import LibreLoop
 import LibreTransmitter
@@ -11,6 +12,7 @@ import LoopKitUI
 import Observation
 import SwiftDate
 import SwiftUI
+import SyaiKit
 
 extension Home {
     @Observable final class StateModel: BaseStateModel<Provider> {
@@ -19,18 +21,31 @@ extension Home {
         @ObservationIgnored @Injected() var pluginCGMManager: PluginManager!
         @ObservationIgnored @Injected() var fetchGlucoseManager: FetchGlucoseManager!
         @ObservationIgnored @Injected() var nightscoutManager: NightscoutManager!
+        @ObservationIgnored @Injected() var tidepoolManager: TidepoolManager!
         @ObservationIgnored @Injected() var determinationStorage: DeterminationStorage!
         @ObservationIgnored @Injected() var glucoseStorage: GlucoseStorage!
         @ObservationIgnored @Injected() var carbsStorage: CarbsStorage!
         @ObservationIgnored @Injected() var tempTargetStorage: TempTargetsStorage!
         @ObservationIgnored @Injected() var overrideStorage: OverrideStorage!
         @ObservationIgnored @Injected() var bluetoothManager: BluetoothStateManager!
+        @ObservationIgnored @Injected() var therapyProfileManager: TherapyProfileManager!
         @ObservationIgnored @Injected() var iobService: IOBService!
+        @ObservationIgnored @Injected() var mealTimeReminderService: MealTimeReminderService!
         @ObservationIgnored @Injected() var fileStorage: FileStorage!
         @ObservationIgnored @Injected() var unlockmanager: UnlockManager!
 
         var cgmStateModel: CGMSettings.StateModel {
             CGMSettings.StateModel.shared
+        }
+
+        @MainActor var pendingMealTimeReminder: PendingMealTimeReminder? {
+            guard resolver != nil else { return nil }
+            return mealTimeReminderService.pendingReminder
+        }
+
+        @MainActor func cancelMealTimeReminder() {
+            guard resolver != nil else { return }
+            mealTimeReminderService.cancelPendingReminders()
         }
 
         private let timer = DispatchTimer(timeInterval: 30)
@@ -40,7 +55,6 @@ extension Home {
         /// `maxChartHistorySeconds` when the user pans near the domain start.
         var endMarker = Date(timeIntervalSinceNow: TimeInterval(hours: 3))
         var manualGlucose: [BloodGlucose] = []
-        var uploadStats = false
         var recentGlucose: BloodGlucose?
         var maxBasal: Decimal = 2
         var basalProfile: [BasalProfileEntry] = []
@@ -48,6 +62,8 @@ extension Home {
             ?? BGTargets(units: .mgdL, userPreferredUnits: .mgdL, targets: [])
         var targetProfiles: [TargetProfile] = []
         var timerDate = Date()
+        var alarmsSnoozeUntil: Date = UserDefaults.standard
+            .object(forKey: "UserNotificationsManager.snoozeUntilDate") as? Date ?? .distantPast
         var dosingMode: DosingMode = .open
         var isLooping = false
         var statusTitle = ""
@@ -72,6 +88,8 @@ extension Home {
         var pumpDisplayState: PumpDisplayState?
         var alarm: GlucoseAlarm?
         var manualTempBasal = false
+        /// Nil while Default is the only profile.
+        var activeTherapyProfileName: String?
         var isSmoothingEnabled = false
         var maxIOB: Decimal = 0.0
         var currentIOB: Decimal = 0.0
@@ -101,6 +119,10 @@ extension Home {
         var determinationsFromPersistence: [OrefDetermination] = []
         var enactedAndNonEnactedDeterminations: [OrefDetermination] = []
         var fetchedTDDs: [TDD] = []
+        var homeStatsPanelRange: HomeStatsPanelRange = .today
+        /// Stats panel figures for ranges longer than the chart's glucose window, tagged with
+        /// the range they were computed for; see `refreshExtendedStatsPanel(force:)`.
+        var extendedStatsPanel: (range: HomeStatsPanelRange, stats: HomeStatsPanelStats)?
         var insulinFromPersistence: [PumpEventStored] = []
         var tempBasals: [PumpEventStored] = []
         var suspendAndResumeEvents: [PumpEventStored] = []
@@ -116,6 +138,7 @@ extension Home {
         var pumpStatusHighlightMessage: String?
         var pumpStatusBadgeImage: UIImage?
         var pumpStatusBadgeColor: Color?
+        var tidepoolLoginRequired = false
         var cgmAvailable: Bool = false
         var cgmDisplayState: CgmDisplayState?
         var cgmProgressHighlight: DeviceLifecycleProgress?
@@ -445,7 +468,7 @@ extension Home {
                 try controller.performFetch()
                 republish()
             } catch {
-                debug(.default, "\(DebuggingIdentifiers.failed) Failed to re-anchor fetch window for \(T.self): \(error)")
+                warning(.ui, "Moving home fetch window for \(T.self) failed", error: error)
             }
         }
 
@@ -454,6 +477,10 @@ extension Home {
         /// Debounces the forecast recompute — the most expensive `onContentChange` callback,
         /// which a manual re-determine fires twice in quick succession.
         @ObservationIgnored var forecastUpdateTask: Task<Void, Never>?
+
+        /// In-flight fetch for `extendedStatsPanel`; a newer refresh cancels it so results land in order.
+        @ObservationIgnored var extendedStatsPanelTask: Task<Void, Never>?
+        @ObservationIgnored var extendedStatsPanelRefreshedAt: Date?
 
         typealias PumpEvent = PumpEventStored.EventType
 
@@ -475,6 +502,9 @@ extension Home {
                 await self.setupPumpSettings()
                 await self.setupCGMSettings()
                 self.registerObservers()
+                // After registering, so a change made meanwhile is not missed. This task is not on
+                // the main actor, and SwiftUI reads the name on the main thread.
+                await self.updateActiveTherapyProfileName()
 
                 // Set up the NSFetchedResultsControllers. These are bound to the viewContext,
                 // so `performFetch` and the initial population must run on the main actor.
@@ -532,7 +562,13 @@ extension Home {
                 .store(in: &subscriptions)
         }
 
+        /// Main actor because SwiftUI reads `activeTherapyProfileName` while drawing the chart.
+        @MainActor func updateActiveTherapyProfileName() {
+            activeTherapyProfileName = therapyProfileManager.profiles().count > 1 ? therapyProfileManager.activeProfileName : nil
+        }
+
         private func registerObservers() {
+            broadcaster.register(TherapyProfilesObserver.self, observer: self)
             broadcaster.register(DeterminationObserver.self, observer: self)
             broadcaster.register(SettingsObserver.self, observer: self)
             broadcaster.register(PreferencesObserver.self, observer: self)
@@ -541,8 +577,9 @@ extension Home {
             broadcaster.register(BGTargetsObserver.self, observer: self)
             broadcaster.register(PumpReservoirObserver.self, observer: self)
             broadcaster.register(PumpDeactivatedObserver.self, observer: self)
+            broadcaster.register(SnoozeObserver.self, observer: self)
 
-            timer.eventHandler = {
+            timer.eventHandler = { [weak self] in
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     self.timerDate = Date()
@@ -559,6 +596,8 @@ extension Home {
                     // sources publish their own state through `GlucoseSource`.
                     let manager = self.fetchGlucoseManager.cgmManager
                     let source = self.fetchGlucoseManager.glucoseSource
+                    // Recalculate bridge countdowns and freshness without another glucose fetch.
+                    (source as? AppGroupSource)?.refreshCGMStatus(at: self.timerDate)
                     let progress: DeviceLifecycleProgress?
                     let displayState: CgmDisplayState?
                     if let manager {
@@ -587,10 +626,9 @@ extension Home {
                     self.cgmDisplayState = displayState
                     self.cgmSensorExpiresAt = Self.resolveSensorExpiresAt(
                         manager: manager,
-                        glucoseSource: source,
-                        lifecycle: progress
+                        glucoseSource: source
                     )
-                    self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(manager: manager)
+                    self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(manager: manager, glucoseSource: source)
                 }
             }
             timer.resume()
@@ -598,6 +636,7 @@ extension Home {
             Foundation.NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
                 .sink { [weak self] _ in
                     Task { @MainActor in
+                        (self?.fetchGlucoseManager.glucoseSource as? AppGroupSource)?.refreshCGMStatus()
                         self?.reanchorFetchWindows()
                     }
                 }
@@ -614,11 +653,11 @@ extension Home {
                     self.cgmProgressHighlight = progress
                     self.cgmSensorExpiresAt = Self.resolveSensorExpiresAt(
                         manager: self.fetchGlucoseManager.cgmManager,
-                        glucoseSource: self.fetchGlucoseManager.glucoseSource,
-                        lifecycle: progress
+                        glucoseSource: self.fetchGlucoseManager.glucoseSource
                     )
                     self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(
-                        manager: self.fetchGlucoseManager.cgmManager
+                        manager: self.fetchGlucoseManager.cgmManager,
+                        glucoseSource: self.fetchGlucoseManager.glucoseSource
                     )
                 }
                 .store(in: &lifetime)
@@ -631,6 +670,11 @@ extension Home {
             apsManager.lastLoopDateSubject
                 .receive(on: DispatchQueue.main)
                 .weakAssign(to: \.lastLoopDate, on: self)
+                .store(in: &lifetime)
+
+            tidepoolManager.tidepoolLoginRequired
+                .receive(on: DispatchQueue.main)
+                .weakAssign(to: \.tidepoolLoginRequired, on: self)
                 .store(in: &lifetime)
 
             apsManager.pumpName
@@ -652,9 +696,6 @@ extension Home {
                 .receive(on: DispatchQueue.main)
                 .map { [weak self] error in
                     self?.errorDate = error == nil ? nil : Date()
-                    if let error = error {
-                        debug(.default, "APSManager lastError: \(String(describing: error))")
-                    }
                     return error?.localizedDescription
                 }
                 .weakAssign(to: \.errorMessage, on: self)
@@ -717,6 +758,7 @@ extension Home {
             lowTTlowersSens = settingsManager.preferences.lowTemptargetLowersSensitivity
             settingHalfBasalTarget = settingsManager.preferences.halfBasalExerciseTarget
             maxIOB = settingsManager.preferences.maxIOB
+            homeStatsPanelRange = settingsManager.settings.homeStatsPanelRange
         }
 
         @MainActor private func setupCGMSettings() async {
@@ -851,7 +893,11 @@ extension Home {
 
                 if let schedule = BasalRateSchedule(
                     dailyItems: basalProfile
-                        .map { RepeatingScheduleValue(startTime: TimeInterval($0.minutes * 60), value: Double($0.rate)) }
+                        .map {
+                            RepeatingScheduleValue(
+                                startTime: TimeInterval($0.minutes * 60),
+                                value: Double($0.rate).roundedDouble(toPlaces: 3)
+                            ) }
                 ) {
                     self.pumpInitialSettings.basalSchedule = schedule
                 }
@@ -883,75 +929,94 @@ extension Home {
         /// `activatedAt` must be session start, not transmitter activation.
         private static func resolveSensorExpiresAt(
             manager: CGMManagerUI?,
-            glucoseSource: GlucoseSource?,
-            lifecycle: DeviceLifecycleProgress?
+            glucoseSource: GlucoseSource?
         ) -> Date? {
             if let sim = glucoseSource as? GlucoseSimulatorSource {
                 return sim.simulatedSensorExpiresAt
             }
-            guard let manager else { return nil }
-            // Once a G7 enters grace period, `sensorExpiresAt` is in the past
-            // and would collapse the bobble countdown to "<1m" while the arc
-            // (driven by lifecycle.percentComplete against `sensorEndsAt`) is
-            // still mid-progress. Fall back to `sensorEndsAt` so bobble and
-            // arc agree, and the user sees grace-period time remaining.
-            if let g7 = manager as? G7CGMManager {
-                let now = Date()
-                if let exp = g7.sensorExpiresAt, exp > now { return exp }
-                return g7.sensorEndsAt ?? g7.sensorExpiresAt
+            if let source = glucoseSource as? AppGroupSource {
+                return source.xDrip4iOSCGMState.value?.lifecycleEnd
             }
-            if let g6 = manager as? G6CGMManager, let exp = g6.latestReading?.sessionExpDate { return exp }
-            if let g5 = manager as? G5CGMManager, let exp = g5.latestReading?.sessionExpDate { return exp }
 
-            if let libreLoop = manager as? LibreLoopCGMManager {
+            switch manager {
+            case let g7 as G7CGMManager:
+                // Once a G7 enters grace period, `sensorExpiresAt` is in the past
+                // and would collapse the bobble countdown to "<1m" while the arc
+                // (driven by lifecycle.percentComplete against `sensorEndsAt`) is
+                // still mid-progress. Fall back to `sensorEndsAt` so bobble and
+                // arc agree, and the user sees grace-period time remaining.
+                if let exp = g7.sensorExpiresAt, exp > Date.now {
+                    return exp
+                }
+                return g7.sensorEndsAt ?? g7.sensorExpiresAt
+
+            case let g6 as G6SensorKit.G6CGMManager:
+                return g6.state.sensorExpirationDate
+
+            case let libreTransmitter as LibreTransmitterManagerV3:
+                return libreTransmitter.sensorInfoObservable.expiresAt
+
+            case let libreLoop as LibreLoopCGMManager:
                 if case let .active(remaining, _) = libreLoop.sensorLifecycle, remaining > 0 {
                     return Date().addingTimeInterval(remaining)
                 }
-                // Warmup / initializing / expired — no meaningful expiry yet.
+                // Warmup / initializing / expired: no meaningful expiry yet.
+                return nil
+
+            case let eversense as EversenseCGMManager:
+                return eversense.state.expiresAt
+
+            case let accuChek as AccuChekCgmManager:
+                return accuChek.state.cgmEndTime
+
+            case let syai as SyaiCGMManager:
+                return syai.sensorExpirationDate
+
+            default:
                 return nil
             }
-
-            let activatedAt: Date?
-            if let g7 = manager as? G7CGMManager {
-                activatedAt = g7.sensorActivatedAt
-            } else if let libre = manager as? LibreTransmitterManagerV3 {
-                activatedAt = libre.sensorInfoObservable.activatedAt
-            } else {
-                activatedAt = nil
-            }
-
-            guard let activatedAt,
-                  let lifecycle,
-                  lifecycle.percentComplete > 0.001
-            else { return nil }
-            let elapsed = Date().timeIntervalSince(activatedAt)
-            guard elapsed > 0 else { return nil }
-            return activatedAt.addingTimeInterval(elapsed / lifecycle.percentComplete)
         }
 
         /// Wall-clock end of the sensor's warmup window; `nil` when not warming up.
-        private static func resolveWarmupEndsAt(manager: CGMManagerUI?) -> Date? {
-            guard let manager else { return nil }
-            if let g7 = manager as? G7CGMManager {
-                guard let ends = g7.sensorFinishesWarmupAt, ends > Date() else { return nil }
+        /// Note: Libre 2 & Eversense do not emit/have warming up periods
+        private static func resolveWarmupEndsAt(manager: CGMManagerUI?, glucoseSource: GlucoseSource?) -> Date? {
+            if let source = glucoseSource as? AppGroupSource {
+                let information = source.xDrip4iOSCGMState.value
+                return information?.presentation(at: Date())?.isWarmingUp == true ? information?.sensor?.warmupEndsAt : nil
+            }
+            switch manager {
+            case let g7 as G7CGMManager:
+                guard let ends = g7.sensorFinishesWarmupAt, ends > Date.now else {
+                    return nil
+                }
+
                 return ends
-            }
-            if let g6 = manager as? G6CGMManager, let start = g6.latestReading?.sessionStartDate {
-                let window: TimeInterval = g6.isAnubis ? 50 * 60 : 2 * 60 * 60
-                let ends = start.addingTimeInterval(window)
-                return ends > Date() ? ends : nil
-            }
-            if let g5 = manager as? G5CGMManager, let start = g5.latestReading?.sessionStartDate {
-                let ends = start.addingTimeInterval(2 * 60 * 60)
-                return ends > Date() ? ends : nil
-            }
-            if let libreLoop = manager as? LibreLoopCGMManager {
+
+            case let g6 as G6SensorKit.G6CGMManager:
+                guard let ends = g6.state.warmupEndDate, ends > Date.now else {
+                    return nil
+                }
+
+                return ends
+
+            case let libreLoop as LibreLoopCGMManager:
                 if case let .warmup(_, remaining) = libreLoop.sensorLifecycle, remaining > 0 {
-                    return Date().addingTimeInterval(remaining)
+                    return Date.now.addingTimeInterval(remaining)
                 }
                 return nil
+
+            case let accuChek as AccuChekCgmManager:
+                if accuChek.state.calibrationPhase != .done, let warmupCompleted = accuChek.state.cgmWarmupCompleted {
+                    return warmupCompleted
+                }
+                return nil
+
+            case let syai as SyaiCGMManager:
+                return syai.sensorWarmupEndDate
+
+            default:
+                return nil
             }
-            return nil
         }
     }
 }
@@ -964,8 +1029,14 @@ extension Home.StateModel:
     BasalProfileObserver,
     BGTargetsObserver,
     PumpReservoirObserver,
-    PumpDeactivatedObserver
+    PumpDeactivatedObserver,
+    SnoozeObserver,
+    TherapyProfilesObserver
 {
+    @MainActor func snoozeDidChange(_ untilDate: Date) {
+        alarmsSnoozeUntil = untilDate
+    }
+
     func determinationDidUpdate(_: Determination) {
         waitForSuggestion = false
     }
@@ -989,6 +1060,11 @@ extension Home.StateModel:
         showCarbsRequiredBadge = settingsManager.settings.showCarbsRequiredBadge
         enableQuickPickTreatments = settingsManager.settings.enableQuickPickTreatments
         forecastDisplayType = settingsManager.settings.forecastDisplayType
+        homeStatsPanelRange = settingsManager.settings.homeStatsPanelRange
+        // range, face or time-in-range type may have changed
+        Task { @MainActor in
+            refreshExtendedStatsPanel(force: true)
+        }
         cgmAvailable = (fetchGlucoseManager.cgmGlucoseSourceType != CGMType.none)
         displayPumpStatusHighlightMessage()
         displayPumpStatusBadge()
@@ -1025,6 +1101,13 @@ extension Home.StateModel:
         }
     }
 
+    func therapyProfilesDidChange() {
+        // TherapyProfileManager notifies on the main queue.
+        MainActor.assumeIsolated {
+            updateActiveTherapyProfileName()
+        }
+    }
+
     func basalProfileDidChange(_: [BasalProfileEntry]) {
         Task {
             await setupBasalProfile()
@@ -1037,7 +1120,7 @@ extension Home.StateModel:
         }
     }
 
-    func pumpReservoirDidChange(_: Decimal) {
+    func pumpReservoirDidChange(_: Decimal?) {
         setupReservoir()
         displayPumpStatusHighlightMessage()
         displayPumpStatusBadge()

@@ -3,19 +3,51 @@ import Foundation
 import Swinject
 
 /// Shared safety checks applied to any bolus command originating outside the main bolus UI
-/// (remote notifications, Shortcuts, etc.). Keeps validation logic consistent across call sites.
+/// (remote notifications, Shortcuts, Apple Watch, etc.). Keeps validation logic consistent across call sites.
 protocol BolusSafetyValidator {
-    /// - Parameter lookbackStart: start of the window used for the recent-bolus 20% check.
-    ///   Defaults to `now - BolusSafetyEvaluator.recentBolusWindowMinutes`. Callers that know when the
-    ///   command was originally issued (e.g. APNS payload timestamp) should pass that instead so the
-    ///   check covers any bolus since the command was sent.
-    func validate(bolusAmount: Decimal, lookbackStart: Date?) async throws -> BolusSafetyResult
+    /// Max bolus, max IOB, and the recent-bolus 20% check over the last
+    /// `BolusSafetyEvaluator.recentBolusWindowMinutes`.
+    func validate(bolusAmount: Decimal) async throws -> BolusSafetyResult
+    /// Max bolus and max IOB only, for callers that check recent treatments themselves, and for Watch boluses,
+    /// which are entered by hand like those on the main bolus screen.
+    /// - Parameter overriding: checks the user has seen fail and chosen to bolus through. Only checks whose
+    ///   `canBeOverridden` is true are skipped.
+    func validateLimits(bolusAmount: Decimal, overriding: Set<BolusSafetyCheck>) -> BolusSafetyResult
     func fetchTotalRecentBolusAmount(since date: Date) async throws -> Decimal
 }
 
 extension BolusSafetyValidator {
-    func validate(bolusAmount: Decimal) async throws -> BolusSafetyResult {
-        try await validate(bolusAmount: bolusAmount, lookbackStart: nil)
+    func validateLimits(bolusAmount: Decimal) -> BolusSafetyResult {
+        validateLimits(bolusAmount: bolusAmount, overriding: [])
+    }
+}
+
+/// The individual checks `BolusSafetyEvaluator` runs. The raw values travel between the phone and the Watch.
+enum BolusSafetyCheck: String, CaseIterable {
+    case maxBolus = "max_bolus"
+    case iobAvailable = "iob_available"
+    case maxIOB = "max_iob"
+    case recentBolus = "recent_bolus"
+
+    /// Max bolus is a hard limit, as on the main bolus screen. The other checks only ask the user to confirm.
+    var canBeOverridden: Bool {
+        self != .maxBolus
+    }
+
+    /// How long a user's confirmation past a failed check stays valid: about one loop cycle, so the IOB behind the
+    /// reason the user saw is still current.
+    static let overrideLifetimeMinutes = 6
+
+    /// The checks a user confirmed to bolus through, or none if the confirmation has expired, so that every check
+    /// runs again on current data.
+    /// - Parameters:
+    ///   - rawValues: The confirmed checks' raw values; unknown values are ignored
+    ///   - issuedAt: When the user was asked to confirm, as seconds since 1970 on this device's clock
+    static func overridden(_ rawValues: [String], issuedAt: TimeInterval?, now: Date = Date()) -> Set<BolusSafetyCheck> {
+        guard let issuedAt,
+              (0 ... TimeInterval(overrideLifetimeMinutes * 60)).contains(now.timeIntervalSince1970 - issuedAt)
+        else { return [] }
+        return Set(rawValues.compactMap(BolusSafetyCheck.init(rawValue:)))
     }
 }
 
@@ -29,6 +61,43 @@ enum BolusSafetyRejection: Equatable {
     case iobUnavailable
     case exceedsMaxIOB(currentIOB: Decimal, maxIOB: Decimal)
     case recentBolusWithinWindow(totalRecent: Decimal)
+
+    var check: BolusSafetyCheck {
+        switch self {
+        case .exceedsMaxBolus: return .maxBolus
+        case .iobUnavailable: return .iobAvailable
+        case .exceedsMaxIOB: return .maxIOB
+        case .recentBolusWithinWindow: return .recentBolus
+        }
+    }
+}
+
+extension BolusSafetyRejection {
+    /// User-facing explanation of the rejection, shown by Shortcuts and on the Watch.
+    func localizedMessage(requestedAmount: Decimal) -> String {
+        switch self {
+        case let .exceedsMaxBolus(maxBolus):
+            return String(
+                localized:
+                "The bolus cannot be larger than the pump setting max bolus (\(maxBolus.formatted(.insulin)))."
+            )
+        case .iobUnavailable:
+            return String(
+                localized:
+                "Bolus blocked: current IOB is not available."
+            )
+        case let .exceedsMaxIOB(currentIOB, maxIOB):
+            return String(
+                localized:
+                "Bolus blocked: a \(requestedAmount.formatted()) U bolus would exceed max IOB (\(maxIOB.formatted()) U). Current IOB: \(currentIOB.formattedIOB()) U."
+            )
+        case .recentBolusWithinWindow:
+            return String(
+                localized:
+                "Bolus blocked: a significant bolus was delivered within the last \(BolusSafetyEvaluator.recentBolusWindowMinutes) minutes."
+            )
+        }
+    }
 }
 
 struct BolusSafetyInputs: Equatable {
@@ -43,16 +112,37 @@ enum BolusSafetyEvaluator {
     static let recentBolusThreshold: Decimal = 0.2
     static let recentBolusWindowMinutes: Int = 6
 
-    static func evaluate(bolusAmount: Decimal, inputs: BolusSafetyInputs) -> BolusSafetyResult {
-        if bolusAmount > inputs.maxBolus {
-            return .rejected(.exceedsMaxBolus(maxBolus: inputs.maxBolus))
+    /// - Parameter overriding: checks to skip; those that cannot be overridden are run regardless.
+    ///   With `.iobAvailable` overridden and no IOB, the max IOB check cannot run and is skipped too.
+    static func evaluateLimits(
+        bolusAmount: Decimal,
+        maxBolus: Decimal,
+        maxIOB: Decimal,
+        currentIOB: Decimal?,
+        overriding: Set<BolusSafetyCheck> = []
+    ) -> BolusSafetyResult {
+        let skipped = overriding.filter(\.canBeOverridden)
+        if bolusAmount > maxBolus {
+            return .rejected(.exceedsMaxBolus(maxBolus: maxBolus))
         }
-        guard let currentIOB = inputs.currentIOB else {
+        if let currentIOB = currentIOB {
+            if !skipped.contains(.maxIOB), (currentIOB + bolusAmount) > maxIOB {
+                return .rejected(.exceedsMaxIOB(currentIOB: currentIOB, maxIOB: maxIOB))
+            }
+        } else if !skipped.contains(.iobAvailable) {
             return .rejected(.iobUnavailable)
         }
-        if (currentIOB + bolusAmount) > inputs.maxIOB {
-            return .rejected(.exceedsMaxIOB(currentIOB: currentIOB, maxIOB: inputs.maxIOB))
-        }
+        return .allowed
+    }
+
+    static func evaluate(bolusAmount: Decimal, inputs: BolusSafetyInputs) -> BolusSafetyResult {
+        let limits = evaluateLimits(
+            bolusAmount: bolusAmount,
+            maxBolus: inputs.maxBolus,
+            maxIOB: inputs.maxIOB,
+            currentIOB: inputs.currentIOB
+        )
+        guard limits == .allowed else { return limits }
         if inputs.totalRecentBolus >= bolusAmount * recentBolusThreshold {
             return .rejected(.recentBolusWithinWindow(totalRecent: inputs.totalRecentBolus))
         }
@@ -68,9 +158,18 @@ final class BaseBolusSafetyValidator: BolusSafetyValidator, Injectable {
         injectServices(resolver)
     }
 
-    func validate(bolusAmount: Decimal, lookbackStart: Date?) async throws -> BolusSafetyResult {
-        let windowStart = lookbackStart
-            ?? Date().addingTimeInterval(-Double(BolusSafetyEvaluator.recentBolusWindowMinutes * 60))
+    func validateLimits(bolusAmount: Decimal, overriding: Set<BolusSafetyCheck>) -> BolusSafetyResult {
+        BolusSafetyEvaluator.evaluateLimits(
+            bolusAmount: bolusAmount,
+            maxBolus: settingsManager.pumpSettings.maxBolus,
+            maxIOB: settingsManager.preferences.maxIOB,
+            currentIOB: iobService.currentIOB,
+            overriding: overriding
+        )
+    }
+
+    func validate(bolusAmount: Decimal) async throws -> BolusSafetyResult {
+        let windowStart = Date().addingTimeInterval(-Double(BolusSafetyEvaluator.recentBolusWindowMinutes * 60))
         let inputs = BolusSafetyInputs(
             maxBolus: settingsManager.pumpSettings.maxBolus,
             maxIOB: settingsManager.preferences.maxIOB,

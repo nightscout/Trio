@@ -24,36 +24,42 @@ struct GlucoseMetricsView: View {
 
         // Format glucose statistics based on the selected unit
         let eA1cString = preferredUnit == .mgdL
-            ? (glucoseStats.ngsp.formatted(.number.grouping(.never).rounded().precision(.fractionLength(1))) + "%") : glucoseStats
+            ? (glucoseStats.ngsp / 100).formatted(.oneDecimalPercent) : glucoseStats
             .ifcc.formatted(.number.grouping(.never).rounded().precision(.fractionLength(1)))
 
         let gmiString = preferredUnit == .mgdL ?
-            (glucoseStats.gmiPercentage.formatted(.number.grouping(.never).rounded().precision(.fractionLength(1))) + "%") :
+            (glucoseStats.gmiPercentage / 100).formatted(.oneDecimalPercent) :
             glucoseStats.gmiMmolMol.formatted(.number.grouping(.never).rounded().precision(.fractionLength(1)))
 
         // glucoseStats already parsed to units - only format decimals
-        let standardDeviationString = units == .mgdL ? glucoseStats.sd.formatted(
-            .number.grouping(.never).rounded().precision(.fractionLength(0))
-        ) : glucoseStats.sd.formatted(
-            .number.grouping(.never).rounded().precision(.fractionLength(1))
-        )
-        let coefficientOfVariationString = glucoseStats.cv
-            .formatted(.number.grouping(.never).rounded().precision(.fractionLength(1))) + "%"
+        let standardDeviationString = formatGlucose(glucoseStats.sd)
+        let meanString = formatGlucose(glucoseStats.average)
+        let medianString = formatGlucose(glucoseStats.median)
+        let coefficientOfVariationString = (glucoseStats.cv / 100).formatted(.oneDecimalPercent)
         let daysTrackedString = totalDays.formatted(.number.grouping(.never).rounded().precision(.fractionLength(1)))
 
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                StatChartUtils.statView(title: String(localized: "Mean"), value: meanString)
+                Spacer()
+                StatChartUtils.statView(title: String(localized: "Median"), value: medianString)
+                Spacer()
+                StatChartUtils.statView(title: String(localized: "SD"), value: standardDeviationString)
+                Spacer()
+                StatChartUtils.statView(title: String(localized: "CV"), value: coefficientOfVariationString)
+            }
             HStack {
                 StatChartUtils.statView(title: String(localized: "eA1c"), value: eA1cString)
                 Spacer()
                 StatChartUtils.statView(title: String(localized: "GMI"), value: gmiString)
                 Spacer()
-                StatChartUtils.statView(title: String(localized: "SD"), value: standardDeviationString)
-                Spacer()
-                StatChartUtils.statView(title: String(localized: "CV"), value: coefficientOfVariationString)
-                Spacer()
                 StatChartUtils.statView(title: String(localized: "Days"), value: daysTrackedString)
             }
         }
+    }
+
+    private func formatGlucose(_ value: Double) -> String {
+        value.formatted(.number.grouping(.never).rounded().precision(.fractionLength(units == .mgdL ? 0 : 1)))
     }
 
     /// Computes various statistical metrics from stored glucose readings, including:
