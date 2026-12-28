@@ -1,52 +1,220 @@
-
 import SwiftUI
 
+/// Swipe between the designs, tap one of the styles below to set it as the icon. It opens on the current icon.
 struct IconSelection: View {
-    @EnvironmentObject var model: Icons
+    @EnvironmentObject private var model: Icons
+    @Environment(\.colorScheme) private var colorScheme
+    /// Nil until the first swipe or tap. Setting it to open on the current icon doesn't scroll there, `start` does.
+    @State private var scrolledDesign: IconDesign?
+    @State private var hasMoreStyles = false
+
+    private let iconSize: CGFloat = 186
+    private let styleSize: CGFloat = 80
+
+    private var design: IconDesign { scrolledDesign ?? model.appIcon.design }
+    private var icon: Icon_ { design.icon(preferring: model.appIcon.style) }
+
+    /// The current icon's place in the row of designs.
+    private var start: UnitPoint {
+        let designs = IconDesign.allCases
+        let index = designs.firstIndex(of: model.appIcon.design) ?? 0
+        return UnitPoint(x: CGFloat(index) / CGFloat(designs.count - 1), y: 0.5)
+    }
 
     var body: some View {
-        let columns = Array(repeating: GridItem(.adaptive(minimum: 114, maximum: 1024), spacing: 0), count: 3)
-
-        VStack {
-            HStack {
-                Text("Trio Icon")
-                    .font(.title)
-                IconImage(icon: model.appIcon)
-                    .frame(maxHeight: 114)
-            }
-
-            Divider()
-
+        GeometryReader { geometry in
             ScrollView {
-                LazyVGrid(columns: columns) {
-                    ForEach(Icon_.allCases) { icon in
-                        Button {
-                            model.setAlternateAppIcon(icon: icon)
-                        } label: {
-                            IconImage(icon: icon)
+                VStack(spacing: 28) {
+                    designs(width: geometry.size.width)
+                        .background { glow }
+                    title
+                    styles(width: geometry.size.width)
+                    hint
+                }
+                .padding(.vertical, 40)
+                // in the middle of the screen, scrolls where it doesn't fit
+                .frame(minHeight: geometry.size.height)
+            }
+            // the glow reaches past the top
+            .scrollClipDisabled()
+        }
+        .navigationTitle("App Icon")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // MARK: - Designs
+
+    private func designs(width: CGFloat) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(IconDesign.allCases) { design in
+                    design.icon(preferring: model.appIcon.style).image
+                        .resizable()
+                        .frame(width: iconSize, height: iconSize)
+                        .shadow(color: .black.opacity(0.2), radius: 10, y: 6)
+                        .visualEffect { content, proxy in
+                            // 0 in the middle, 1 or -1 one icon further: the neighbors are smaller and paler
+                            let bounds = proxy.bounds(of: .scrollView(axis: .horizontal)) ?? .zero
+                            let offset = max(-1, min(1, (proxy.size.width / 2 - bounds.midX) / proxy.size.width))
+                            return content
+                                .scaleEffect(1 - 0.3 * abs(offset), anchor: offset > 0 ? .leading : .trailing)
+                                .opacity(1 - 0.5 * abs(offset))
                         }
-                        .accessibilityLabel(Text(iconDisplayName(icon)))
-                        .accessibilityAddTraits(model.appIcon == icon ? [.isButton, .isSelected] : .isButton)
-                    }
+                        .onTapGesture { withAnimation { scrolledDesign = design } }
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, max(0, (width - iconSize) / 2), for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $scrolledDesign, anchor: .center)
+        .defaultScrollAnchor(start)
+        .scrollClipDisabled()
+        .frame(height: iconSize)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("App Icon"))
+        .accessibilityValue(Text(design.name))
+        .accessibilityAdjustableAction { direction in
+            let all = IconDesign.allCases
+            guard let index = all.firstIndex(of: design) else { return }
+            let next = direction == .increment ? index + 1 : index - 1
+            if all.indices.contains(next) { scrolledDesign = all[next] }
+        }
+    }
+
+    /// The icon itself, blurred, so the glow has its colors.
+    private var glow: some View {
+        icon.image
+            .resizable()
+            .frame(width: iconSize * 1.5, height: iconSize * 1.5)
+            .blur(radius: 60)
+            .opacity(colorScheme == .dark ? 0.28 : 0.15)
+            .animation(.easeInOut, value: icon)
+            .accessibilityHidden(true)
+    }
+
+    private var title: some View {
+        VStack(spacing: 14) {
+            Text(design.name)
+                .font(.title.bold())
+            HStack(spacing: 10) {
+                ForEach(IconDesign.allCases) {
+                    Circle()
+                        .fill($0 == design ? Color.primary : Color.secondary.opacity(0.5))
+                        .frame(width: 6, height: 6)
                 }
             }
         }
+        // the carousel reads the name
+        .accessibilityHidden(true)
     }
 
-    /// Splits the internal asset id (e.g. "trioColorBG") into spoken words so VoiceOver
-    /// announces a readable icon name instead of a run-together identifier.
-    private func iconDisplayName(_ icon: Icon_) -> String {
-        var result = ""
-        for character in icon.rawValue {
-            if character.isUppercase, !result.isEmpty { result.append(" ") }
-            result.append(character)
+    private var hint: some View {
+        HStack {
+            Image(systemName: "hand.tap.fill")
+            Text("Tap a style to use it as the app icon.")
         }
-        return result.prefix(1).capitalized + result.dropFirst()
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 20)
+        // the styles say it themselves, as their hint
+        .accessibilityHidden(true)
+    }
+
+    // MARK: - Styles
+
+    private func styles(width: CGFloat) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(design.icons, content: styleButton)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                // a short row is centered, a long one scrolls
+                .frame(minWidth: width)
+                .onGeometryChange(for: Bool.self) {
+                    $0.frame(in: .scrollView(axis: .horizontal)).maxX > width + 20
+                } action: { hasMoreStyles = $0 }
+            }
+            // while more styles follow on the right, the row fades out there behind an arrow
+            .mask {
+                HStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(
+                        colors: [.black, hasMoreStyles ? .clear : .black],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 70)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if hasMoreStyles {
+                    Button {
+                        withAnimation { proxy.scrollTo(design.icons.last?.id, anchor: .trailing) }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.headline)
+                            .foregroundStyle(Color.primary)
+                            .padding(.trailing, 8)
+                            .frame(width: 44, height: styleSize, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 12)
+                    // VoiceOver reaches every style without it
+                    .accessibilityHidden(true)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: hasMoreStyles)
+            .onChange(of: design, initial: true) { proxy.scrollTo(icon.id, anchor: .center) }
+        }
+    }
+
+    private func styleButton(_ option: Icon_) -> some View {
+        let isCurrent = option == model.appIcon
+        return Button {
+            model.setAlternateAppIcon(icon: option)
+        } label: {
+            VStack(spacing: 12) {
+                option.image
+                    .resizable()
+                    .frame(width: styleSize, height: styleSize)
+                    .overlay {
+                        if isCurrent {
+                            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                                .strokeBorder(Color.tabBar, lineWidth: 3)
+                                .padding(-5)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if isCurrent {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 26, weight: .semibold))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Color.tabBar)
+                                .offset(x: 10, y: -10)
+                        }
+                    }
+                Text(option.style.name)
+                    .font(.footnote)
+                    .fontWeight(isCurrent ? .semibold : .regular)
+                    .foregroundStyle(isCurrent ? Color.primary : Color.secondary)
+                    .fixedSize()
+            }
+            .frame(minWidth: styleSize + 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(option.style.name))
+        .accessibilityHint(isCurrent ? Text(verbatim: "") : Text("Sets this style as the app icon."))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
 
-struct IconSelectionRootView_Previews: PreviewProvider {
-    static var previews: some View {
+#Preview {
+    NavigationStack {
         IconSelection()
             .environmentObject(Icons())
     }

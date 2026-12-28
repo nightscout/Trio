@@ -208,7 +208,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         }
     }
 
-    @PersistedProperty(key: "PumpManagerState") var rawPumpManager: PumpManager.RawValue?
+    @PersistedProperty var rawPumpManager: PumpManager.RawValue?
 
     /// The pump manager the user deleted, read and written on processQueue only. Its state updates
     /// can still arrive after deletion, and saving one would bring the pump back at the next launch.
@@ -229,7 +229,10 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     let pumpActivatedAtDate = CurrentValueSubject<Date?, Never>(nil)
     let pumpName = CurrentValueSubject<String, Never>("Pump")
 
-    init(resolver: Resolver) {
+    /// `pumpStateKey` names the file that holds the pump's saved state. Tests pass their own, so a test pump
+    /// is not loaded by other device data managers.
+    init(resolver: Resolver, pumpStateKey: String = "PumpManagerState") {
+        _rawPumpManager = PersistedProperty(key: pumpStateKey)
         self.resolver = resolver
         injectServices(resolver)
         removeLegacyReservoirFile()
