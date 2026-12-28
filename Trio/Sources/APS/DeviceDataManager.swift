@@ -578,7 +578,7 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     }
 
     func pumpManager(
-        _: PumpManager,
+        _ pumpManager: PumpManager,
         hasNewPumpEvents events: [NewPumpEvent],
         lastReconciliation _: Date?,
         replacePendingEvents: Bool,
@@ -587,15 +587,15 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         dispatchPrecondition(condition: .onQueue(processQueue))
 
         let coveredSince = lastPumpEventQueryStart
+        let isMedtronic = pumpManager is MinimedPumpManager
         pumpEventsTask = Task { [previousBatch = pumpEventsTask] in
             await previousBatch?.value
             do {
-                // filter buggy TBRs > maxBasal from MDT
-                let events = events.filter {
-                    // type is optional...
-                    guard let type = $0.type, type == .tempBasal else { return true }
-                    return $0.dose?.unitsPerHour ?? 0 <= Double(settingsManager.pumpSettings.maxBasal)
-                }
+                let events = Self.withoutFaultyTempBasals(
+                    events,
+                    isMedtronic: isMedtronic,
+                    maxBasal: settingsManager.pumpSettings.maxBasal
+                )
                 debug(.pump, "Storing \(events.count) new pump events")
                 let purgedUploadedIds = try await pumpHistoryStorage.storePumpEvents(
                     events,
@@ -659,6 +659,22 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
             Date().addingTimeInterval(-2.hours.timeInterval)
         lastPumpEventQueryStart = startDate
         return startDate
+    }
+
+    /// Medtronic pumps can report faulty temp basals above max basal, so those are left out.
+    /// Other pumps only report these when they are real, for example when they were set on the pump itself.
+    static func withoutFaultyTempBasals(
+        _ events: [NewPumpEvent],
+        isMedtronic: Bool,
+        maxBasal: Decimal
+    ) -> [NewPumpEvent] {
+        guard isMedtronic else { return events }
+
+        return events.filter { event in
+            guard event.type == .tempBasal, let rate = event.dose?.unitsPerHour, rate > Double(maxBasal) else { return true }
+            warning(.pump, "Ignoring temp basal of \(rate) U/h at \(event.date), max basal is \(maxBasal) U/h")
+            return false
+        }
     }
 
     /// LoopKit DoseStore rule: advance only on finalized events, never past the earliest pending one
