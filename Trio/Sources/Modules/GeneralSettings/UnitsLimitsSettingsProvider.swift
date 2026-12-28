@@ -41,20 +41,9 @@ extension UnitsLimitsSettings {
                     pump.syncDeliveryLimits(limits: limits) { result in
                         switch result {
                         case let .success(actual):
-                            // Store the limits from the pumpManager to ensure the correct values
+                            // The pump can have other limits than the ones that were sent.
                             // Example: Dana pumps don't allow to set these limits, only to fetch them
-                            // This will ensure we always have the correct values stored
-                            save(PumpSettings(
-                                insulinActionCurve: settings.insulinActionCurve,
-                                maxBolus: Decimal(
-                                    actual.maximumBolus?
-                                        .doubleValue(for: .internationalUnit) ?? Double(settings.maxBolus)
-                                ),
-                                maxBasal: Decimal(
-                                    actual.maximumBasalRate?
-                                        .doubleValue(for: .internationalUnitsPerHour) ?? Double(settings.maxBasal)
-                                )
-                            ))
+                            save(settings.limited(by: actual))
                             promise(.success(()))
                         case let .failure(error):
                             promise(.failure(error))
