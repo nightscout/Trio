@@ -499,6 +499,50 @@ import Testing
         #expect(events.first?.isMutable == true)
     }
 
+    // MARK: - Temp basals above max basal
+
+    private func tempBasalsAroundMaxBasal() -> [LoopKit.NewPumpEvent] {
+        [1.5, 2, 2.25].enumerated().map { index, rate in
+            tempBasalEvent(
+                start: minutesAfterReference(index * 30),
+                end: minutesAfterReference(index * 30 + 30),
+                rate: rate,
+                syncIdentifier: "max-basal-\(rate)",
+                isMutable: false
+            )
+        }
+    }
+
+    @Test("A temp basal above max basal is stored, for example one that was set on the pump") func testStoresTempBasalAboveMaxBasal(
+    ) async throws {
+        let events = BaseDeviceDataManager.withoutFaultyTempBasals(
+            tempBasalsAroundMaxBasal(),
+            isMedtronic: false,
+            maxBasal: 2
+        )
+        try await storage.storePumpEvents(events, replacePendingEvents: true)
+
+        try await testContext.perform {
+            let request = PumpEventStored.fetchRequest() as NSFetchRequest<PumpEventStored>
+            request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: true)]
+            let rates = try testContext.fetch(request).compactMap { $0.tempBasal?.rate?.doubleValue }
+            #expect(rates == [1.5, 2, 2.25])
+        }
+    }
+
+    @Test("Medtronic can report faulty temp basals above max basal, other events are kept") func testIgnoresFaultyMedtronicTempBasal(
+    ) {
+        let bolus = bolusEvent(date: minutesAfterReference(0), units: 5, syncIdentifier: "max-basal-bolus", isMutable: false)
+        let events = BaseDeviceDataManager.withoutFaultyTempBasals(
+            [bolus] + tempBasalsAroundMaxBasal(),
+            isMedtronic: true,
+            maxBasal: 2
+        )
+
+        #expect(events.map(\.type) == [.bolus, .tempBasal, .tempBasal])
+        #expect(events.compactMap { $0.type == .tempBasal ? $0.dose?.unitsPerHour : nil } == [1.5, 2])
+    }
+
     // MARK: - History query date (LoopKit DoseStore rule)
 
     private var referenceDate: Date { Date(timeIntervalSince1970: 1_767_225_600) }
