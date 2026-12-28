@@ -5,7 +5,7 @@ import Foundation
 import Swinject
 import UIKit
 
-@available(iOS 16.2, *) private struct ActiveActivity {
+private struct ActiveActivity {
     let activity: Activity<LiveActivityAttributes>
 
     /// Determines if the current activity needs to be recreated.
@@ -50,7 +50,7 @@ final class LiveActivityData: ObservableObject {
 ///
 /// Additionally, it supports a restart functionality (via `restartActivityFromLiveActivityIntent()`)
 /// via iOS shortcuts, similar to other iOS apps like xDrip4iOS or Sweet Dreams.
-@available(iOS 16.2, *) final class LiveActivityManager: Injectable, ObservableObject, SettingsObserver {
+final class LiveActivityManager: Injectable, ObservableObject, SettingsObserver {
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var broadcaster: Broadcaster!
     @Injected() private var storage: FileStorage!
@@ -392,7 +392,7 @@ final class LiveActivityData: ObservableObject {
     }
 }
 
-@available(iOS 16.2, *) extension LiveActivityManager {
+extension LiveActivityManager {
     @MainActor func pushCurrentContent() async {
         guard let glucose = data.glucoseFromPersistence, let bg = glucose.first else {
             debug(.liveActivity, "Live Activity not updated, no glucose available")

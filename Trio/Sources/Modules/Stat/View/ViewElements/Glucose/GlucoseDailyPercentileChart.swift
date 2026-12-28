@@ -40,6 +40,8 @@ struct GlucoseDailyPercentileChart: View {
     @State private var selectedDate: Date?
     @State private var updateTimer = Stat.UpdateTimer()
     @State private var visibleDailyStats: [GlucoseDailyPercentileStats] = []
+    // Set together with the stats, so the label never runs ahead of the numbers while scrolling
+    @State private var window: Range<Date> = .now ..< .now
 
     // State for selected percentile
     @State private var selectedPercentile: GlucosePercentileType?
@@ -47,27 +49,14 @@ struct GlucoseDailyPercentileChart: View {
     // State model for accessing the shared calculations
     let state: Stat.StateModel
 
-    // Computes the visible date range based on the current scroll position
-    @State private var visibleDateRange: (start: Date, end: Date) = (Date(), Date())
+    private var selectedBucket: Range<Date>? {
+        selectedDate.map { selectedInterval.bucket(containing: $0) }
+    }
 
     private func calculateVisibleDailyStats() {
-        let calendar = Calendar.current
-        visibleDailyStats = state.dailyGlucosePercentileStats.filter { stat in
-            let statDate = calendar.startOfDay(for: stat.date)
-            return statDate >= calendar.startOfDay(for: visibleDateRange.start) &&
-                statDate <= calendar.startOfDay(for: visibleDateRange.end)
-        }
-    }
-
-    private func calculateVisibleDateRange() {
-        visibleDateRange = StatChartUtils.visibleDateRange(from: scrollPosition, for: selectedInterval)
-    }
-
-    // Gets selected day stats
-    private var selectedDateStats: GlucoseDailyPercentileStats? {
-        selectedDate.flatMap { day in
-            state.glucosePercentileCache[Calendar.current.startOfDay(for: day)]
-        }
+        let window = selectedInterval.window(at: scrollPosition)
+        self.window = window
+        visibleDailyStats = state.dailyGlucosePercentileStats.filter { window.contains($0.date) }
     }
 
     // Aggregates data from all visible days
@@ -105,7 +94,7 @@ struct GlucoseDailyPercentileChart: View {
 
         // Create a new stats object with the visible date range and aggregated values
         return GlucoseDailyPercentileStats(
-            date: visibleDateRange.start,
+            date: window.lowerBound,
             readings: [], // Empty array since this is aggregated data
             minimum: aggMinimum,
             percentile10: aggP10,
@@ -119,16 +108,14 @@ struct GlucoseDailyPercentileChart: View {
 
     // Get the appropriate detail view data
     private var detailViewData: (data: GlucoseDailyPercentileStats, dateText: String)? {
-        if let selectedData = selectedDateStats {
+        if let selectedBucket,
+           let selectedData = state.dailyGlucosePercentileStats.first(where: { selectedBucket.contains($0.date) })
+        {
             // Case 1: Selected specific day
-            return (selectedData, selectedData.date.formatted(date: .complete, time: .omitted))
+            return (selectedData, selectedInterval.label(for: selectedBucket))
         } else if let aggregatedData = aggregatedVisibleStats {
             // Case 2: Using aggregated data
-            return (aggregatedData, StatChartUtils.formatVisibleDateRange(
-                from: visibleDateRange.start,
-                to: visibleDateRange.end,
-                for: selectedInterval
-            ))
+            return (aggregatedData, selectedInterval.label(for: window))
         }
         return nil
     }
@@ -154,22 +141,17 @@ struct GlucoseDailyPercentileChart: View {
                 .padding(.top, 4)
             }
         }
-        .onAppear {
-            calculateVisibleDateRange()
-            scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
-            calculateVisibleDailyStats()
-        }
         .onChange(of: scrollPosition) {
             updateTimer.scheduleUpdate {
-                calculateVisibleDateRange()
                 calculateVisibleDailyStats()
             }
         }
-        .onChange(of: selectedInterval) { _, _ in
+        .onChange(of: selectedInterval, initial: true) {
             selectedDate = nil
             selectedPercentile = nil
             isDaySelected = false
-            scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
+            scrollPosition = selectedInterval.latestWindow().lowerBound
+            calculateVisibleDailyStats()
         }
     }
 
@@ -284,9 +266,6 @@ struct GlucoseDailyPercentileChart: View {
                 }
             }
         }
-        .chartXAxis {
-            StatChartUtils.dateAxisMarks(for: selectedInterval)
-        }
         .chartYScale(domain: glucoseYScaleDomain())
         .chartXSelection(value: $selectedDate.animation(.easeInOut))
         .onChange(of: selectedDate) { _, newValue in
@@ -305,17 +284,7 @@ struct GlucoseDailyPercentileChart: View {
             "\(timeInRangeType.topThreshold.formatted(withUnits: units))": .staticInRange,
             "\(highLimit.formatted(withUnits: units))": .staticHigh
         ])
-        .chartScrollableAxes(.horizontal)
-        .chartScrollPosition(x: $scrollPosition)
-        .chartScrollTargetBehavior(
-            .valueAligned(
-                matching: DateComponents(hour: 0),
-                majorAlignment: .matching(
-                    StatChartUtils.alignmentComponents(for: selectedInterval)
-                )
-            )
-        )
-        .chartXVisibleDomain(length: StatChartUtils.visibleDomainLength(for: selectedInterval))
+        .statsScrolling(selectedInterval, position: $scrollPosition, from: state.dailyGlucosePercentileStats.first?.date)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Daily glucose percentile chart"))
     }
@@ -333,7 +302,7 @@ struct GlucoseDailyPercentileChart: View {
             y: .value("Percentage", endValue - startValue)
         )
         .foregroundStyle(by: .value("Range", rangeName))
-        .opacity(getOpacity(for: day))
+        .opacity(StatChartUtils.opacity(for: day.date, selected: selectedBucket))
     }
 
     // Median mark - a horizontal line at the median point
@@ -349,14 +318,7 @@ struct GlucoseDailyPercentileChart: View {
         )
         .lineStyle(StrokeStyle(lineWidth: 2))
         .foregroundStyle(by: .value("Range", "Median"))
-        .opacity(getOpacity(for: day))
-    }
-
-    // Helper function to determine opacity based on selections
-    private func getOpacity(for day: GlucoseDailyPercentileStats) -> Double {
-        selectedDate.map { date in
-            StatChartUtils.isSameTimeUnit(day.date, date, for: .total) ? 1 : 0.3
-        } ?? 1
+        .opacity(StatChartUtils.opacity(for: day.date, selected: selectedBucket))
     }
 
     // Spacer box for each day

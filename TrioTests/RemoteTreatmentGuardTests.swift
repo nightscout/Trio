@@ -224,6 +224,31 @@ import Testing
         #expect(Guard.evaluateCarbs(carbEntries: [entry], context: ctx) == .unknownCarbs(count: 1, grams: 30))
     }
 
+    @Test("A 0 g carb entry without an _id is allowed under a marker") func testZeroCarbEntryUnderMarker() {
+        let ctx = context(sentAt: minutes(-5), knownThrough: objectId(at: minutes(-6)))
+        let zero = Candidate(date: minutes(-60), amount: 0, nightscoutId: nil)
+        let notUploaded = Candidate(date: minutes(-50), amount: 10, nightscoutId: nil)
+
+        #expect(Guard.evaluateCarbs(carbEntries: [zero], context: ctx) == .allowed)
+        #expect(Guard.evaluateCarbs(carbEntries: [zero, notUploaded], context: ctx) == .unknownCarbs(count: 1, grams: 10))
+    }
+
+    @Test("A 0 g carb entry dated after the send time is rejected") func testZeroCarbEntryAfterSendTime() {
+        let zero = Candidate(date: minutes(-1), amount: 0, nightscoutId: nil)
+
+        #expect(
+            Guard
+                .evaluateCarbs(carbEntries: [zero], context: context(sentAt: minutes(-5))) == .unknownCarbs(count: 1, grams: 0)
+        )
+        #expect(
+            Guard.evaluateCarbs(
+                carbEntries: [zero],
+                context: context(sentAt: minutes(-5), knownThrough: objectId(at: minutes(-6)))
+            ) ==
+                .unknownCarbs(count: 1, grams: 0)
+        )
+    }
+
     // MARK: - Object id cache
 
     @Test("Upload responses map echoed ids to _ids and skip incomplete objects") func testUploadResponseMappings() {

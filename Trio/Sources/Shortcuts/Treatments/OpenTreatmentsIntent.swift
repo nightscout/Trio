@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 import Swinject
 
-@available(iOS 16.0, *) struct OpenTreatmentsIntent: AppIntent {
+struct OpenTreatmentsIntent: AppIntent {
     // Title of the action in the Shortcuts app
     static var title: LocalizedStringResource = "Open Treatments"
 
