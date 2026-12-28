@@ -296,6 +296,19 @@ Xcode Cloud (App Store Connect) can build and upload Trio too, without GitHub Ac
 * `ci_post_clone.sh` writes your team ID, puts the branch back on the checkout (so the app shows its branch, not "detached"), fetches the submodules and applies your patches from `patches/`, as "Customize Trio" does. A patch that doesn't apply stops the build
 * `ci_post_xcodebuild.sh` writes the branch, dev version and commit into TestFlight's "What to Test", as the GitHub build does
 
+### Set up Xcode Cloud without a Mac
+
+Xcode Cloud is normally switched on for an app from Xcode on a Mac. If you have no Mac, follow the guide [Build Trio with Xcode Cloud](https://loopkit.github.io/xcode-cloud-setup/trio/). It works on an iPhone, or with a bookmark on a computer. It is for people who already build Trio with GitHub, so Trio is already in their TestFlight.
+
+The guide opens a form on App Store Connect. The form connects your fork to Xcode Cloud, creates a workflow that archives the **Trio** scheme for TestFlight, and sets the Next Build Number above the highest build in TestFlight. After that, a build starts only when you start one, in the form or in App Store Connect. Build again at least once every 90 days so your TestFlight build does not expire.
+
+Please read this before you use it:
+
+* In TestFlight, open Trio and turn off **Automatic Updates** first, so that you choose when a new build is installed on your phone
+* The form runs in your own browser while you are signed in to App Store Connect, so it acts as you on your Apple Developer account. Only open it from the link above, never from a link or file someone sent you
+* It uses calls that Apple does not document and can change at any time. If it stops with an error, nothing is broken: try again later, or do the setup once in Xcode on a Mac (a borrowed or rented one is enough), as described under [Set up the workflow](#set-up-the-workflow)
+* The guide and form are kept in [LoopKit/xcode-cloud-setup](https://github.com/LoopKit/xcode-cloud-setup), not in this repository, and are still in testing
+
 ### Set up the workflow
 
 The default workflow Xcode Cloud offers only has Build actions, which make no TestFlight build. In Xcode (Product > Xcode Cloud > Create Workflow, or Manage Workflows to change one), set it up like this:
