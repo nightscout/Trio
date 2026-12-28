@@ -465,13 +465,6 @@ extension SettingsExport {
                 addSetting(
                     category: algorithmCategory,
                     subcategory: smbSubcategory,
-                    name: String(localized: "SMB Delivery Ratio"),
-                    value: String(format: "%.0f", (preferences.smbDeliveryRatio as NSDecimalNumber).doubleValue * 100),
-                    unit: "%"
-                )
-                addSetting(
-                    category: algorithmCategory,
-                    subcategory: smbSubcategory,
                     name: String(localized: "Max SMB Basal Minutes"),
                     value: String(describing: preferences.maxSMBBasalMinutes),
                     unit: String(localized: "minutes")
@@ -650,6 +643,13 @@ extension SettingsExport {
                     value: preferences.suspendZerosIOB ? String(localized: "Enabled") : String(localized: "Disabled")
                 )
                 // SMB settings that belong in Additionals (correct order based on UI)
+                addSetting(
+                    category: algorithmCategory,
+                    subcategory: additionalsSubcategory,
+                    name: String(localized: "SMB Delivery Ratio"),
+                    value: String(format: "%.0f", (preferences.smbDeliveryRatio as NSDecimalNumber).doubleValue * 100),
+                    unit: "%"
+                )
                 addSetting(
                     category: algorithmCategory,
                     subcategory: additionalsSubcategory,

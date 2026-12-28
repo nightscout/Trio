@@ -147,7 +147,6 @@ enum SettingItems {
                 "High Glucose Target",
                 "Allow SMB With High Temporary Target",
                 "Enable UAM",
-                "SMB Delivery Ratio",
                 "Max SMB Basal Minutes",
                 "Max UAM SMB Basal Minutes",
                 "Max Allowed Glucose Rise for SMB"
@@ -201,6 +200,7 @@ enum SettingItems {
                 "Insulin Peak Time",
                 "Skip Neutral Temps",
                 "Unsuspend If No Temp",
+                "SMB Delivery Ratio",
                 "SMB Interval",
                 "Min 5m Carbimpact",
                 "Remaining Carbs Fraction",
