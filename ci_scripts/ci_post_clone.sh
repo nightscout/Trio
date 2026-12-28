@@ -1,15 +1,17 @@
 #!/bin/sh
 # Xcode Cloud runs this right after it clones the repository (ci_scripts/ci_post_clone.sh).
 #
-# The GitHub build hands the team ID to Fastlane as the TEAMID secret. Xcode Cloud doesn't use Fastlane, so the team
-# ID comes from the workflow's environment variable TRIO_TEAM_ID (App Store Connect > Xcode Cloud > Manage Workflows >
-# Environment) and goes into ConfigOverride.xcconfig, which Config.xcconfig includes and git ignores; nothing with the
-# team ID is committed.
+# The GitHub build hands the team ID to Fastlane as the TEAMID secret. Xcode Cloud doesn't use Fastlane: it gives
+# every script the team ID as CI_TEAM_ID, so nothing has to be set by hand. A workflow's environment variable
+# TRIO_TEAM_ID (App Store Connect > Xcode Cloud > Manage Workflows > Environment) still comes first, for workflows
+# that set it. The ID goes into ConfigOverride.xcconfig, which Config.xcconfig includes and git ignores; nothing with
+# the team ID is committed.
 set -e
 cd "$CI_PRIMARY_REPOSITORY_PATH"
 
+TRIO_TEAM_ID="${TRIO_TEAM_ID:-$CI_TEAM_ID}"
 if [ -z "$TRIO_TEAM_ID" ]; then
-    echo "error: set the environment variable TRIO_TEAM_ID in this Xcode Cloud workflow to your Apple Developer team ID"
+    echo "error: no team ID: Xcode Cloud gave no CI_TEAM_ID, and the workflow sets no TRIO_TEAM_ID"
     exit 1
 fi
 echo "DEVELOPER_TEAM = $TRIO_TEAM_ID" > ConfigOverride.xcconfig

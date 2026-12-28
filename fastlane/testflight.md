@@ -303,13 +303,13 @@ The default workflow Xcode Cloud offers only has Build actions, which make no Te
 * **Start Conditions**: Branch Changes for the branch you build (main, or dev), and add a weekly **Schedule** as a second start condition, so your TestFlight build doesn't expire after 90 days. Xcode Cloud builds your fork as it is; it does not update it from nightscout/Trio first, as the GitHub build does
 * **Actions**: remove the Build actions and add an **Archive** action: scheme **Trio**, platform iOS, Deployment Preparation **TestFlight (Internal Testing Only)** or TestFlight and App Store
 * **Post-Actions**: add **TestFlight Internal Testing** and choose your internal testing group, so each build is handed to your testers
-* **Environment**: the environment variables below
+* **Environment**: optional, the environment variables below
 
 When Xcode offers **Start First Build**, close the dialog instead: set the Next Build Number first (see below), then start the build.
 
-In the workflow's Environment (App Store Connect > Xcode Cloud > Manage Workflows > your workflow > Environment), add the environment variables:
+Xcode Cloud gives the build your team ID by itself (`CI_TEAM_ID`), so no environment variable is needed. In the workflow's Environment (App Store Connect > Xcode Cloud > Manage Workflows > your workflow > Environment) you can add:
 
-* `TRIO_TEAM_ID`: your Apple Developer team ID (required; the build stops without it)
+* `TRIO_TEAM_ID`: optional, your Apple Developer team ID; it is used instead of Xcode Cloud's when set
 * `DEV_BRANCH_WARNING_DISABLED` = `true`: optional, as the GitHub variable of the same name. Leave it out if you are testing dev
 
 ### Build numbers: set Xcode Cloud's next build number first
