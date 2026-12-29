@@ -39,6 +39,7 @@ extension Home.RootView {
                     isSmoothingEnabled: state.settingsManager.settings.smoothGlucose
                 )
                 .padding(.horizontal)
+                .frame(minWidth: 0, maxWidth: .infinity)
                 .opacity(isChartReadoutVisible ? 1 : 0)
                 .allowsHitTesting(isChartReadoutVisible)
             }
