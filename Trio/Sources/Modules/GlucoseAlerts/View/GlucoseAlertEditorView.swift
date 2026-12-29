@@ -66,6 +66,7 @@ struct GlucoseAlertEditorView: View {
                     soundFilename: $working.soundFilename,
                     scope: .glucose(working.type)
                 )
+                AlarmTestSection(alarm: working)
 
                 if !isNew, store.canDelete(working) {
                     Section {

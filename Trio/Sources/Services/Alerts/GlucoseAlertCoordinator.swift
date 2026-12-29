@@ -279,8 +279,8 @@ final class GlucoseAlertCoordinator: Injectable {
         now: Date,
         configuration: GlucoseAlertConfiguration
     ) {
-        guard alarm.shouldEvaluate, !isAlarmSnoozed(alarm, at: now),
-              isActive(alarm, at: now, configuration: configuration)
+        guard alarm.shouldEvaluate, !Self.isAlarmSnoozed(alarm, at: now),
+              Self.isActive(alarm, at: now, configuration: configuration)
         else {
             retractIfFiring(alarm)
             return
@@ -359,8 +359,8 @@ final class GlucoseAlertCoordinator: Injectable {
         now: Date,
         configuration: GlucoseAlertConfiguration
     ) {
-        guard alarm.shouldEvaluate, !isAlarmSnoozed(alarm, at: now),
-              isActive(alarm, at: now, configuration: configuration),
+        guard alarm.shouldEvaluate, !Self.isAlarmSnoozed(alarm, at: now),
+              Self.isActive(alarm, at: now, configuration: configuration),
               let result = ForecastedGlucoseEvaluator.evaluate(determination: determination)
         else {
             retractIfFiring(alarm)
@@ -389,8 +389,8 @@ final class GlucoseAlertCoordinator: Injectable {
         let carbsReq: Decimal? = determination.carbsReq
 
         for alarm in snapshot where alarm.type == .carbsRequired {
-            guard alarm.shouldEvaluate, !isAlarmSnoozed(alarm, at: now),
-                  isActive(alarm, at: now, configuration: configuration)
+            guard alarm.shouldEvaluate, !Self.isAlarmSnoozed(alarm, at: now),
+                  Self.isActive(alarm, at: now, configuration: configuration)
             else {
                 retractIfFiring(alarm)
                 continue
@@ -413,22 +413,37 @@ final class GlucoseAlertCoordinator: Injectable {
         guard !firingAlertIDs.contains(alarm.id) else { return }
         firingAlertIDs.insert(alarm.id)
 
+        trioAlertManager.issueAlert(Self.makeAlert(
+            for: alarm,
+            identifier: alertID(for: alarm),
+            valueMgDL: valueMgDL,
+            units: settingsManager.settings.units
+        ))
+    }
+
+    /// Builds the alert an alarm issues. Shared with `AlarmTester` so a test
+    /// can't drift from the real alarm.
+    static func makeAlert(
+        for alarm: GlucoseAlert,
+        identifier: Alert.Identifier,
+        valueMgDL: Decimal,
+        units: GlucoseUnits
+    ) -> Alert {
         let title = alarm.name.isEmpty ? alarm.type.displayName : alarm.name
-        let body = bodyText(for: alarm, valueMgDL: valueMgDL)
+        let body = bodyText(for: alarm, valueMgDL: valueMgDL, units: units)
         let content = Alert.Content(
             title: title,
             body: body,
             acknowledgeActionButtonLabel: String(localized: "OK")
         )
-        let alert = Alert(
-            identifier: alertID(for: alarm),
+        return Alert(
+            identifier: identifier,
             foregroundContent: content,
             backgroundContent: content,
             trigger: .immediate,
             interruptionLevel: alarm.overridesSilenceAndDND ? .critical : .timeSensitive,
             sound: alarm.playsSound ? .sound(name: alarm.soundFilename) : nil
         )
-        trioAlertManager.issueAlert(alert)
     }
 
     private func retractIfFiring(_ alarm: GlucoseAlert) {
@@ -478,8 +493,7 @@ final class GlucoseAlertCoordinator: Injectable {
         )
     }
 
-    private func bodyText(for alarm: GlucoseAlert, valueMgDL: Decimal) -> String {
-        let units = settingsManager.settings.units
+    private static func bodyText(for alarm: GlucoseAlert, valueMgDL: Decimal, units: GlucoseUnits) -> String {
         let valueString = valueMgDL.formatted(withUnits: units)
         let limitString = alarm.thresholdMgDL.formatted(withUnits: units)
         switch alarm.type {
@@ -519,12 +533,12 @@ final class GlucoseAlertCoordinator: Injectable {
 
     // MARK: - Helpers
 
-    private func isAlarmSnoozed(_ alarm: GlucoseAlert, at date: Date) -> Bool {
+    static func isAlarmSnoozed(_ alarm: GlucoseAlert, at date: Date) -> Bool {
         guard let until = alarm.snoozedUntil else { return false }
         return until > date
     }
 
-    private func isActive(_ alarm: GlucoseAlert, at date: Date, configuration: GlucoseAlertConfiguration) -> Bool {
+    static func isActive(_ alarm: GlucoseAlert, at date: Date, configuration: GlucoseAlertConfiguration) -> Bool {
         switch alarm.activeOption {
         case .always: return true
         case .day: return !configuration.isNight(at: date)
