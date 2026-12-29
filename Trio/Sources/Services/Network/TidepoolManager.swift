@@ -483,7 +483,7 @@ extension BaseTidepoolManager {
                                 endDate: event.timestamp,
                                 value: Double(programmed),
                                 unit: .units,
-                                decisionId: nil,
+                                doseId: nil,
                                 deliveredUnits: Double(amount),
                                 syncIdentifier: event.id,
                                 scheduledBasalRate: nil,
@@ -592,7 +592,7 @@ extension BaseTidepoolManager {
             startDate: at,
             value: Double(amount),
             unit: .units,
-            decisionId: nil,
+            doseId: nil,
             syncIdentifier: id
         )]
 
@@ -675,7 +675,7 @@ extension BaseTidepoolManager {
                             endDate: adjustedEndDate,
                             value: adjustedDeliveredUnits,
                             unit: .units,
-                            decisionId: nil,
+                            doseId: nil,
                             deliveredUnits: adjustedDeliveredUnits,
                             syncIdentifier: predecessorEntrySyncIdentifier,
                             insulinType: insulinType(for: predecessorEntry.insulinType),
@@ -697,7 +697,7 @@ extension BaseTidepoolManager {
                 endDate: currentEndDate,
                 value: Double(value),
                 unit: .units,
-                decisionId: nil,
+                doseId: nil,
                 deliveredUnits: Double(value),
                 syncIdentifier: event.id,
                 scheduledBasalRate: LoopQuantity(

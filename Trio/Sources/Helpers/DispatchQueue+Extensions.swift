@@ -22,6 +22,13 @@ extension DispatchQueue {
     static func safeMainAsync(_ block: @escaping () -> Void) {
         RunLoop.main.perform(inModes: [.default], block: block)
     }
+
+    /// Runs `work` on this queue and returns its result once done.
+    func perform<T>(_ work: @escaping () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            async { continuation.resume(returning: work()) }
+        }
+    }
 }
 
 extension DispatchQueue {
