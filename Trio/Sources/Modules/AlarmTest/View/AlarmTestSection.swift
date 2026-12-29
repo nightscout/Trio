@@ -27,6 +27,8 @@ struct AlarmTestSection: View {
             footer: footer
         ) {
             buttons
+                // As tall as the taller button, so both match when one label wraps.
+                .fixedSize(horizontal: false, vertical: true)
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.roundedRectangle(radius: 12))
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
@@ -50,7 +52,7 @@ struct AlarmTestSection: View {
                     )
                 }
                 Button { pendingTest = .delayed } label: {
-                    buttonLabel("Test in \(AlarmTester.delaySeconds) Sec", systemImage: "lock.iphone")
+                    buttonLabel("Test in \(AlarmTester.delaySeconds) Seconds", systemImage: "lock.iphone")
                 }
                 .alert("Test Your Focus Settings", isPresented: isPending(.delayed)) {
                     Button("Cancel", role: .cancel) {}
@@ -85,10 +87,11 @@ struct AlarmTestSection: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.vertical, 6)
     }
 
