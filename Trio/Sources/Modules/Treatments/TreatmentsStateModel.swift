@@ -56,6 +56,7 @@ extension Treatments {
         var currentBG: Decimal = 0
         var isGlucoseVeryLow = false
         var isCurrentBGSmoothed = false
+        var isCurrentBGManual = false
         var fifteenMinInsulin: Decimal = 0
         var deltaBG: Decimal = 0
         var targetDifferenceInsulin: Decimal = 0
