@@ -21,6 +21,16 @@ import Testing
         #expect(match?.scrollLabel == "Dynamic ISF")
     }
 
+    @Test("Both quick-pick switches lead to the shared Quick-Pick page, each to its own row") func searchQuickPickSwitches() {
+        for query in ["Enable Quick-Pick Treatments", "Enable Quick-Pick Afrezza"] {
+            let results = SettingItems.filteredItems(searchText: query)
+            #expect(results.map(\.settingItem.view) == [.quickPickConfig])
+            // The two switches share a page, so the scroll label is what picks the row to highlight.
+            #expect(results.first?.scrollLabel == query)
+            #expect(results.first?.settingItem.path?.last == results.first?.settingItem.title)
+        }
+    }
+
     @Test("All scrollTargetLabels have valid non-empty targets") func scrollTargetLabelsNonEmpty() {
         for item in SettingItems.allItems {
             guard let labels = item.scrollTargetLabels else { continue }

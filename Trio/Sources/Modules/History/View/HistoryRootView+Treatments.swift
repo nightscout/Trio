@@ -50,6 +50,54 @@ extension History.RootView {
     }
 
     @ViewBuilder func treatmentView(_ item: PumpEventStored) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            treatmentSummary(item)
+
+            // a dose whose amount alone does not say how it was taken carries its own note, such as the
+            // cartridges behind an inhaled Afrezza dose; every other bolus has none
+            if item.bolus != nil, let note = treatmentNote(item), !note.isEmpty {
+                Text(note)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .contextMenu {
+            if item.bolus != nil {
+                Button(
+                    "Delete",
+                    systemImage: "trash.fill",
+                    role: .destructive,
+                    action: { requestDelete(.insulin(item)) }
+                ).tint(.red)
+            }
+        }
+        .swipeActions {
+            if item.bolus != nil {
+                Button(
+                    "Delete",
+                    systemImage: "trash.fill",
+                    role: .none,
+                    action: { requestDelete(.insulin(item)) }
+                ).tint(.red)
+            }
+        }
+    }
+
+    /// The note as this row should read it. The summary line already names the insulin, so a note that opens
+    /// with that same brand name is shown without it: "Afrezza: 1x12U + 2x8U + 3x4U" reads as
+    /// "1x12U + 2x8U + 3x4U" under an Afrezza row. The stored note keeps its brand name, because Nightscout
+    /// uploads no insulin type and the note is all a reader there has to go on.
+    private func treatmentNote(_ item: PumpEventStored) -> String? {
+        guard let note = item.note else { return nil }
+        guard item.bolus?.isExternal == true,
+              let brandName = item.insulinModel?.insulinType?.brandName,
+              note.hasPrefix(brandName + ": ")
+        else { return note }
+        return String(note.dropFirst(brandName.count + 2))
+    }
+
+    @ViewBuilder private func treatmentSummary(_ item: PumpEventStored) -> some View {
         HStack {
             if let bolus = item.bolus, let amount = bolus.amount {
                 Image(systemName: "circle.fill").foregroundColor(Color.insulin)
@@ -107,26 +155,6 @@ extension History.RootView {
             }
             Spacer()
             Text(item.timestamp ?? Date(), format: .timeOfDay).moveDisabled(true)
-        }
-        .contextMenu {
-            if item.bolus != nil {
-                Button(
-                    "Delete",
-                    systemImage: "trash.fill",
-                    role: .destructive,
-                    action: { requestDelete(.insulin(item)) }
-                ).tint(.red)
-            }
-        }
-        .swipeActions {
-            if item.bolus != nil {
-                Button(
-                    "Delete",
-                    systemImage: "trash.fill",
-                    role: .none,
-                    action: { requestDelete(.insulin(item)) }
-                ).tint(.red)
-            }
         }
     }
 }

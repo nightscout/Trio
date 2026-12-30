@@ -241,10 +241,10 @@ enum SettingItems {
             path: ["Features", "Treatments", "Bolus Calculator"]
         ),
         SettingItem(
-            title: "Quick-Pick Treatments",
-            view: .quickPickTreatmentsConfig,
-            searchContents: ["Enable Quick-Pick Treatments"],
-            path: ["Features", "Treatments", "Quick-Pick Treatments"]
+            title: "Quick-Pick",
+            view: .quickPickConfig,
+            searchContents: ["Enable Quick-Pick Treatments", "Enable Quick-Pick Afrezza"],
+            path: ["Features", "Treatments", "Quick-Pick"]
         ),
         SettingItem(
             title: "Meal Settings",

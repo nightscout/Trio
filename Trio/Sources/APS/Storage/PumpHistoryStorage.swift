@@ -9,6 +9,15 @@ protocol PumpHistoryObserver {
     func pumpHistoryDidUpdate(_ events: [PumpHistoryEvent])
 }
 
+/// A dose given outside the pump
+struct ExternalInsulinDose: Equatable {
+    let amount: Decimal
+    let timestamp: Date
+    /// Free text stored on the event and uploaded to Nightscout, for a dose whose amount alone does not
+    /// say how it was taken (inhaled Afrezza cartridges, for example). `nil` for an ordinary dose.
+    var note: String?
+}
+
 protocol PumpHistoryStorage {
     var updatePublisher: AnyPublisher<Void, Never> { get }
     func getPumpHistory() async throws -> [PumpHistoryEvent]
@@ -20,7 +29,11 @@ protocol PumpHistoryStorage {
         replacePendingEvents: Bool,
         coveredSince: Date?
     ) async throws -> [String]
-    func storeExternalInsulinEvent(amount: Decimal, timestamp: Date, insulinType: InsulinType?) async
+    /// - Returns: `false` when the dose could not be saved
+    @discardableResult func storeExternalInsulinEvent(amount: Decimal, timestamp: Date, insulinType: InsulinType?) async -> Bool
+    /// Stores several external doses of one type in a single save: either all of them or none
+    /// - Returns: `false` when the doses could not be saved
+    func storeExternalInsulinEvents(_ doses: [ExternalInsulinDose], insulinType: InsulinType?) async -> Bool
     func getPumpHistoryNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
     func getPumpHistoryNotYetUploadedToHealth() async throws -> [PumpHistoryEvent]
     func getPumpHistoryNotYetUploadedToTidepool() async throws -> [PumpHistoryEvent]
@@ -324,50 +337,72 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
         }
     }
 
-    func storeExternalInsulinEvent(amount: Decimal, timestamp: Date, insulinType: InsulinType?) async {
+    @discardableResult func storeExternalInsulinEvent(
+        amount: Decimal,
+        timestamp: Date,
+        insulinType: InsulinType?
+    ) async -> Bool {
+        await storeExternalInsulinEvents([ExternalInsulinDose(amount: amount, timestamp: timestamp)], insulinType: insulinType)
+    }
+
+    func storeExternalInsulinEvents(_ doses: [ExternalInsulinDose], insulinType: InsulinType?) async -> Bool {
         let context = makeContext()
-        context.name = "storeExternalInsulinEvent"
+        context.name = "storeExternalInsulinEvents"
         context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
-        await context.perform {
-            // create pump event
-            let newPumpEvent = PumpEventStored(context: context)
-            let identifier = UUID().uuidString
-            newPumpEvent.id = identifier
-            // Trio-created record: it is its own source of truth, born final.
-            newPumpEvent.syncIdentifier = identifier
-            newPumpEvent.isMutable = false
-            // restrict entry to now or past
-            newPumpEvent.timestamp = timestamp > Date() ? Date() : timestamp
-            newPumpEvent.type = PumpEvent.bolus.rawValue
-            newPumpEvent.isUploadedToNS = false
-            newPumpEvent.isUploadedToHealth = false
-            newPumpEvent.isUploadedToTidepool = false
-
-            // an external dose is curved by its own type, not by the configured insulin
-            if let curve = insulinType?.insulinCurve {
-                self.applyInsulinSnapshot(to: newPumpEvent, insulinType: insulinType, curve: curve)
-            } else if let insulinType {
-                // inhaled insulin has no subcutaneous model to snapshot: the type resolves its curve
-                newPumpEvent.insulinType = insulinType.identifier
+        return await context.perform { () -> Bool in
+            for dose in doses {
+                self.insertExternalInsulin(dose, insulinType: insulinType, into: context)
             }
-
-            // create bolus entry and specify relationship to pump event
-            let newBolusEntry = BolusStored(context: context)
-            newBolusEntry.pumpEvent = newPumpEvent
-            newBolusEntry.amount = amount as NSDecimalNumber
-            newBolusEntry.programmedAmount = amount as NSDecimalNumber
-            newBolusEntry.isExternal = true // we are creating an external dose
-            newBolusEntry.isSMB = false // the dose is manually administered
 
             do {
-                guard context.hasChanges else { return }
+                guard context.hasChanges else { return false }
                 try context.save()
-                debug(.storage, "Saved external insulin \(amount) U")
+                debug(.storage, "Saved external insulin \(doses.map { "\($0.amount) U" }.joined(separator: ", "))")
                 self.updateSubject.send(())
+                return true
             } catch {
                 warning(.storage, "Saving external insulin failed", error: error)
+                return false
             }
         }
+    }
+
+    /// Call on the context's queue
+    private func insertExternalInsulin(
+        _ dose: ExternalInsulinDose,
+        insulinType: InsulinType?,
+        into context: NSManagedObjectContext
+    ) {
+        // create pump event
+        let newPumpEvent = PumpEventStored(context: context)
+        let identifier = UUID().uuidString
+        newPumpEvent.id = identifier
+        // Trio-created record: it is its own source of truth, born final.
+        newPumpEvent.syncIdentifier = identifier
+        newPumpEvent.isMutable = false
+        // restrict entry to now or past
+        newPumpEvent.timestamp = min(dose.timestamp, Date())
+        newPumpEvent.type = PumpEvent.bolus.rawValue
+        newPumpEvent.isUploadedToNS = false
+        newPumpEvent.isUploadedToHealth = false
+        newPumpEvent.isUploadedToTidepool = false
+        newPumpEvent.note = dose.note
+
+        // an external dose is curved by its own type, not by the configured insulin
+        if let curve = insulinType?.insulinCurve {
+            applyInsulinSnapshot(to: newPumpEvent, insulinType: insulinType, curve: curve)
+        } else if let insulinType {
+            // inhaled insulin has no subcutaneous model to snapshot: the type resolves its curve
+            newPumpEvent.insulinType = insulinType.identifier
+        }
+
+        // create bolus entry and specify relationship to pump event
+        let newBolusEntry = BolusStored(context: context)
+        newBolusEntry.pumpEvent = newPumpEvent
+        newBolusEntry.amount = dose.amount as NSDecimalNumber
+        newBolusEntry.programmedAmount = dose.amount as NSDecimalNumber
+        newBolusEntry.isExternal = true // we are creating an external dose
+        newBolusEntry.isSMB = false // the dose is manually administered
     }
 
     func getPumpHistory() async throws -> [PumpHistoryEvent] {
@@ -471,7 +506,8 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         enteredBy: NightscoutTreatment.local,
                         bolus: nil,
                         insulin: event.bolus?.amount as Decimal?,
-                        notes: nil,
+                        // nil for every dose but one carrying its own note, such as inhaled Afrezza
+                        notes: event.note,
                         carbs: nil,
                         fat: nil,
                         protein: nil,
