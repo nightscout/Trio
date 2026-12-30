@@ -403,24 +403,6 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     }
 }
 
-extension FetchGlucoseManager {
-    /// Dispatches given `functionToInvoke` to the CGM manager's queue (if any).
-    func performOnCGMManagerQueue(_ functionToInvoke: @escaping () -> Void) {
-        // If a CGM manager exists and it defines a delegate queue, use it
-        if let cgmManager = self.cgmManager,
-           let managerQueue = cgmManager.delegateQueue
-        {
-            managerQueue.async {
-                functionToInvoke()
-            }
-        } else {
-            // If there's no cgmManager or no queue, just run the block immediately
-            // This possibly executes `functionToInvoke` on main thread
-            functionToInvoke()
-        }
-    }
-}
-
 extension CGMManager {
     typealias RawValue = [String: Any]
 

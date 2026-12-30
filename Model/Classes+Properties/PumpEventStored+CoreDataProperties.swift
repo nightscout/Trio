@@ -7,6 +7,8 @@ public extension PumpEventStored {
     }
 
     @NSManaged var actionDuration: NSDecimalNumber?
+    /// The id given to the pump with the command; `OrefDetermination` holds the same one for the doses it drove.
+    @NSManaged var doseId: UUID?
     @NSManaged var id: String?
     @NSManaged var insulinType: String?
     @NSManaged var isMutable: Bool
