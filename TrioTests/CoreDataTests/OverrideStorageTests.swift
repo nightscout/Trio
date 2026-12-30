@@ -276,4 +276,39 @@ import Testing
         #expect(longRunning.duration == 71 * 60, "Duration spans the whole run")
         #expect(longRunning.eventType == .nsExercise, "Event type should be exercise")
     }
+
+    @Test("Copied override runs use the original preset date", arguments: [true, false])
+    func testCopiedOverrideRunDate(matchingID: Bool) async throws {
+        let presetDate = Date().addingTimeInterval(-3600)
+        let copyDate = presetDate.addingTimeInterval(1)
+        let presetID = UUID().uuidString
+
+        try await testContext.perform {
+            let preset = OverrideStored(context: self.testContext)
+            preset.id = presetID
+            preset.name = "Preset"
+            preset.date = presetDate
+            preset.isPreset = true
+
+            let copy = OverrideStored(context: self.testContext)
+            copy.id = matchingID ? presetID : UUID().uuidString
+            copy.name = preset.name
+            copy.date = copyDate
+            copy.isPreset = false
+
+            let run = OverrideRunStored(context: self.testContext)
+            run.id = UUID()
+            run.name = copy.name
+            run.startDate = copyDate
+            run.endDate = copyDate.addingTimeInterval(60)
+            run.override = copy
+            run.isUploadedToNS = false
+            try self.testContext.save()
+        }
+
+        let runs = try await storage.getOverrideRunsNotYetUploadedToNightscout()
+        let run = try #require(runs.first { $0.notes == "Preset" })
+        #expect(run.createdAt == (matchingID ? presetDate : copyDate))
+        #expect(run.duration == 1)
+    }
 }
