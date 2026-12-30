@@ -233,13 +233,8 @@ struct PopupView: View {
             GridRow {
                 Text("(")
                     .operatorStyle()
-                (
-                    state.isCurrentBGSmoothed
-                        ? Text(Image(systemName: "sparkles")) + Text(verbatim: " ") +
-                        Text(state.currentBG.formatted(for: state.units))
-                        : Text(state.currentBG.formatted(for: state.units))
-                )
-                .valueStyle()
+                currentBGText
+                    .valueStyle()
                 Text("−")
                     .operatorStyle()
                 Text(state.target.formatted(for: state.units))
