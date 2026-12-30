@@ -27,13 +27,19 @@ import Testing
         #expect(dose.amount == AfrezzaCartridgePicks([.units8]).dose(inhaledAt: Date()).amount)
         // The picks still know what was handled, and say so in the note.
         #expect(picks != AfrezzaCartridgePicks([.units8]))
-        #expect(dose.note == "Afrezza 2 x 4 \(String(localized: "U"))")
+        #expect(dose.note == "Afrezza: 2x4\(String(localized: "U"))")
     }
 
-    @Test("The note names the cartridges, including a single one") func noteNamesCartridges() {
+    @Test("The note counts every cartridge, largest first") func noteNamesCartridges() {
         let unit = String(localized: "U")
-        #expect(AfrezzaCartridgePicks([.units12, .units4, .units4]).note == "Afrezza 2 x 4 \(unit) + 12 \(unit)")
-        #expect(AfrezzaCartridgePicks([.units8]).note == "Afrezza 8 \(unit)")
+        #expect(
+            AfrezzaCartridgePicks([.units4, .units12, .units8, .units4, .units4, .units8])
+                .note == "Afrezza: 1x12\(unit) + 2x8\(unit) + 3x4\(unit)"
+        )
+        // a single cartridge is still counted, so the note reads the same way whatever was inhaled
+        #expect(AfrezzaCartridgePicks([.units8]).note == "Afrezza: 1x8\(unit)")
+        // the total is the dose itself and is deliberately absent from the note
+        #expect(!AfrezzaCartridgePicks([.units4, .units8]).note.contains("12"))
     }
 
     @Test("Adding and removing keeps the count per cartridge") func addAndRemove() {

@@ -52,10 +52,17 @@ struct AfrezzaCartridgePicks: Equatable {
         ExternalInsulinDose(amount: labelledTotal, timestamp: date, note: note)
     }
 
-    /// What goes on the stored event and to Nightscout, for example "Afrezza 2 x 4 U + 12 U". Plain spaces
-    /// and ASCII, since this is read in logs and in other apps rather than laid out on screen.
+    /// What goes on the stored event, shows in History and goes to Nightscout, for example
+    /// "Afrezza: 1x12U + 2x8U + 3x4U": every picked strength with its count, largest cartridge first, added
+    /// up. The sum is the dose itself, so it is not repeated here. Plain spaces and ASCII, since this is read
+    /// in logs and in other apps rather than laid out on screen.
     var note: String {
-        "Afrezza " + breakdown.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "×", with: "x")
+        let unit = String(localized: "U", comment: "Insulin unit abbreviation shown next to a quick-pick bolus amount")
+        let cartridges = AfrezzaCartridge.allCases.reversed()
+            .filter { count(of: $0) > 0 }
+            .map { "\(count(of: $0))x\($0.units.formatted(.insulin))\(unit)" }
+            .joined(separator: " + ")
+        return "Afrezza: " + cartridges
     }
 
     /// For example "2 × 4 U + 12 U", with non-breaking spaces so a line never ends between a number and its unit
