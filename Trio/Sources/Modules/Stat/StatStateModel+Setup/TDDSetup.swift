@@ -203,26 +203,10 @@ extension Stat.StateModel {
         resumeEvents: [PumpEventStored],
         calendar: Calendar
     ) -> [TDDStats] {
-        // Dictionary to store insulin amounts indexed by hour
-        var insulinByHour: [Date: Double] = [:]
-
         // MARK: - Process Bolus Insulin
 
-        // Iterate through all bolus records and add their amounts to the appropriate hourly totals
-        for bolus in boluses {
-            guard let timestamp = bolus.pumpEvent?.timestamp,
-                  let amount = bolus.amount?.doubleValue
-            else {
-                continue // Skip entries with missing timestamp or amount
-            }
-
-            // Create a date representing the hour of this bolus (truncating minutes/seconds)
-            let components = calendar.dateComponents([.year, .month, .day, .hour], from: timestamp)
-            guard let hourDate = calendar.date(from: components) else { continue }
-
-            // Add this bolus amount to the running total for this hour
-            insulinByHour[hourDate, default: 0] += amount
-        }
+        // Dictionary to store insulin amounts indexed by hour
+        var insulinByHour = Self.hourlyBolusInsulin(boluses, calendar: calendar)
 
         // MARK: - Create Suspend-Resume Pairs
 
@@ -302,6 +286,35 @@ extension Stat.StateModel {
                 amount: insulinByHour[hourDate, default: 0]
             )
         }
+    }
+
+    /// Totals bolus insulin per hour, in the subcutaneous-equivalent units the stored daily total
+    /// uses, so the hourly bars still sum to the daily bar when an inhaled dose is among them
+    /// - Parameters:
+    ///   - boluses: Array of BolusStored objects containing bolus insulin data
+    ///   - calendar: Calendar instance used for date calculations and grouping
+    /// - Returns: Insulin amounts indexed by the hour they were delivered in
+    static func hourlyBolusInsulin(_ boluses: [BolusStored], calendar: Calendar) -> [Date: Double] {
+        var insulinByHour: [Date: Double] = [:]
+
+        // Iterate through all bolus records and add their amounts to the appropriate hourly totals
+        for bolus in boluses {
+            guard let timestamp = bolus.pumpEvent?.timestamp,
+                  let amount = bolus.amount?.decimalValue
+            else {
+                continue // Skip entries with missing timestamp or amount
+            }
+
+            // Create a date representing the hour of this bolus (truncating minutes/seconds)
+            let components = calendar.dateComponents([.year, .month, .day, .hour], from: timestamp)
+            guard let hourDate = calendar.date(from: components) else { continue }
+
+            // Add this bolus amount to the running total for this hour
+            let delivered = PumpEventStored.subcutaneousEquivalent(of: amount, insulinType: bolus.pumpEvent?.insulinType)
+            insulinByHour[hourDate, default: 0] += NSDecimalNumber(decimal: delivered).doubleValue
+        }
+
+        return insulinByHour
     }
 
     /// Creates pairs of suspend and resume events

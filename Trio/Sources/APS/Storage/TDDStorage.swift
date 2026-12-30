@@ -192,13 +192,19 @@ final class BaseTDDStorage: TDDStorage, Injectable {
     }
 
     /// Calculates total bolus insulin from pump history
+    ///
+    /// Labelled Afrezza units are not subcutaneous units, and TDD drives Dynamic ISF, so an
+    /// inhaled dose counts what the algorithm counts for it, not what the user inhaled.
     /// - Parameter bolusEvents: Array of pump history events of type bolus
-    /// - Returns: Total bolus insulin
-    private func calculateBolusInsulin(_ bolusEvents: [PumpHistoryEvent]) -> Decimal {
+    /// - Returns: Total bolus insulin in subcutaneous-equivalent units
+    func calculateBolusInsulin(_ bolusEvents: [PumpHistoryEvent]) -> Decimal {
         bolusEvents
             .reduce(Decimal(0)) { totalBolusInsulin, event in
 //                let newTotalBolusInsulin =
-                totalBolusInsulin + (event.amount as Decimal? ?? 0)
+                totalBolusInsulin + PumpEventStored.subcutaneousEquivalent(
+                    of: event.amount ?? 0,
+                    insulinType: event.insulinModel?.typeIdentifier
+                )
 //                debug(
 //                    .apsManager,
 //                    "Bolus \(event.amount ?? 0) U dosed at \(event.timestamp.ISO8601Format()) added. New total bolus = \(newTotalBolusInsulin) U"
