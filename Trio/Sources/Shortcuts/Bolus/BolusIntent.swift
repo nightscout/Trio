@@ -1,7 +1,29 @@
 import AppIntents
 import Foundation
 import Intents
+import LoopKit
 import Swinject
+
+/// `DeviceCatalog.defaultAllowedInsulinTypes` for Shortcuts, which needs its own literal cases.
+enum ExternalInsulinType: String, AppEnum {
+    case apidra
+    case humalog
+    case novolog
+    case fiasp
+    case lyumjev
+
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Insulin Type")
+
+    static var caseDisplayRepresentations: [ExternalInsulinType: DisplayRepresentation] = [
+        .apidra: "Apidra",
+        .humalog: "Humalog",
+        .novolog: "Novolog",
+        .fiasp: "Fiasp",
+        .lyumjev: "Lyumjev"
+    ]
+
+    var insulinType: InsulinType? { InsulinType(identifier: rawValue) }
+}
 
 struct BolusIntent: AppIntent {
     // Title of the action in the Shortcuts app
@@ -34,6 +56,13 @@ struct BolusIntent: AppIntent {
     ) var externalInsulin: Bool
 
     @Parameter(
+        title: LocalizedStringResource("Insulin Type"),
+        description: LocalizedStringResource(
+            "Type of the external insulin. Left empty, Trio uses the type of the insulin in your pump."
+        )
+    ) var insulinType: ExternalInsulinType?
+
+    @Parameter(
         title: LocalizedStringResource("Confirm Before applying"),
         description: LocalizedStringResource("If toggled, you will need to confirm before applying."),
         default: true
@@ -43,6 +72,7 @@ struct BolusIntent: AppIntent {
         When(\.$externalInsulin, .equalTo, true, {
             Summary("Log external insulin bolus \(\.$bolusQuantity) U") {
                 \.$externalInsulin
+                \.$insulinType
                 \.$confirmBeforeApplying
             }
         }, otherwise: {
@@ -65,21 +95,23 @@ struct BolusIntent: AppIntent {
             let amount: Double = bolusQuantity
 
             let bolusFormatted = amount.formatted()
+            let externalType = externalInsulin ? insulinType?.insulinType : nil
             if confirmBeforeApplying {
+                let confirmation = if let externalType {
+                    String(localized: "Are you sure to log \(bolusFormatted) U of \(externalType.brandName) as external insulin?")
+                } else if externalInsulin {
+                    String(localized: "Are you sure to log \(bolusFormatted) U of external insulin?")
+                } else {
+                    String(localized: "Are you sure to bolus \(bolusFormatted) U of insulin?")
+                }
                 try await requestConfirmation(
                     result: .result(
-                        dialog: IntentDialog(
-                            stringLiteral: String(
-                                localized:
-                                externalInsulin ? "Are you sure to log \(bolusFormatted) U of external insulin?" :
-                                    "Are you sure to bolus \(bolusFormatted) U of insulin?"
-                            )
-                        )
+                        dialog: IntentDialog(stringLiteral: confirmation)
                     )
                 )
             }
             if externalInsulin {
-                let finalExternalBolusDisplay = try await BolusIntentRequest().bolusExternal(amount)
+                let finalExternalBolusDisplay = try await BolusIntentRequest().bolusExternal(amount, insulinType: externalType)
                 return .result(
                     dialog: IntentDialog(stringLiteral: finalExternalBolusDisplay)
                 )
