@@ -213,6 +213,22 @@ struct PopupView: View {
     // of the variable's name as the header and the units used as the footer.
     // Inifinity frame on "=" operator aligns the formula to the left and the solution to the right of the row.
 
+    /// Current glucose, marked with where the number comes from: finger prick, smoothed, or neither
+    private var currentBGText: Text {
+        let value = Text(state.currentBG.formatted(for: state.units))
+        let marker: Text
+
+        if state.isCurrentBGManual {
+            marker = Text(Image(systemName: "drop.fill")).foregroundColor(.red)
+        } else if state.isCurrentBGSmoothed {
+            marker = Text(Image(systemName: "sparkles"))
+        } else {
+            return value
+        }
+
+        return marker + Text(verbatim: " ") + value
+    }
+
     /// Card showing insulin required to get current glucose to the target glucose based on insulin sensitivity.
     /// Formula: (Current Glucose - Target Glucose) / ISF = Glucose Correction Dose
     private var glucoseCardContent: some View {
