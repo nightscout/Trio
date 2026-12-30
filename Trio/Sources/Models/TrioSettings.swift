@@ -86,6 +86,7 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var displayPresets: Bool = true
     var confirmBolus: Bool = false
     var enableQuickPickTreatments: Bool = false
+    var enableQuickPickAfrezza: Bool = false
     var useLiveActivity: Bool = false
     var lockScreenView: LockScreenView = .simple
     var smartStackView: LockScreenView = .simple
@@ -394,6 +395,10 @@ extension TrioSettings: Decodable {
         } else if let legacyValue = decodeLegacyBool(from: decoder, legacyKey: "enableQuickBolus") {
             // Migrate the pre-rename "enableQuickBolus" key so existing users keep their opt-in.
             settings.enableQuickPickTreatments = legacyValue
+        }
+
+        if let enableQuickPickAfrezza = try? container.decode(Bool.self, forKey: .enableQuickPickAfrezza) {
+            settings.enableQuickPickAfrezza = enableQuickPickAfrezza
         }
 
         if let useLiveActivity = try? container.decode(Bool.self, forKey: .useLiveActivity) {

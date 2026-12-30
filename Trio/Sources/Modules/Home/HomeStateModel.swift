@@ -33,6 +33,7 @@ extension Home {
         @ObservationIgnored @Injected() var mealTimeReminderService: MealTimeReminderService!
         @ObservationIgnored @Injected() var fileStorage: FileStorage!
         @ObservationIgnored @Injected() var unlockmanager: UnlockManager!
+        @ObservationIgnored @Injected() var pumpHistoryStorage: PumpHistoryStorage!
 
         var cgmStateModel: CGMSettings.StateModel {
             CGMSettings.StateModel.shared
@@ -192,6 +193,7 @@ extension Home {
 
         var showCarbsRequiredBadge: Bool = true
         var enableQuickPickTreatments: Bool = false
+        var enableQuickPickAfrezza: Bool = false
         var quickPickBolusSuggestions: [Decimal] = []
         var quickPickCarbSuggestions: [Decimal] = []
         private(set) var setupPumpEntry: PumpCatalogEntry?
@@ -752,6 +754,7 @@ extension Home {
             thresholdLines = settingsManager.settings.rulerMarks
             showCarbsRequiredBadge = settingsManager.settings.showCarbsRequiredBadge
             enableQuickPickTreatments = settingsManager.settings.enableQuickPickTreatments
+            enableQuickPickAfrezza = settingsManager.settings.enableQuickPickAfrezza
             forecastDisplayType = settingsManager.settings.forecastDisplayType
             isExerciseModeActive = settingsManager.preferences.exerciseMode
             highTTraisesSens = settingsManager.preferences.highTemptargetRaisesSensitivity
@@ -1059,6 +1062,7 @@ extension Home.StateModel:
         bolusDisplayThreshold = settingsManager.settings.bolusDisplayThreshold
         showCarbsRequiredBadge = settingsManager.settings.showCarbsRequiredBadge
         enableQuickPickTreatments = settingsManager.settings.enableQuickPickTreatments
+        enableQuickPickAfrezza = settingsManager.settings.enableQuickPickAfrezza
         forecastDisplayType = settingsManager.settings.forecastDisplayType
         homeStatsPanelRange = settingsManager.settings.homeStatsPanelRange
         // range, face or time-in-range type may have changed

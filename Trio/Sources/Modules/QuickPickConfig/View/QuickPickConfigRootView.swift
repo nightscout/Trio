@@ -1,7 +1,7 @@
 import SwiftUI
 import Swinject
 
-extension QuickPickTreatmentsConfig {
+extension QuickPickConfig {
     struct RootView: BaseView {
         let resolver: Resolver
 
@@ -43,6 +43,32 @@ extension QuickPickTreatmentsConfig {
                         )
                     }
                 )
+
+                SettingInputSection(
+                    decimalValue: $decimalPlaceholder,
+                    booleanValue: $state.enableQuickPickAfrezza,
+                    shouldDisplayHint: $shouldDisplayHint,
+                    selectedVerboseHint: Binding(
+                        get: { selectedVerboseHint },
+                        set: {
+                            selectedVerboseHint = $0.map { AnyView($0) }
+                            hintLabel = String(localized: "Enable Quick-Pick Afrezza")
+                        }
+                    ),
+                    units: state.units,
+                    type: .boolean,
+                    label: String(localized: "Enable Quick-Pick Afrezza"),
+                    miniHint: String(localized: "Long-press the + button on the home screen to log an inhaled Afrezza dose."),
+                    verboseHint: VStack(alignment: .leading, spacing: 10) {
+                        Text("Default: OFF").bold()
+                        Text(
+                            "When enabled, long-pressing the + button on the home screen opens an Afrezza card. If Quick-Pick Treatments is enabled too, swipe left to reach it."
+                        )
+                        Text(
+                            "Tap the cartridges you inhaled, then slide to log them. Trio records them as one external insulin dose, notes which cartridges they were and counts the dose as insulin on board. Your pump does not deliver it."
+                        )
+                    }
+                )
             }
             .listSectionSpacing(sectionSpacing)
             .sheet(isPresented: $shouldDisplayHint) {
@@ -56,7 +82,7 @@ extension QuickPickTreatmentsConfig {
             }
             .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme))
             .onAppear(perform: configureView)
-            .navigationBarTitle("Quick-Pick Treatments")
+            .navigationBarTitle("Quick-Pick")
             .navigationBarTitleDisplayMode(.automatic)
             .settingsHighlightScroll()
         }

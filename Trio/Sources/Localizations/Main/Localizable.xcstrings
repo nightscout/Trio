@@ -12533,6 +12533,9 @@
         }
       }
     },
+    "%@ U" : {
+
+    },
     "%@-%@" : {
       "localizations" : {
         "bg" : {
@@ -16700,6 +16703,9 @@
           }
         }
       }
+    },
+    "%lld picked" : {
+      "comment" : "Accessibility: how many cartridges of this size are picked"
     },
     "%lld readings" : {
       "localizations" : {
@@ -33723,6 +33729,9 @@
         }
       }
     },
+    "About Quick-Pick Afrezza" : {
+      "comment" : "Info sheet title for the quick-pick Afrezza card"
+    },
     "About Quick-Pick Treatments" : {
       "comment" : "Info sheet title for quick-pick treatments feature",
       "localizations" : {
@@ -43214,6 +43223,9 @@
         }
       }
     },
+    "Adds one cartridge" : {
+      "comment" : "Accessibility: Afrezza cartridge button"
+    },
     "Adds Phone Battery" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -45861,6 +45873,9 @@
           }
         }
       }
+    },
+    "Afrezza Not Logged" : {
+      "comment" : "Alert title when a quick-pick Afrezza dose was not logged"
     },
     "After completing onboarding, a red banner will appear on Trio's main screen to guide you to the iOS Settings app, where you can enable notifications." : {
       "localizations" : {
@@ -104948,6 +104963,9 @@
         }
       }
     },
+    "Counts as insulin on board" : {
+
+    },
     "CR" : {
       "comment" : "Option for Carb Ratio",
       "localizations" : {
@@ -141697,6 +141715,9 @@
         }
       }
     },
+    "Enable Quick-Pick Afrezza" : {
+
+    },
     "Enable Quick-Pick Treatments" : {
       "comment" : "Label for the hint displayed in the settings.",
       "localizations" : {
@@ -156868,6 +156889,9 @@
           }
         }
       }
+    },
+    "Face ID or Touch ID did not succeed. The Afrezza dose was not logged." : {
+      "comment" : "Alert body when biometric auth fails for a quick-pick Afrezza dose"
     },
     "Face ID or Touch ID did not succeed. The bolus was not enacted." : {
       "comment" : "Alert body when biometric auth fails for a quick-pick bolus",
@@ -214281,6 +214305,9 @@
         }
       }
     },
+    "Log Afrezza, %@" : {
+      "comment" : "Accessibility: quick-pick confirm"
+    },
     "Log carbs" : {
       "comment" : "Accessibility: quick-pick confirm",
       "localizations" : {
@@ -216634,6 +216661,9 @@
           }
         }
       }
+    },
+    "Long-press the + button on the home screen to log an inhaled Afrezza dose." : {
+
     },
     "Loop" : {
       "localizations" : {
@@ -285463,6 +285493,18 @@
         }
       }
     },
+    "Quick-Pick" : {
+      "comment" : "Title of the Quick-Pick settings page, which holds the Treatments and Afrezza switches"
+    },
+    "Quick-Pick Afrezza" : {
+      "comment" : "Title of the quick-pick sheet on its Afrezza card"
+    },
+    "Quick-Pick Afrezza logs a dose you inhaled yourself. Your pump does not deliver it.\n\nTap once for each cartridge you inhaled. For two cartridges of the same size, tap it twice. Tap the minus button to take one back. Then slide to confirm.\n\nTrio logs the whole dose as one entry at the current time. A larger dose peaks later and works for longer, so two 4 U cartridges are logged as one 8 U dose, noted 2 x 4 U.\n\nUnits on Afrezza cartridges are not the same as units from your pump. The card shows how much Trio counts as insulin on board.\n\nFor a dose you took earlier, use External Insulin in the Treatments View. To correct a mistake, delete the entry in History.\n\nThis is not medical advice. Ask your care team about your Afrezza dose." : {
+      "comment" : "Info sheet body explaining the quick-pick Afrezza card"
+    },
+    "Quick-pick card" : {
+      "comment" : "Accessibility: control that switches between quick-pick cards"
+    },
     "Quick-Pick Treatments" : {
       "comment" : "Title of the quick-pick treatments sheet",
       "localizations" : {
@@ -291613,6 +291655,9 @@
           }
         }
       }
+    },
+    "Remove one %@ units cartridge" : {
+      "comment" : "Accessibility: Afrezza card, takes back one picked cartridge"
     },
     "Remove one serving" : {
       "comment" : "A label for a button that removes one serving of a selected meal from a new meal.",
@@ -320713,6 +320758,9 @@
         }
       }
     },
+    "Slide to Log %@ Afrezza" : {
+      "comment" : "Slide to confirm label for an inhaled Afrezza dose"
+    },
     "Slide to Log and Enact" : {
       "comment" : "Slide to confirm label when both a bolus and carbs are picked",
       "localizations" : {
@@ -338701,6 +338749,9 @@
         }
       }
     },
+    "Tap once for each cartridge you inhaled. Trio only logs them, at the current time. Your pump does not deliver them." : {
+      "comment" : "Subtitle of the Afrezza quick-pick card"
+    },
     "Tap the button below to open your Nightscout instance in your iPhone's default browser." : {
       "localizations" : {
         "bg" : {
@@ -338830,6 +338881,9 @@
           }
         }
       }
+    },
+    "Tap the cartridges you inhaled, then slide to log them. Trio records them as one external insulin dose, notes which cartridges they were and counts the dose as insulin on board. Your pump does not deliver it." : {
+
     },
     "Tap to add a fingerstick reading." : {
       "localizations" : {
@@ -343191,6 +343245,9 @@
         }
       }
     },
+    "The Afrezza dose could not be saved. Please try again." : {
+      "comment" : "Alert body when a quick-pick Afrezza dose fails to save"
+    },
     "The app Garmin Connect must be installed to use for Trio.\n Go to App Store to download it" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -345692,6 +345749,9 @@
           }
         }
       }
+    },
+    "The dose is above your limit for external insulin and was not logged." : {
+      "comment" : "Alert body when a quick-pick Afrezza dose is over the external insulin cap"
     },
     "The Duration of Insulin Action (DIA) defines how long your insulin continues to lower glucose readings after a dose." : {
       "localizations" : {
@@ -403584,6 +403644,9 @@
           }
         }
       }
+    },
+    "When enabled, long-pressing the + button on the home screen opens an Afrezza card. If Quick-Pick Treatments is enabled too, swipe left to reach it." : {
+
     },
     "When enabled, Super Micro Boluses (SMBs) will always be allowed if dosing calculations determine insulin is needed via the SMB delivery method, except when a high Temp Target is set." : {
       "localizations" : {

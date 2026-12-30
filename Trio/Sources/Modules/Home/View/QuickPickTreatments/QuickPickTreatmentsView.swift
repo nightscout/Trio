@@ -1,20 +1,35 @@
 import SlideButton
 import SwiftUI
 
+/// The sheet behind the long press on the + button: a gallery of quick-pick cards the user swipes between.
+/// The slide button sits below the gallery and always acts on the visible card only.
 struct QuickPickTreatmentsView: View {
+    let cards: [Home.QuickPickCard]
     let bolusSuggestions: [Decimal]
     let carbSuggestions: [Decimal]
+    let maxExternalInsulin: Decimal
     let onEnact: (_ bolusAmount: Decimal?, _ carbAmount: Decimal?) async -> Home.QuickPickTreatmentOutcome
+    let onLogAfrezza: (_ picks: AfrezzaCartridgePicks) async -> Home.QuickPickAfrezzaOutcome
     @Binding var isPresented: Bool
 
+    @State private var scrolledCard: Home.QuickPickCard?
     @State private var selectedBolusAmount: Decimal?
     @State private var selectedCarbAmount: Decimal?
+    @State private var afrezzaPicks = AfrezzaCartridgePicks()
     @State private var showInfo = false
     @State private var isEnacting = false
     @State private var enactAlert: EnactAlert?
-    @State private var sheetHeight: CGFloat = 320
+    @State private var cardsHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
 
     private static let navigationBarAllowance: CGFloat = 70
+
+    static var noHistoryMessage: String {
+        String(
+            localized: "Quick-Pick Treatments learns from your manual boluses and carb entries over time. Once you've logged a few, it will suggest amounts based on what you typically enter at this time of day.",
+            comment: "Alert body explaining that quick-pick treatments history is empty"
+        )
+    }
 
     private struct EnactAlert: Identifiable {
         let id = UUID()
@@ -26,64 +41,45 @@ struct QuickPickTreatmentsView: View {
     }
 
     var body: some View {
-        let titleText = String(localized: "Quick-Pick Treatments", comment: "Title of the quick-pick treatments sheet")
         NavigationStack {
             ZStack {
-                VStack(alignment: .leading) {
-                    if !displayedCarbSuggestions.isEmpty {
-                        pillRow(
-                            amounts: displayedCarbSuggestions,
-                            selected: selectedCarbAmount,
-                            accentColor: Color.orange,
-                            format: .number.precision(.fractionLength(0)),
-                            unit: carbUnitLabel,
-                            unitSpoken: String(localized: "grams", comment: "Accessibility: carb unit spoken"),
-                            select: toggleCarbSelection
-                        )
-                        .padding(.top)
+                VStack(spacing: 0) {
+                    // at the largest text sizes the cards are taller than the screen; only they scroll,
+                    // so the slide button always stays in reach
+                    ScrollView(.vertical) {
+                        gallery
+                            .frame(maxWidth: .infinity)
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { cardsHeight = $0 }
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDisabled(isEnacting)
+                    .frame(maxHeight: cardsHeight > 0 ? cardsHeight : nil)
 
-                    if !displayedBolusSuggestions.isEmpty {
-                        pillRow(
-                            amounts: displayedBolusSuggestions,
-                            selected: selectedBolusAmount,
-                            accentColor: Color.accentColor,
-                            format: .insulin,
-                            unit: bolusUnitLabel,
-                            unitSpoken: String(localized: "units", comment: "Accessibility: insulin unit spoken"),
-                            select: toggleBolusSelection
-                        )
-                        .padding(.top, displayedCarbSuggestions.isEmpty ? 0 : 12)
+                    VStack(spacing: 0) {
+                        if cards.count > 1 {
+                            pageIndicator
+                        }
+
+                        slideToConfirmButton
+                            .padding(.horizontal)
                     }
-
-                    Text(
-                        "Your most-used amounts at similar times on similar days. Tap a bolus, a carb amount, or both.",
-                        comment: "Subtitle of the quick-pick treatments pill rows"
-                    )
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .padding()
-
-                    slideToConfirmButton
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footerHeight = $0 }
                 }
-                .padding(.horizontal)
                 .frame(maxWidth: .infinity)
-                .fixedSize(horizontal: false, vertical: true)
                 .blur(radius: isEnacting ? 5 : 0)
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) {
-                    sheetHeight = $0 + Self.navigationBarAllowance
-                }
 
                 if isEnacting {
                     CustomProgressView(text: progressText.displayName)
                 }
             }
-            .navigationTitle(titleText)
+            // a pick must never survive on a card the user can no longer see
+            .onChange(of: currentCard) { clearSelection() }
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(titleText)
+                    Text(title)
                         .font(.title3.bold())
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -96,7 +92,7 @@ struct QuickPickTreatmentsView: View {
                 }
             }
             .sheet(isPresented: $showInfo) {
-                QuickPickTreatmentsInfoView(isPresented: $showInfo)
+                QuickPickTreatmentsInfoView(card: currentCard, isPresented: $showInfo)
             }
             .alert(
                 enactAlert?.title ?? "",
@@ -120,6 +116,146 @@ struct QuickPickTreatmentsView: View {
         .interactiveDismissDisabled(isEnacting || enactAlert != nil)
     }
 
+    // MARK: - Gallery
+
+    private var sheetHeight: CGFloat {
+        guard cardsHeight > 0, footerHeight > 0 else { return 320 }
+        return cardsHeight + footerHeight + Self.navigationBarAllowance
+    }
+
+    private var currentCard: Home.QuickPickCard { scrolledCard ?? cards.first ?? .treatments }
+
+    private var title: String {
+        switch currentCard {
+        case .treatments:
+            return String(localized: "Quick-Pick Treatments", comment: "Title of the quick-pick treatments sheet")
+        case .afrezza:
+            return String(localized: "Quick-Pick Afrezza", comment: "Title of the quick-pick sheet on its Afrezza card")
+        }
+    }
+
+    @ViewBuilder private var gallery: some View {
+        if cards.count > 1 {
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(cards, id: \.self) { card in
+                        cardContent(card)
+                            .containerRelativeFrame(.horizontal, alignment: .topLeading)
+                            .accessibilityHidden(card != currentCard)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $scrolledCard)
+            .scrollIndicators(.hidden)
+            .scrollDisabled(isEnacting)
+        } else {
+            cardContent(currentCard)
+        }
+    }
+
+    @ViewBuilder private func cardContent(_ card: Home.QuickPickCard) -> some View {
+        switch card {
+        case .treatments:
+            treatmentsCard
+                .padding(.horizontal)
+        case .afrezza:
+            QuickPickAfrezzaCard(
+                picks: $afrezzaPicks,
+                maxExternalInsulin: maxExternalInsulin
+            )
+            .padding(.horizontal)
+        }
+    }
+
+    private var pageIndicator: some View {
+        HStack(spacing: 8) {
+            ForEach(cards, id: \.self) { card in
+                // the current card differs in shape too, because the sheet's glass evens out the colors
+                Capsule()
+                    .fill(card == currentCard ? Color.primary : Color.secondary.opacity(0.4))
+                    .frame(width: card == currentCard ? 20 : 7, height: 7)
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        // the swipe is invisible to VoiceOver; expose the cards as an adjustable control
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Quick-pick card", comment: "Accessibility: control that switches between quick-pick cards"))
+        .accessibilityValue(Text(title))
+        .accessibilityAdjustableAction { direction in
+            guard !isEnacting, let index = cards.firstIndex(of: currentCard) else { return }
+            let target = direction == .increment ? index + 1 : index - 1
+            guard cards.indices.contains(target) else { return }
+            withAnimation { scrolledCard = cards[target] }
+        }
+    }
+
+    private var treatmentsCard: some View {
+        VStack(alignment: .leading) {
+            if displayedCarbSuggestions.isEmpty, displayedBolusSuggestions.isEmpty {
+                Text(Self.noHistoryMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding()
+            } else {
+                if !displayedCarbSuggestions.isEmpty {
+                    pillRow(
+                        amounts: displayedCarbSuggestions,
+                        selected: selectedCarbAmount,
+                        accentColor: Color.orange,
+                        format: .number.precision(.fractionLength(0)),
+                        unit: carbUnitLabel,
+                        unitSpoken: String(localized: "grams", comment: "Accessibility: carb unit spoken"),
+                        select: toggleCarbSelection
+                    )
+                    .padding(.top)
+                }
+
+                if !displayedBolusSuggestions.isEmpty {
+                    pillRow(
+                        amounts: displayedBolusSuggestions,
+                        selected: selectedBolusAmount,
+                        accentColor: Color.accentColor,
+                        format: .insulin,
+                        unit: bolusUnitLabel,
+                        unitSpoken: String(localized: "units", comment: "Accessibility: insulin unit spoken"),
+                        select: toggleBolusSelection
+                    )
+                    .padding(.top, displayedCarbSuggestions.isEmpty ? 0 : 12)
+                }
+
+                Text(
+                    "Your most-used amounts at similar times on similar days. Tap a bolus, a carb amount, or both.",
+                    comment: "Subtitle of the quick-pick treatments pill rows"
+                )
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .padding()
+            }
+        }
+    }
+
+    private func clearSelection() {
+        selectedBolusAmount = nil
+        selectedCarbAmount = nil
+        afrezzaPicks = AfrezzaCartridgePicks()
+    }
+
+    private var hasSelection: Bool {
+        switch currentCard {
+        case .treatments:
+            return selectedBolusAmount != nil || selectedCarbAmount != nil
+        case .afrezza:
+            return !afrezzaPicks.isEmpty &&
+                !Home.StateModel.exceedsMaxExternal(afrezzaDose: afrezzaPicks.labelledTotal, maxExternal: maxExternalInsulin)
+        }
+    }
+
+    // MARK: - Confirm
+
     private var slideToConfirmButton: some View {
         SlideButton(
             styling: .init(indicatorSystemName: "chevron.right.2", textAlignment: .globalCenter),
@@ -130,7 +266,11 @@ struct QuickPickTreatmentsView: View {
                     .minimumScaleFactor(0.5)
             }
         )
-        .disabled(selectedBolusAmount == nil && selectedCarbAmount == nil)
+        // a new card gets a new button, so a slide never carries over between cards
+        .id(currentCard)
+        // the button has a fixed height; larger text would cut the dose or the insulin off its label
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .disabled(!hasSelection)
         .padding(.horizontal)
         // the slide gesture is invisible to VoiceOver; expose an equivalent activatable action
         .accessibilityElement(children: .ignore)
@@ -143,6 +283,15 @@ struct QuickPickTreatmentsView: View {
     /// Action-oriented label for VoiceOver — the visual "Slide to…" wording implies a gesture
     /// screen-reader users cannot perform; they activate this with a double tap instead.
     private var slideToConfirmAccessibilityLabel: String {
+        guard currentCard == .treatments else {
+            guard !afrezzaPicks.isEmpty else {
+                return String(localized: "Confirm", comment: "Accessibility: quick-pick confirm")
+            }
+            return String(
+                localized: "Log Afrezza, \(afrezzaPicks.breakdown)",
+                comment: "Accessibility: quick-pick confirm"
+            )
+        }
         switch (selectedBolusAmount != nil, selectedCarbAmount != nil) {
         case (true, true):
             return String(localized: "Log carbs and enact bolus", comment: "Accessibility: quick-pick confirm")
@@ -180,6 +329,15 @@ struct QuickPickTreatmentsView: View {
     }
 
     private var slideToConfirmLabel: String {
+        guard currentCard == .treatments else {
+            guard !afrezzaPicks.isEmpty else {
+                return String(localized: "Slide to Log", comment: "Slide to confirm label when only carbs are picked")
+            }
+            return String(
+                localized: "Slide to Log \(afrezzaPicks.breakdown) Afrezza",
+                comment: "Slide to confirm label for an inhaled Afrezza dose"
+            )
+        }
         switch (selectedBolusAmount != nil, selectedCarbAmount != nil) {
         case (true, true):
             return String(
@@ -198,6 +356,7 @@ struct QuickPickTreatmentsView: View {
     /// Matches `TreatmentsRootView.progressText`, so the same "Updating IOB/COB" wording is used while a
     /// Quick-Pick Treatment is being enacted.
     private var progressText: ProgressText {
+        guard currentCard == .treatments else { return .updatingIOB }
         switch (selectedBolusAmount != nil, selectedCarbAmount != nil) {
         case (true, true):
             return .updatingIOBandCOB
@@ -211,12 +370,51 @@ struct QuickPickTreatmentsView: View {
     }
 
     private func enact() async {
-        guard selectedBolusAmount != nil || selectedCarbAmount != nil, !isEnacting else { return }
+        guard hasSelection, !isEnacting else { return }
         isEnacting = true
-        let outcome = await onEnact(selectedBolusAmount, selectedCarbAmount)
-        await MainActor.run {
-            handle(outcome)
+        switch currentCard {
+        case .treatments:
+            let outcome = await onEnact(selectedBolusAmount, selectedCarbAmount)
+            await MainActor.run {
+                handle(outcome)
+            }
+        case .afrezza:
+            let outcome = await onLogAfrezza(afrezzaPicks)
+            await MainActor.run {
+                handle(outcome)
+            }
         }
+    }
+
+    private func handle(_ outcome: Home.QuickPickAfrezzaOutcome) {
+        isEnacting = false
+
+        let message: String
+        switch outcome {
+        case .logged:
+            isPresented = false
+            return
+        case .notAuthenticated:
+            message = String(
+                localized: "Face ID or Touch ID did not succeed. The Afrezza dose was not logged.",
+                comment: "Alert body when biometric auth fails for a quick-pick Afrezza dose"
+            )
+        case .notSaved:
+            message = String(
+                localized: "The Afrezza dose could not be saved. Please try again.",
+                comment: "Alert body when a quick-pick Afrezza dose fails to save"
+            )
+        case .rejected:
+            message = String(
+                localized: "The dose is above your limit for external insulin and was not logged.",
+                comment: "Alert body when a quick-pick Afrezza dose is over the external insulin cap"
+            )
+        }
+        enactAlert = EnactAlert(
+            title: String(localized: "Afrezza Not Logged", comment: "Alert title when a quick-pick Afrezza dose was not logged"),
+            message: message,
+            dismissesSheet: false
+        )
     }
 
     private func handle(_ outcome: Home.QuickPickTreatmentOutcome) {
@@ -321,13 +519,12 @@ struct QuickPickTreatmentsView: View {
             if isCompact { Spacer() }
 
             ForEach(amounts, id: \.self) { amount in
-                amountPill(
-                    amount: amount,
-                    isSelected: selected == amount,
-                    accentColor: accentColor,
-                    format: format,
+                QuickPickPill(
+                    amount: amount.formatted(format),
                     unit: unit,
                     unitSpoken: unitSpoken,
+                    isSelected: selected == amount,
+                    accentColor: accentColor,
                     action: { select(amount) }
                 )
                 .frame(maxWidth: isCompact ? 160 : .infinity)
@@ -336,46 +533,5 @@ struct QuickPickTreatmentsView: View {
             if isCompact { Spacer() }
         }
         .padding(.horizontal)
-    }
-
-    private func amountPill(
-        amount: Decimal,
-        isSelected: Bool,
-        accentColor: Color,
-        format: Decimal.FormatStyle,
-        unit: String,
-        unitSpoken: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        let formatted = amount.formatted(format)
-
-        return Button(action: action) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(formatted)
-                    .font(.title2.bold())
-                Text(unit)
-                    .font(.title2)
-                    .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .padding(.vertical, 12)
-            .padding(.horizontal, 24)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(isSelected ? accentColor : Color(.secondarySystemFill))
-            .foregroundStyle(isSelected ? .white : .primary)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(accentColor, lineWidth: 2.5)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.15), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(formatted) \(unitSpoken)"))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

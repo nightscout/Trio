@@ -17,6 +17,20 @@ enum Home {
         /// the failure was at authentication, before the pump was ever asked to enact anything.
         var bolusFailureMessage: String?
     }
+
+    /// A page of the quick-pick gallery
+    enum QuickPickCard: Hashable {
+        case treatments
+        case afrezza
+    }
+
+    enum QuickPickAfrezzaOutcome {
+        case logged
+        case notAuthenticated
+        case notSaved
+        /// Nothing picked, or over the external insulin cap
+        case rejected
+    }
 }
 
 protocol HomeProvider: Provider {
