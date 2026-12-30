@@ -7,11 +7,11 @@
 set -e
 cd "$CI_PRIMARY_REPOSITORY_PATH"
 
-# With automatic updates on (workflow environment variable LOOP_AUTO_UPDATE = 1), every build first brings in what is
+# With automatic updates on (workflow environment variable AUTO_UPDATE = 1), every build first brings in what is
 # new in nightscout/Trio's branch of the same name, so nobody has to sync their fork. This changes only the copy being
 # built, never the fork. If the update can't be added, the build stops: the fork may be much older than the Trio people
 # are running, and they would go back to old code.
-if [ "$LOOP_AUTO_UPDATE" = 1 ] && [ -z "$LOOP_UPDATED" ]; then
+if [ "$AUTO_UPDATE" = 1 ] && [ -z "$AUTO_UPDATED" ]; then
     if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
         # Not the submodules: some of their old commits no longer exist, and git would report that as a failure.
         git fetch --unshallow --no-recurse-submodules origin
@@ -28,7 +28,7 @@ if [ "$LOOP_AUTO_UPDATE" = 1 ] && [ -z "$LOOP_UPDATED" ]; then
     # TestFlight's "What to Test" names the commit that was built, not the fork's (ci_post_xcodebuild.sh)
     git rev-parse FETCH_HEAD > .git/auto-update-commit
     # The update may have changed this script, so continue with the new one.
-    export LOOP_UPDATED=1
+    export AUTO_UPDATED=1
     exec sh ci_scripts/ci_post_clone.sh
 fi
 
