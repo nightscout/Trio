@@ -16,6 +16,7 @@ struct ComputedPumpHistoryEvent: Codable, Equatable, Identifiable {
     let isSMB: Bool?
     let isExternal: Bool?
     let insulin: Decimal?
+    let insulinModel: InsulinModelSnapshot?
     let isTempBolus: Bool
     let omitFromTempHistory: Bool
 
@@ -43,6 +44,7 @@ struct ComputedPumpHistoryEvent: Codable, Equatable, Identifiable {
         isSMB: Bool?,
         isExternal: Bool?,
         insulin: Decimal?,
+        insulinModel: InsulinModelSnapshot?,
         isTempBolus: Bool = false,
         omitFromTempHistory: Bool = false
     ) {
@@ -61,6 +63,7 @@ struct ComputedPumpHistoryEvent: Codable, Equatable, Identifiable {
         self.isSMB = isSMB
         self.isExternal = isExternal
         self.insulin = insulin
+        self.insulinModel = insulinModel
         self.isTempBolus = isTempBolus
         self.omitFromTempHistory = omitFromTempHistory
 
@@ -89,6 +92,7 @@ extension ComputedPumpHistoryEvent {
         case started_at
         case date
         case insulin
+        case insulinModel
         case isTempBolus
         case omitFromTempHistory
     }

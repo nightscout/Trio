@@ -77,20 +77,7 @@ final class BaseSettingsManager: SettingsManager, Injectable {
 
     func updateInsulinCurve(_ insulinType: InsulinType?) {
         var prefs = preferences
-
-        switch insulinType {
-        case .apidra,
-             .humalog,
-             .novolog:
-            prefs.curve = .rapidActing
-
-        case .fiasp,
-             .lyumjev:
-            prefs.curve = .ultraRapid
-        default:
-            prefs.curve = .rapidActing
-        }
-
+        prefs.curve = insulinType?.insulinCurve ?? .rapidActing
         preferences = prefs
         savePreferences()
     }

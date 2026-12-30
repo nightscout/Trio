@@ -32,6 +32,10 @@ extension EventType {
     }
 }
 
+extension InsulinModelSnapshot {
+    var insulinType: InsulinType? { typeIdentifier.flatMap(InsulinType.init(identifier:)) }
+}
+
 extension InsulinType {
     /// Stable string identity for persistence; raw Int values must not be stored.
     var identifier: String {
@@ -42,6 +46,33 @@ extension InsulinType {
         case .fiasp: return "fiasp"
         case .lyumjev: return "lyumjev"
         case .afrezza: return "afrezza"
+        }
+    }
+
+    /// Subcutaneous insulin model of this type; nil where none applies (afrezza is inhaled).
+    var insulinCurve: InsulinCurve? {
+        switch self {
+        case .apidra,
+             .humalog,
+             .novolog:
+            return .rapidActing
+        case .fiasp,
+             .lyumjev:
+            return .ultraRapid
+        case .afrezza:
+            return nil
+        }
+    }
+
+    /// Value Loop writes under its insulin type metadata key; LoopKit keeps it internal.
+    var healthKitRepresentation: String {
+        switch self {
+        case .novolog: return "Novolog"
+        case .humalog: return "Humalog"
+        case .apidra: return "Apidra"
+        case .fiasp: return "Fiasp"
+        case .lyumjev: return "Lyumjev"
+        case .afrezza: return "Afrezza"
         }
     }
 

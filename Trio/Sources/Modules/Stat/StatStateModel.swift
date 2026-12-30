@@ -38,13 +38,10 @@ extension Stat {
         var hourlyBolusStats: [BolusStats] = []
         var dailyBolusStats: [BolusStats] = []
         var bolusAveragesCache: [Date: (manual: Double, smb: Double, external: Double)] = [:]
-        var bolusTotalsCache: [(Date, total: Double)] = []
 
         // Cache for Glucose Daily Stats
         var dailyGlucosePercentileStats: [GlucoseDailyPercentileStats] = []
-        var glucosePercentileCache: [Date: GlucoseDailyPercentileStats] = [:]
         var dailyGlucoseDistributionStats: [GlucoseDailyDistributionStats] = []
-        var glucoseDistributionCache: [Date: GlucoseDailyDistributionStats] = [:]
         var glucoseReadings: [GlucoseStored] = []
 
         // Selected Duration for Glucose Stats

@@ -38,7 +38,7 @@ final class BolusIntentRequest: BaseIntentsRequest {
             )
         } else {
             bolusQuantity = apsManager.roundBolus(amount: Decimal(bolusAmount))
-            await pumpHistoryStorage.storeExternalInsulinEvent(amount: bolusQuantity, timestamp: Date())
+            await pumpHistoryStorage.storeExternalInsulinEvent(amount: bolusQuantity, timestamp: Date(), insulinType: nil)
             // perform determine basal sync
             try await apsManager.determineBasalSync()
 

@@ -17,38 +17,25 @@ struct BolusStatsView: View {
     @State private var scrollPosition = Date()
     /// The currently selected date in the chart.
     @State private var selectedDate: Date?
-    /// The calculated bolus insulin averages for the visible range.
-    @State private var currentAverages: (manual: Double, smb: Double, external: Double) = (0, 0, 0)
-    /// The calculated total bolus insulin for the visible range.
-    @State private var currentTotal: Double = 0
-    /// Timer to throttle updates when scrolling.
-    @State private var updateTimer = Stat.UpdateTimer()
     /// The actual chart plot's width in pixel
     @State private var chartWidth: CGFloat = 0
 
-    /// Computes the visible date range based on the current scroll position.
-    private var visibleDateRange: (start: Date, end: Date) {
-        StatChartUtils.visibleDateRange(from: scrollPosition, for: selectedInterval)
+    private var window: Range<Date> {
+        selectedInterval.window(at: scrollPosition)
     }
 
-    /// Retrieves the bolus statistic for a given date.
-    /// - Parameter date: The date for which to retrieve bolus data.
-    /// - Returns: The `BolusStats` object if available, otherwise `nil`.
-    private func getBolusForDate(_ date: Date) -> BolusStats? {
-        bolusStats.first { stat in
-            StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval)
-        }
+    private var selectedBucket: Range<Date>? {
+        selectedDate.map { selectedInterval.bucket(containing: $0) }
     }
 
-    /// Updates the bolus insulin averages based on the visible date range.
-    private func updateCalculatedValues() {
-        currentAverages = state.getCachedBolusAverages(for: visibleDateRange)
-        currentTotal = state.getCachedBolusTotals(for: visibleDateRange)
+    private var selectedBolus: BolusStats? {
+        selectedBucket.flatMap { bucket in bolusStats.first { bucket.contains($0.date) } }
     }
 
     /// A view displaying the statistics summary including bolus insulin averages.
     private var statsView: some View {
-        HStack {
+        let averages = state.getCachedBolusAverages(for: window)
+        return HStack {
             Grid(alignment: .leading) {
                 GridRow {
                     if selectedInterval != .day {
@@ -56,7 +43,7 @@ struct BolusStatsView: View {
                     } else {
                         Text("Manual:")
                     }
-                    Text(currentAverages.manual.formatted(.number.precision(.fractionLength(1))))
+                    Text(averages.manual.formatted(.number.precision(.fractionLength(1))))
                         + Text("\u{00A0}") + Text("U")
                 }
                 GridRow {
@@ -65,7 +52,7 @@ struct BolusStatsView: View {
                     } else {
                         Text("SMB:")
                     }
-                    Text(currentAverages.smb.formatted(.number.precision(.fractionLength(1))))
+                    Text(averages.smb.formatted(.number.precision(.fractionLength(1))))
                         + Text("\u{00A0}") + Text("U")
                 }
                 GridRow {
@@ -74,14 +61,18 @@ struct BolusStatsView: View {
                     } else {
                         Text("External:")
                     }
-                    Text(currentAverages.external.formatted(.number.precision(.fractionLength(1))))
+                    Text(averages.external.formatted(.number.precision(.fractionLength(1))))
                         + Text("\u{00A0}") + Text("U")
                 }
                 Divider()
                 GridRow {
-                    Text("Total:")
+                    if selectedInterval != .day {
+                        Text("ø") + Text("\u{00A0}") + Text("Total:")
+                    } else {
+                        Text("Total:")
+                    }
                     Text(
-                        currentTotal.formatted(.number.precision(.fractionLength(1)))
+                        (averages.manual + averages.smb + averages.external).formatted(.number.precision(.fractionLength(1)))
                     )
                         + Text("\u{00A0}") + Text("U")
                 }
@@ -91,12 +82,9 @@ struct BolusStatsView: View {
 
             Spacer()
 
-            Text(
-                StatChartUtils
-                    .formatVisibleDateRange(from: visibleDateRange.start, to: visibleDateRange.end, for: selectedInterval)
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            Text(selectedInterval.label(for: window))
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -120,89 +108,46 @@ struct BolusStatsView: View {
                     )
             }
         }
-        .onAppear {
-            scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
-            // Delay the initial update to ensure scroll position has been processed
-            DispatchQueue.main.async {
-                updateCalculatedValues()
-            }
-        }
-        .onChange(of: scrollPosition) {
-            updateTimer.scheduleUpdate {
-                updateCalculatedValues()
-            }
-        }
-        .onChange(of: selectedInterval) {
-            Task {
-                scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
-                // Use async dispatch to ensure scroll position is updated before calculating values
-                await MainActor.run {
-                    updateCalculatedValues()
-                }
-            }
+        .onChange(of: selectedInterval, initial: true) {
+            scrollPosition = selectedInterval.latestWindow().lowerBound
         }
     }
 
     /// A view displaying the bar chart for bolus insulin statistics.
     private var chartsView: some View {
         Chart {
+            let unit = selectedInterval.unit
             ForEach(bolusStats) { stat in
+                let opacity = StatChartUtils.opacity(for: stat.date, selected: selectedBucket)
                 // Total Bolus Bar
                 BarMark(
-                    x: .value("Date", stat.date, unit: selectedInterval == .day ? .hour : .day),
+                    x: .value("Date", stat.date, unit: unit),
                     y: .value("Amount", stat.manualBolus)
                 )
                 .foregroundStyle(by: .value("Type", "Manual"))
                 .position(by: .value("Type", "Boluses"))
-                .opacity(
-                    selectedDate.map { date in
-                        StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval) ? 1 : 0.3
-                    } ?? 1
-                )
+                .opacity(opacity)
 
                 // Carb Bolus Bar
                 BarMark(
-                    x: .value("Date", stat.date, unit: selectedInterval == .day ? .hour : .day),
+                    x: .value("Date", stat.date, unit: unit),
                     y: .value("Amount", stat.smb)
                 )
                 .foregroundStyle(by: .value("Type", "SMB"))
                 .position(by: .value("Type", "Boluses"))
-                .opacity(
-                    selectedDate.map { date in
-                        StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval) ? 1 : 0.3
-                    } ?? 1
-                )
+                .opacity(opacity)
                 // Correction Bolus Bar
                 BarMark(
-                    x: .value("Date", stat.date, unit: selectedInterval == .day ? .hour : .day),
+                    x: .value("Date", stat.date, unit: unit),
                     y: .value("Amount", stat.external)
                 )
                 .foregroundStyle(by: .value("Type", "External"))
                 .position(by: .value("Type", "Boluses"))
-                .opacity(
-                    selectedDate.map { date in
-                        StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval) ? 1 : 0.3
-                    } ?? 1
-                )
-            }
-
-            // Dummy PointMark to force SwiftCharts to render a visible domain of 00:00-23:59
-            // i.e. single day from midnight to midnight
-            if selectedInterval == .day {
-                let calendar = Calendar.current
-                let midnight = calendar.startOfDay(for: Date())
-                let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight)!
-
-                PointMark(
-                    x: .value("Time", nextMidnight),
-                    y: .value("Dummy", 0)
-                )
-                .opacity(0) // ensures dummy ChartContent is hidden
+                .opacity(opacity)
             }
 
             // Selection popover outside of the ForEach loop!
-            if let selectedDate, let selectedBolus = getBolusForDate(selectedDate)
-            {
+            if let selectedDate, let selectedBolus {
                 RuleMark(
                     x: .value("Selected Date", selectedDate)
                 )
@@ -217,7 +162,7 @@ struct BolusStatsView: View {
                         selectedDate: selectedDate,
                         bolus: selectedBolus,
                         selectedInterval: selectedInterval,
-                        domain: visibleDateRange,
+                        window: window,
                         chartWidth: chartWidth
                     )
                 }
@@ -254,24 +199,8 @@ struct BolusStatsView: View {
                 }
             }
         }
-        .chartXAxis {
-            StatChartUtils.dateAxisMarks(for: selectedInterval)
-        }
+        .statsScrolling(selectedInterval, position: $scrollPosition, from: bolusStats.first?.date)
         .chartXSelection(value: $selectedDate.animation(.easeInOut))
-        .chartScrollableAxes(.horizontal)
-        .chartScrollPosition(x: $scrollPosition)
-        .chartScrollTargetBehavior(
-            .valueAligned(
-                matching:
-                selectedInterval == .day ?
-                    DateComponents(minute: 0) : // Align to next hour for Day view
-                    DateComponents(hour: 0), // Align to start of day for other views
-                majorAlignment: .matching(
-                    StatChartUtils.alignmentComponents(for: selectedInterval)
-                )
-            )
-        )
-        .chartXVisibleDomain(length: StatChartUtils.visibleDomainLength(for: selectedInterval))
         .frame(height: 280)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Bolus insulin bar chart"))
@@ -282,7 +211,7 @@ private struct BolusSelectionPopover: View {
     let selectedDate: Date
     let bolus: BolusStats
     let selectedInterval: Stat.StateModel.StatsTimeInterval
-    let domain: (start: Date, end: Date)
+    let window: Range<Date>
     let chartWidth: CGFloat
 
     @State private var popoverSize: CGSize = .zero
@@ -298,17 +227,17 @@ private struct BolusSelectionPopover: View {
     }
 
     private func xOffset() -> CGFloat {
-        // If the selected date is outside the visible domain, hide the popover
-        guard selectedDate >= domain.start && selectedDate <= domain.end else { return 0 }
+        // If the selected date is outside the visible window, hide the popover
+        guard window.contains(selectedDate) else { return 0 }
 
-        let domainDuration = domain.end.timeIntervalSince(domain.start)
+        let domainDuration = window.upperBound.timeIntervalSince(window.lowerBound)
         guard domainDuration > 0, chartWidth > 0 else { return 0 }
 
         let popoverWidth = popoverSize.width
         let padding: CGFloat = 10 // Padding from screen edges
 
         // Convert dates to pixel'd x-position
-        let dateFraction = selectedDate.timeIntervalSince(domain.start) / domainDuration
+        let dateFraction = selectedDate.timeIntervalSince(window.lowerBound) / domainDuration
         let x_selected = dateFraction * chartWidth
 
         // Calculate popover edges
@@ -387,7 +316,7 @@ private struct BolusSelectionPopover: View {
         )
         // Apply calculated xOffset to keep within bounds
         .offset(x: xOffset(), y: 0)
-        // Hide popover if selected date is outside visible domain
-        .opacity(selectedDate >= domain.start && selectedDate <= domain.end ? 1 : 0)
+        // Hide popover if selected date is outside the visible window
+        .opacity(window.contains(selectedDate) ? 1 : 0)
     }
 }

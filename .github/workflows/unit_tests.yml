@@ -10,6 +10,7 @@ jobs:
     name: Algorithm Package (swift test)
     runs-on: xcode-27
     if: github.repository_owner == 'nightscout'
+    timeout-minutes: 20
 
     steps:
       - name: Select Xcode version
@@ -73,7 +74,12 @@ jobs:
     if: github.repository_owner == 'nightscout'
 
     env:
-      DESTINATION: "platform=iOS Simulator,name=iPhone 17,OS=27.0"
+      # Xcode 27.0 hangs on runner image xcode-27-arm64 20261216.0451.1; 27.2 works.
+      XCODE_VERSION: "27.2"
+      SIM_OS: "27.2"
+      # Build for a generic simulator so the build never needs (or waits on)
+      # a real device; the tests run on the simulator picked by UDID below.
+      BUILD_DESTINATION: "generic/platform=iOS Simulator"
       # Default DerivedData location — deliberately OUTSIDE the repo working
       # tree. The Swiftformat build phase formats "${SRCROOT}", so anything
       # placed inside the checkout (as an earlier revision did with
@@ -84,8 +90,34 @@ jobs:
       DERIVED_DATA: "~/Library/Developer/Xcode/DerivedData"
 
     steps:
+      # Restart the shared simulator service under the selected Xcode, or
+      # xcodebuild may not see the simulators.
       - name: Select Xcode version
-        run: sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          xcrun simctl shutdown all || true
+          sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+          xcrun simctl list runtimes
+
+      - name: Runner diagnostics
+        timeout-minutes: 5
+        run: |
+          plist=/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/Info.plist
+          coresim=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" 2>/dev/null || echo unknown)
+          echo "Runner image: ${ImageOS:-?} ${ImageVersion:-?}"
+          echo "macOS: $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+          echo "Selected: $(xcode-select -p)"
+          xcodebuild -version
+          echo "Xcodes on the image:"; ls -d /Applications/Xcode*.app
+          echo "CoreSimulator.framework: $coresim"
+          {
+            echo "## Runner"
+            echo ""
+            echo "- Image: \`${ImageOS:-?} ${ImageVersion:-?}\`, macOS $(sw_vers -productVersion)"
+            echo "- Xcode: \`$(xcodebuild -version | tr '\n' ' ')\`"
+            echo "- Xcodes on the image: $(for x in /Applications/Xcode*.app; do printf '%s ' "${x##*/}"; done)"
+            echo "- CoreSimulator.framework: \`$coresim\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Checkout code
         uses: actions/checkout@v5
@@ -109,10 +141,10 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ~/Library/Developer/Xcode/DerivedData
-          key: ${{ runner.os }}-xcode27.0-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
+          key: ${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-xcode27.0-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-
-            ${{ runner.os }}-xcode27.0-dd-
+            ${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-
+            ${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-dd-
 
       # SwiftFormat is built from source by the Xcode build phase via
       # `swift run --package-path BuildTools`. Cache its build dir so that
@@ -121,30 +153,32 @@ jobs:
         uses: actions/cache@v5
         with:
           path: BuildTools/.build
-          key: ${{ runner.os }}-xcode27.0-buildtools-${{ hashFiles('BuildTools/Package.swift', 'BuildTools/Package.resolved') }}
+          key: ${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-buildtools-${{ hashFiles('BuildTools/Package.swift', 'BuildTools/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-xcode27.0-buildtools-
+            ${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-buildtools-
 
       - name: List available simulators
         run: xcrun simctl list devices available
 
-      # The first boot of the simulator on a fresh runner takes several
-      # minutes, so it boots here and finishes while the app builds.
-      - name: Boot simulator
+      # Pick the simulator now but boot it only right before the tests: on
+      # xcode-27 image 20261216.0451 a booted simulator overloads the runner
+      # and stalls everything after it (actions/runner-images#15553).
+      - name: Pick simulator
         run: |
           UDID=$(xcrun simctl list -j devices available | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-27-0"]
+          import json, os, sys
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + os.environ["SIM_OS"].replace(".", "-")
+          devices = json.load(sys.stdin)["devices"][runtime]
           print(next(d["udid"] for d in devices if d["name"] == "iPhone 17"))
           ')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
 
       # Explicit resolve so the build can run with automatic resolution off.
       # No-op when DerivedData restored warm; pinned versions only, no network
       # churn. Checkouts land in the default location inside DerivedData
       # (out of SRCROOT), not in the working tree.
       - name: Resolve Swift packages
+        timeout-minutes: 15
         run: |
           set -o pipefail
           _start=$(date +%s)
@@ -156,13 +190,14 @@ jobs:
           exit ${_rc:-0}
 
       - name: Build for testing
+        timeout-minutes: 90
         run: |
           set -o pipefail
           _start=$(date +%s)
           xcodebuild build-for-testing \
             -workspace Trio.xcworkspace \
             -scheme "Trio Tests" \
-            -destination "$DESTINATION" \
+            -destination "$BUILD_DESTINATION" \
             -onlyUsePackageVersionsFromResolvedFile \
             -disableAutomaticPackageResolution \
             -skipPackagePluginValidation \
@@ -244,23 +279,25 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ~/Library/Developer/Xcode/DerivedData
-          key: ${{ runner.os }}-xcode27.0-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
+          key: ${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
 
-      - name: Wait for simulator boot
+      - name: Boot simulator
+        timeout-minutes: 20
         run: |
           _start=$(date +%s)
           xcrun simctl bootstatus "$SIM_UDID" -b
-          echo "Wait for simulator|$(( $(date +%s) - _start ))" >> "$GITHUB_WORKSPACE/.timings"
+          echo "Boot simulator|$(( $(date +%s) - _start ))" >> "$GITHUB_WORKSPACE/.timings"
 
       - name: Run tests
         id: run_tests
+        timeout-minutes: 30
         run: |
           set -o pipefail
           _start=$(date +%s)
           xcodebuild test-without-building \
             -workspace Trio.xcworkspace \
             -scheme "Trio Tests" \
-            -destination "$DESTINATION" \
+            -destination "id=$SIM_UDID" \
             -parallel-testing-enabled NO \
             2>&1 | tee xcodebuild.log || _rc=$?
           echo "Run tests|$(( $(date +%s) - _start ))" >> "$GITHUB_WORKSPACE/.timings"
@@ -309,6 +346,57 @@ jobs:
         with:
           name: xcodebuild-test-log
           path: xcodebuild.log
+          if-no-files-found: ignore
+
+      # Time-boxed: a wedged simulator service can hang simctl and xcodebuild.
+      - name: Collect simulator diagnostics
+        if: failure() || cancelled()
+        timeout-minutes: 10
+        run: |
+          set +e
+          t() { s=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$s" "$@"; }
+          D="$RUNNER_TEMP/simulator-diagnostics"
+          mkdir -p "$D"
+          {
+            echo "image: ${ImageOS:-?} ${ImageVersion:-?}"
+            sw_vers
+            echo "selected: $(xcode-select -p)"
+            t 60 xcodebuild -version
+            ls -d /Applications/Xcode*.app
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' \
+              /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/Info.plist
+            ps -axo pid,etime,command | grep -i '[S]imulator'
+          } > "$D/runner.txt" 2>&1
+          t 120 xcrun simctl list > "$D/simctl-list.txt" 2>&1 || echo "simctl list failed or timed out ($?)" >> "$D/simctl-list.txt"
+          t 120 xcrun simctl list -j runtimes > "$D/simctl-runtimes.json" 2>&1 || true
+          t 180 xcodebuild -showdestinations -workspace Trio.xcworkspace -scheme "Trio Tests" \
+            > "$D/showdestinations.txt" 2>&1 || echo "xcodebuild -showdestinations failed or timed out ($?)" >> "$D/showdestinations.txt"
+          t 300 log show --last 30m --style compact \
+            --predicate 'subsystem BEGINSWITH "com.apple.CoreSimulator" OR process == "CoreSimulatorService" OR process == "com.apple.CoreSimulator.CoreSimulatorService"' \
+            > "$D/coresimulator-unified.log" 2>&1 || true
+          if [ -d "$HOME/Library/Logs/CoreSimulator" ]; then
+            tar -czf "$D/CoreSimulator-logs.tgz" -C "$HOME/Library/Logs" CoreSimulator 2>/dev/null || true
+          fi
+          find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports \
+            -iname '*simulator*' -o -iname '*xcodebuild*' 2>/dev/null | head -n 20 | while read -r f; do cp "$f" "$D/" 2>/dev/null || true; done
+          {
+            echo "## Simulator diagnostics"
+            echo ""
+            echo '```'
+            head -n 8 "$D/runner.txt"
+            echo ""
+            grep -E "iOS Simulator" "$D/showdestinations.txt" | head -n 10 || echo "xcodebuild lists no iOS Simulator destinations"
+            echo '```'
+            echo "Full logs: the \`simulator-diagnostics\` artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$D"
+
+      - name: Upload simulator diagnostics
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v6
+        with:
+          name: simulator-diagnostics
+          path: ${{ runner.temp }}/simulator-diagnostics
           if-no-files-found: ignore
 
       # Per-phase wall-clock + cache signals, written to the run SUMMARY panel
