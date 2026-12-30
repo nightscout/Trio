@@ -1,6 +1,7 @@
 import Combine
 import CoreData
 import Foundation
+import LoopKit
 
 final class BolusIntentRequest: BaseIntentsRequest {
     func bolus(_ bolusAmount: Double) async throws -> String {
@@ -28,7 +29,7 @@ final class BolusIntentRequest: BaseIntentsRequest {
         }
     }
 
-    func bolusExternal(_ bolusAmount: Double) async throws -> String {
+    func bolusExternal(_ bolusAmount: Double, insulinType: InsulinType?) async throws -> String {
         var bolusQuantity: Decimal = 0
         var maxExternal: Decimal { settingsManager.pumpSettings.maxBolus * 3 }
         if Decimal(bolusAmount) > maxExternal {
@@ -38,10 +39,17 @@ final class BolusIntentRequest: BaseIntentsRequest {
             )
         } else {
             bolusQuantity = apsManager.roundBolus(amount: Decimal(bolusAmount))
-            await pumpHistoryStorage.storeExternalInsulinEvent(amount: bolusQuantity, timestamp: Date(), insulinType: nil)
+            let insulinType = insulinType ?? apsManager.pumpManager?.status.insulinType
+            await pumpHistoryStorage.storeExternalInsulinEvent(amount: bolusQuantity, timestamp: Date(), insulinType: insulinType)
             // perform determine basal sync
             try await apsManager.determineBasalSync()
 
+            if let insulinType {
+                return String(
+                    localized:
+                    "An external bolus of \(bolusQuantity.formatted()) U of \(insulinType.brandName) was recorded."
+                )
+            }
             return String(
                 localized:
                 "An external bolus of \(bolusQuantity.formatted()) U of insulin was recorded."

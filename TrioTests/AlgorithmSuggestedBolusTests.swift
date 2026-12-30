@@ -46,6 +46,13 @@ import Testing
         }
     }
 
+    @Test("The bolus Shortcut offers every subcutaneous insulin, each with a name") func shortcutTypes() {
+        let offered = ExternalInsulinType.allCases.compactMap(\.insulinType)
+        #expect(offered.count == ExternalInsulinType.allCases.count)
+        #expect(Set(offered) == Set(DeviceCatalog.defaultAllowedInsulinTypes))
+        #expect(ExternalInsulinType.allCases.allSatisfy { ExternalInsulinType.caseDisplayRepresentations[$0] != nil })
+    }
+
     @Test("A value stored as LoopKit's raw Int, or unknown text, is ignored") func legacyValue() {
         #expect(StateModel.defaultExternalInsulinType(remembered: "3", pump: nil) == nil)
         #expect(StateModel.defaultExternalInsulinType(remembered: "unknown", pump: .novolog) == .novolog)
