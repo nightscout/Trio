@@ -10,7 +10,9 @@ cd "$CI_PRIMARY_REPOSITORY_PATH"
 
 branch="${CI_BRANCH:-${CI_TAG:-pull request $CI_PULL_REQUEST_NUMBER}}"
 version=$(sed -n 's/^APP_DEV_VERSION *= *//p' Config.xcconfig | tr -d ' ')
-commit=$(echo "$CI_COMMIT" | cut -c1-9)
+# with automatic updates on, the commit brought in from nightscout/Trio (ci_post_clone.sh), not the fork's
+commit=$(cat .git/auto-update-commit 2>/dev/null || echo "$CI_COMMIT")
+commit=$(echo "$commit" | cut -c1-9)
 
 mkdir -p TestFlight
 echo "$branch $version $commit" | tr -s ' ' > TestFlight/WhatToTest.en-US.txt

@@ -313,7 +313,7 @@ Please read this before you use it:
 
 The default workflow Xcode Cloud offers only has Build actions, which make no TestFlight build. In Xcode (Product > Xcode Cloud > Create Workflow, or Manage Workflows to change one), set it up like this:
 
-* **Start Conditions**: Branch Changes for the branch you build (main, or dev), and add a weekly **Schedule** as a second start condition, so your TestFlight build doesn't expire after 90 days. Xcode Cloud builds your fork as it is; it does not update it from nightscout/Trio first, as the GitHub build does
+* **Start Conditions**: Branch Changes for the branch you build (main, or dev), and add a weekly **Schedule** as a second start condition, so your TestFlight build doesn't expire after 90 days. Xcode Cloud builds your fork as it is unless you turn on automatic updates (below)
 * **Actions**: remove the Build actions and add an **Archive** action: scheme **Trio**, platform iOS, Deployment Preparation **TestFlight (Internal Testing Only)** or TestFlight and App Store
 * **Post-Actions**: add **TestFlight Internal Testing** and choose your internal testing group, so each build is handed to your testers
 * **Environment**: optional, the environment variable below
@@ -323,6 +323,16 @@ When Xcode offers **Start First Build**, close the dialog instead: set the Next 
 Xcode Cloud gives the build your team ID by itself (`CI_TEAM_ID`), so no environment variable is needed. In the workflow's Environment (App Store Connect > Xcode Cloud > Manage Workflows > your workflow > Environment) you can add:
 
 * `DEV_BRANCH_WARNING_DISABLED` = `true`: optional, as the GitHub variable of the same name. Leave it out if you are testing dev
+* `LOOP_AUTO_UPDATE` = `1`: optional, automatic updates (below)
+
+### Automatic updates
+
+When the workflow has the environment variable `LOOP_AUTO_UPDATE` set to `1`, `ci_scripts/ci_post_clone.sh` merges the latest nightscout/Trio branch of the same name (`main` or `dev`) before each build, so your build is up to date even if your fork isn't. With a weekly schedule you don't have to start builds either.
+
+* Your fork is never changed, and patches in the `patches` folder are still applied
+* This applies to every build of that workflow, including one you start by hand
+* If your own changes conflict with the update, the build fails and the log says why. The Trio you have installed is not affected
+* Without the variable, Xcode Cloud builds your fork as it is
 
 ### Build numbers: set Xcode Cloud's next build number first
 
