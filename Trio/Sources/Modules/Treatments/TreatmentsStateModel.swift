@@ -900,6 +900,7 @@ extension Treatments.StateModel {
 
         currentBG = lastGlucose
         isCurrentBGSmoothed = isSmoothingEnabled && objects.first.map { !$0.isManual && ($0.smoothedGlucose ?? 0) != 0 } == true
+        isCurrentBGManual = objects.first?.isManual == true
         // Smoothing lags a fast drop, so the raw reading also counts
         isGlucoseVeryLow = min(lastGlucose, Decimal(objects.first?.glucose ?? 0)) < 54
         deltaBG = delta
