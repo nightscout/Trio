@@ -1,3 +1,4 @@
+
 import Foundation
 import SwiftUI
 
@@ -5,107 +6,228 @@ import SwiftUI
 
 struct CarbsInputView: View {
     @Binding var navigationPath: NavigationPath
-    @State private var carbsAmount: Double = 0.0 // Needs to be Double due to .digitalCrownRotation() stride
-    @FocusState private var isCrownFocused: Bool // Manage crown focus
+
+    @State private var carbsAmount: Double = 0
+    @State private var fatAmount: Double = 0
+    @State private var proteinAmount: Double = 0
+
+    @State private var selectedMealPreset: MealPresetWatch? = nil
+
+    @State private var editingAmount: AmountField? = nil
+    @State private var manualEntry: String = ""
+
+    @FocusState private var focusedAmount: AmountField?
+
+    enum AmountField: String, Identifiable {
+        case carbs
+        case fat
+        case protein
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .carbs: return "Carbohydrates"
+            case .fat: return "Fat"
+            case .protein: return "Protein"
+            }
+        }
+    }
 
     let state: WatchState
     let continueToBolus: Bool
 
     private var effectiveCarbsLimit: Double {
-        Double(truncating: state.maxCarbs as NSNumber)
+        NSDecimalNumber(decimal: state.maxCarbs).doubleValue
     }
 
-    var trioBackgroundColor = LinearGradient(
-        gradient: Gradient(colors: [Color.bgDarkBlue, Color.bgDarkerDarkBlue]),
+    private var effectiveFatLimit: Double {
+        NSDecimalNumber(decimal: state.maxFat).doubleValue
+    }
+
+    private var effectiveProteinLimit: Double {
+        NSDecimalNumber(decimal: state.maxProtein).doubleValue
+    }
+
+    private var trioBackgroundColor = LinearGradient(
+        gradient: Gradient(colors: [
+            Color.bgDarkBlue,
+            Color.bgDarkerDarkBlue
+        ]),
         startPoint: .top,
         endPoint: .bottom
     )
 
     var body: some View {
-        let buttonLabel = continueToBolus ? String(localized: "Proceed", comment: "Button Label to Proceed to Bolus on Watch") :
-            String(localized: "Log Carbs", comment: "Button Label to Log Carbs on Watch")
+        VStack(spacing: 8) {
 
-        // TODO: introduce meal setting fpu enablement to conditional handle FPU
-        VStack {
-            Spacer()
+            // Saved meal presets
+            Menu {
+                if state.mealPresets.isEmpty {
+                    Text("No saved meals received")
+                } else {
+                    ForEach(
+                        Array(state.mealPresets.enumerated()),
+                        id: \.offset
+                    ) { _, preset in
+                        Button(preset.dish) {
+                            selectedMealPreset = preset
 
-            HStack {
-                // "-" Button
-                Button(action: {
-                    if carbsAmount > 0 {
-                        carbsAmount < 5 ? carbsAmount = 0 : (carbsAmount -= 5)
+                            carbsAmount = min(
+                                NSDecimalNumber(decimal: preset.carbs).doubleValue,
+                                effectiveCarbsLimit
+                            )
+
+                            fatAmount = min(
+                                NSDecimalNumber(decimal: preset.fat).doubleValue,
+                                effectiveFatLimit
+                            )
+
+                            proteinAmount = min(
+                                NSDecimalNumber(decimal: preset.protein).doubleValue,
+                                effectiveProteinLimit
+                            )
+
+                            state.markEntryEdited()
+                        }
                     }
-                }) {
-                    Image(systemName: "minus.circle.fill")
-                        .font(.title3)
-                        .tint(.orange)
                 }
-                .buttonStyle(.borderless)
-                .disabled(carbsAmount <= 0)
+            } label: {
+                Label(
+                    selectedMealPreset?.dish ?? "Select Saved Meal",
+                    systemImage: "fork.knife"
+                )
+            }
+            .tint(.orange)
 
-                Spacer()
+            amountRow(
+                title: "Carbohydrates",
+                field: .carbs,
+                amount: $carbsAmount,
+                limit: effectiveCarbsLimit,
+                step: 5
+            )
 
-                // Display the current carb amount
-                Text(String(format: "%.0f \(String(localized: "g", comment: "gram of carbs"))", carbsAmount))
-                    .fontWeight(.bold)
-                    .font(.system(.title2, design: .rounded))
-                    .foregroundColor(carbsAmount > 0.0 && carbsAmount >= effectiveCarbsLimit ? .loopRed : .primary)
-                    .focusable(true)
-                    .focused($isCrownFocused)
-                    .digitalCrownRotation(
-                        $carbsAmount,
-                        from: 0,
-                        through: effectiveCarbsLimit,
-                        by: 1,
-                        sensitivity: .medium,
-                        isContinuous: false,
-                        isHapticFeedbackEnabled: true
-                    )
+            amountRow(
+                title: "Fat",
+                field: .fat,
+                amount: $fatAmount,
+                limit: effectiveFatLimit,
+                step: 5
+            )
 
-                Spacer()
-
-                // "+" Button
-                Button(action: {
-                    carbsAmount = min(effectiveCarbsLimit, carbsAmount + 5)
-                }) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
-                        .tint(.orange)
-                }
-                .buttonStyle(.borderless)
-                .disabled(carbsAmount >= effectiveCarbsLimit)
-            }.padding(.horizontal)
-
-            Text("Carbohydrates")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .padding(.bottom)
+            amountRow(
+                title: "Protein",
+                field: .protein,
+                amount: $proteinAmount,
+                limit: effectiveProteinLimit,
+                step: 5
+            )
 
             Spacer()
 
-            if carbsAmount > 0.0 && carbsAmount >= effectiveCarbsLimit {
+            if carbsAmount >= effectiveCarbsLimit && carbsAmount > 0 {
                 Text("Carbs Limit Reached!")
                     .font(.footnote)
                     .foregroundColor(.loopRed)
             }
 
-            Button(buttonLabel) {
+            Button(
+                continueToBolus
+                    ? String(localized: "Proceed")
+                    : String(localized: "Log Carbs")
+            ) {
+                let carbs = Int(min(carbsAmount, effectiveCarbsLimit))
+                let fat = Int(min(fatAmount, effectiveFatLimit))
+                let protein = Int(min(proteinAmount, effectiveProteinLimit))
+
                 if continueToBolus {
-                    state.carbsAmount = Int(min(carbsAmount, effectiveCarbsLimit))
-                    navigationPath.append(NavigationDestinations.bolusInput)
+                    state.carbsAmount = carbs
+                    state.fatAmount = fat
+                    state.proteinAmount = protein
+
+                    navigationPath.append(
+                        NavigationDestinations.bolusInput
+                    )
                 } else {
-                    state.sendCarbsEntry(Int(min(carbsAmount, effectiveCarbsLimit)))
-                    navigationPath.append(NavigationDestinations.acknowledgmentPending)
+                    state.sendMealEntry(
+                        carbs: carbs,
+                        fat: fat,
+                        protein: protein
+                    )
+
+                    navigationPath.append(
+                        NavigationDestinations.acknowledgmentPending
+                    )
                 }
             }
             .buttonStyle(.bordered)
             .tint(.orange)
-            .disabled(!(carbsAmount > 0.0) || carbsAmount > effectiveCarbsLimit)
+            .disabled(
+                !(carbsAmount > 0 ||
+                  fatAmount > 0 ||
+                  proteinAmount > 0)
+            )
         }
+        .padding(.vertical, 6)
         .background(trioBackgroundColor)
-        // The entry's 2 min clock restarts whenever the user touches it
-        .onAppear { state.markEntryEdited() }
+        .onAppear {
+            state.markEntryEdited()
+        }
         .onChange(of: carbsAmount) { state.markEntryEdited() }
+        .onChange(of: fatAmount) { state.markEntryEdited() }
+        .onChange(of: proteinAmount) { state.markEntryEdited() }
+
+        // Manual number entry
+        .sheet(item: $editingAmount) { field in
+            NavigationStack {
+                Form {
+                    Section(field.title) {
+                        TextField(
+                            "Enter grams",
+                            text: $manualEntry
+                        )
+                        .keyboardType(.numberPad)
+                    }
+                }
+                .navigationTitle("Enter Amount")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            editingAmount = nil
+                        }
+                    }
+
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            if let value = Double(manualEntry),
+                               value >= 0 {
+                                switch field {
+                                case .carbs:
+                                    carbsAmount = min(
+                                        value,
+                                        effectiveCarbsLimit
+                                    )
+                                case .fat:
+                                    fatAmount = min(
+                                        value,
+                                        effectiveFatLimit
+                                    )
+                                case .protein:
+                                    proteinAmount = min(
+                                        value,
+                                        effectiveProteinLimit
+                                    )
+                                }
+                            }
+
+                            editingAmount = nil
+                        }
+                    }
+                }
+            }
+        }
+
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Image(systemName: "fork.knife")
@@ -117,6 +239,78 @@ struct CarbsInputView: View {
                     .foregroundStyle(.white)
                     .clipShape(Circle())
             }
+        }
+    }
+
+    // MARK: - Amount Row
+
+    private func amountRow(
+        title: String,
+        field: AmountField,
+        amount: Binding<Double>,
+        limit: Double,
+        step: Double
+    ) -> some View {
+        VStack(spacing: 2) {
+            HStack {
+                Button {
+                    amount.wrappedValue = max(
+                        0,
+                        amount.wrappedValue - step
+                    )
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(.orange)
+                }
+                .buttonStyle(.borderless)
+                .disabled(amount.wrappedValue <= 0)
+
+                Spacer()
+
+                Text(String(format: "%.0f g", amount.wrappedValue))
+                    .font(.system(.title3, design: .rounded))
+                    .fontWeight(.bold)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        manualEntry = String(
+                            format: "%.0f",
+                            amount.wrappedValue
+                        )
+                        editingAmount = field
+                    }
+                    .focusable(true)
+                    .focused($focusedAmount, equals: field)
+                    .digitalCrownRotation(
+                        amount,
+                        from: 0,
+                        through: limit,
+                        by: 1,
+                        sensitivity: .medium,
+                        isContinuous: false,
+                        isHapticFeedbackEnabled: true
+                    )
+
+                Spacer()
+
+                Button {
+                    amount.wrappedValue = min(
+                        limit,
+                        amount.wrappedValue + step
+                    )
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(.orange)
+                }
+                .buttonStyle(.borderless)
+                .disabled(amount.wrappedValue >= limit)
+            }
+            .padding(.horizontal)
+
+            Text(title)
+                .font(.caption)
+                .foregroundColor(.secondary)
         }
     }
 }

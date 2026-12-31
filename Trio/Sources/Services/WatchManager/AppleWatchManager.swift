@@ -39,6 +39,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var fileStorage: FileStorage!
     @Injected() private var glucoseStorage: GlucoseStorage!
+    @Injected() private var carbsStorage: CarbsStorage!
     @Injected() private var determinationStorage: DeterminationStorage!
     @Injected() private var overrideStorage: OverrideStorage!
     @Injected() private var tempTargetStorage: TempTargetsStorage!
@@ -142,8 +143,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         guard let state = await setupWatchState() else { return }
         await sendDataToWatch(state)
     }
-
+        
     private func registerHandlers() {
+        coreDataPublisher?.filteredByEntityName("MealPresetStored").sink { [weak self] _ in
+            self?.scheduleWatchStatePush()
+        }.store(in: &subscriptions)
+
         coreDataPublisher?.filteredByEntityName("OrefDetermination").sink { [weak self] _ in
             self?.scheduleWatchStatePush()
         }.store(in: &subscriptions)
@@ -218,6 +223,21 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             )
             let overridePresetIds = try await overrideStorage.fetchForOverridePresets()
             let tempTargetPresetIds = try await tempTargetStorage.fetchForTempTargetPresets()
+            let mealPresetData: [MealPresetWatch] = try await context.perform {
+                let request: NSFetchRequest<MealPresetStored> = MealPresetStored.fetchRequest()
+                request.sortDescriptors = [NSSortDescriptor(key: "dish", ascending: true)]
+
+                let presets = try context.fetch(request)
+
+                return presets.map { preset in
+                    MealPresetWatch(
+                        dish: preset.dish ?? "Unknown Meal",
+                        carbs: preset.carbs?.decimalValue ?? .zero,
+                        fat: preset.fat?.decimalValue ?? .zero,
+                        protein: preset.protein?.decimalValue ?? .zero
+                    )
+                }
+            }
             // Per build: the target follows the time.
             let currentGlucoseTarget = await getCurrentGlucoseTarget() ?? Decimal(100)
 
@@ -270,7 +290,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                         isEnabled: override.enabled
                     )
                 }
-
+                watchState.mealPresets = mealPresetData
                 // the watch reads the sensor itself while the CGM shares its configuration (G7: Read on Apple Watch),
                 // as LoopKit/Loop#2545's WatchDataManager does
                 let sharingCGM = self.fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing
@@ -609,6 +629,14 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                     "isEnabled": preset.isEnabled
                 ]
             },
+            WatchMessageKeys.mealPresets: state.mealPresets?.map { preset in
+                [
+                    "dish": preset.dish,
+                    "carbs": NSDecimalNumber(decimal: preset.carbs),
+                    "fat": NSDecimalNumber(decimal: preset.fat),
+                    "protein": NSDecimalNumber(decimal: preset.protein)
+                ]
+            } ?? [],
             WatchMessageKeys.maxBolus: state.maxBolus,
             WatchMessageKeys.maxCarbs: state.maxCarbs,
             WatchMessageKeys.maxFat: state.maxFat,
@@ -831,12 +859,25 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 info(.watch, "Watch requested alert snooze for \(snoozeMinutes) min")
                 await self.notificationsManager.applySnooze(for: TimeInterval(snoozeMinutes * 60))
                 return
-            } else if let bolusAmount = message[WatchMessageKeys.bolus] as? Double,
-                      message[WatchMessageKeys.carbs] == nil,
-                      message[WatchMessageKeys.date] == nil
+            } else if let bolusAmount = message[WatchMessageKeys.bolus] as? NSNumber,
+                      let mealData = message[WatchMessageKeys.mealEntry] as? [String: Any],
+                      let carbs = mealData["carbs"] as? NSNumber,
+                      let fat = mealData["fat"] as? NSNumber,
+                      let protein = mealData["protein"] as? NSNumber,
+                      let timestamp = message[WatchMessageKeys.date] as? TimeInterval
             {
-                info(.watch, "Watch requested bolus of \(bolusAmount) U")
-                self.handleBolusRequest(Decimal(bolusAmount), overriding: self.overriddenBolusChecks(in: message))
+                let date = Date(timeIntervalSince1970: timestamp)
+                info(.watch, "Watch requested combined meal and bolus")
+
+                self.handleMealAndBolusRequest(
+                    bolusAmount: bolusAmount.decimalValue,
+                    carbs: carbs.decimalValue,
+                    fat: fat.decimalValue,
+                    protein: protein.decimalValue,
+                    date: date,
+                    overriding: self.overriddenBolusChecks(in: message)
+                )
+
             } else if let carbsAmount = message[WatchMessageKeys.carbs] as? Int,
                       let timestamp = message[WatchMessageKeys.date] as? TimeInterval,
                       message[WatchMessageKeys.bolus] == nil
@@ -1083,6 +1124,72 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         return overriding
     }
 
+    /// Handles complete meal entries received from the Watch.
+    private func handleMealRequest(
+        carbs: Decimal,
+        fat: Decimal,
+        protein: Decimal,
+        date: Date
+    ) {
+        guard isWatchActionAllowed(\.allowsTreatments, action: "meal") else { return }
+
+        // Validate nutrient amounts against the phone's settings.
+        guard carbs >= 0,
+              fat >= 0,
+              protein >= 0,
+              carbs > 0 || fat > 0 || protein > 0
+        else {
+            sendAcknowledgment(
+                toWatch: false,
+                message: "Meal amounts are invalid.",
+                ackCode: .genericFailure
+            )
+            return
+        }
+        let cappedCarbs = min(carbs, settingsManager.settings.maxCarbs)
+        let cappedFat = min(fat, settingsManager.settings.maxFat)
+        let cappedProtein = min(protein, settingsManager.settings.maxProtein)
+        Task {
+            do {
+                let mealEntry = CarbsEntry(
+                    id: UUID().uuidString,
+                    createdAt: date,
+                    actualDate: date,
+                    carbs: cappedCarbs,
+                    fat: cappedFat,
+                    protein: cappedProtein,
+                    note: "Via Watch",
+                    enteredBy: CarbsEntry.local,
+                    isFPU: false,
+                    fpuID: cappedFat > 0 || cappedProtein > 0 ? UUID().uuidString : nil
+                )
+
+                try await carbsStorage.storeCarbs(
+                    [mealEntry],
+                    areFetchedFromRemote: false
+                )
+
+                
+                
+                
+                info(.treatments, "Meal saved from Watch: \(cappedCarbs) g carbs, \(cappedFat) g fat, \(cappedProtein) g protein")
+
+                sendAcknowledgment(
+                    toWatch: true,
+                    message: "Meal logged successfully.",
+                    ackCode: .carbsLogged
+                )
+            } catch {
+                warning(.treatments, "Saving meal from Watch failed", error: error)
+                sendAcknowledgment(
+                    toWatch: false,
+                    message: "Failed to log meal.",
+                    ackCode: .genericFailure
+                )
+            }
+        }
+    }
+   
     /// Handles carbs entry requests received from the Watch
     /// - Parameters:
     ///   - amount: The carbs amount in grams
@@ -1202,28 +1309,160 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
                 // Enact bolus via APS Manager
                 let bolusDouble = NSDecimalNumber(decimal: bolusAmount).doubleValue
-                await apsManager.enactBolus(amount: bolusDouble, isSMB: false) { success, message in
-                    // Acknowledge success or error of bolus
-                    self.sendAcknowledgment(
-                        toWatch: success,
+
+                let result = await apsManager.enactBolus(
+                    amount: bolusDouble,
+                    isSMB: false,
+                    completion: nil
+                )
+
+                switch result {
+                case let .enacted(message):
+                    sendAcknowledgment(
+                        toWatch: true,
                         message: message,
-                        ackCode: success == true ? .genericSuccess : .genericFailure
+                        ackCode: .genericSuccess
+                    )
+
+                case let .failed(message, _):
+                    sendAcknowledgment(
+                        toWatch: false,
+                        message: message,
+                        ackCode: .genericFailure
+                    )
+
+                case let .uncertainDelivery(message, _):
+                    sendAcknowledgment(
+                        toWatch: false,
+                        message: message + " Check pump history before attempting another bolus.",
+                        ackCode: .genericFailure
                     )
                 }
-                debug(.bolus, "Watch bolus of \(bolusDouble) U handed to APS manager")
-                // Notify Watch: "Carbs and bolus logged successfully"
-                sendAcknowledgment(
-                    toWatch: true,
-                    message: String(
-                        localized: "Carbs and Bolus logged successfully.",
-                        comment: "Successful message sent to watch when logging carbs and bolus"
-                    ),
-                    ackCode: .comboComplete
-                )
+
+                debug(.bolus, "Watch bolus of \(bolusDouble) U processed")
+                
 
             } catch let requestError {
                 error(.watch, "Logging carbs and bolus from watch failed", error: requestError)
                 sendAcknowledgment(toWatch: false, message: "Failed to log carbs and bolus", ackCode: .genericFailure)
+            }
+        }
+    }
+
+    /// Handles complete meal entries with a bolus received from the Watch.
+    private func handleMealAndBolusRequest(
+        bolusAmount: Decimal,
+        carbs: Decimal,
+        fat: Decimal,
+        protein: Decimal,
+        date: Date,
+        overriding: Set<BolusSafetyCheck>
+    ) {
+        guard isWatchActionAllowed(\.allowsTreatments, action: "meal bolus") else { return }
+
+        guard carbs >= 0,
+              fat >= 0,
+              protein >= 0,
+              carbs > 0 || fat > 0 || protein > 0,
+              bolusAmount > 0
+        else {
+            sendAcknowledgment(
+                toWatch: false,
+                message: "Meal or bolus amounts are invalid.",
+                ackCode: .genericFailure
+            )
+            return
+        }
+
+        let cappedCarbs = min(carbs, settingsManager.settings.maxCarbs)
+        let cappedFat = min(fat, settingsManager.settings.maxFat)
+        let cappedProtein = min(protein, settingsManager.settings.maxProtein)
+
+        Task {
+            do {
+                sendAcknowledgment(
+                    toWatch: true,
+                    message: "Saving meal...",
+                    ackCode: .savingCarbs
+                )
+
+                let mealEntry = CarbsEntry(
+                    id: UUID().uuidString,
+                    createdAt: date,
+                    actualDate: date,
+                    carbs: cappedCarbs,
+                    fat: cappedFat,
+                    protein: cappedProtein,
+                    note: "Via Watch",
+                    enteredBy: CarbsEntry.local,
+                    isFPU: false,
+                    fpuID: cappedFat > 0 || cappedProtein > 0 ? UUID().uuidString : nil
+                )
+
+                try await carbsStorage.storeCarbs(
+                    [mealEntry],
+                    areFetchedFromRemote: false
+                )
+
+                info(
+                    .treatments,
+                    "Meal saved from Watch: \(cappedCarbs) g carbs, \(cappedFat) g fat, \(cappedProtein) g protein"
+                )
+
+                // Keep the meal saved even if the bolus is blocked.
+                guard passesBolusSafetyChecks(
+                    bolusAmount,
+                    overriding: overriding
+                ) else { return }
+
+                sendAcknowledgment(
+                    toWatch: true,
+                    message: "Enacting bolus...",
+                    ackCode: .enactingBolus
+                )
+
+                let bolusDouble = NSDecimalNumber(decimal: bolusAmount).doubleValue
+
+                let result = await apsManager.enactBolus(
+                    amount: bolusDouble,
+                    isSMB: false,
+                    completion: nil
+                )
+
+                switch result {
+                case let .enacted(message):
+                    sendAcknowledgment(
+                        toWatch: true,
+                        message: message,
+                        ackCode: .comboComplete
+                    )
+                    
+                case let .failed(message, _):
+                    sendAcknowledgment(
+                        toWatch: false,
+                        message: message,
+                        ackCode: .genericFailure
+                    )
+
+                case let .uncertainDelivery(message, _):
+                    sendAcknowledgment(
+                        toWatch: false,
+                        message: message + " Check pump history before attempting another bolus.",
+                        ackCode: .genericFailure
+                    )
+                }
+
+                debug(.bolus, "Watch meal bolus of \(bolusDouble) U processed")
+                
+
+            } catch {
+                warning(.treatments, "Saving meal and bolus from Watch failed", error: error)
+
+                sendAcknowledgment(
+                    toWatch: false,
+                    message: "Failed to save meal.",
+                    ackCode: .genericFailure
+                )
             }
         }
     }

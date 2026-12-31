@@ -2,20 +2,31 @@ import Foundation
 import WatchConnectivity
 
 // MARK: - Send Data to Phone
-
 extension WatchState {
-    /// Sends the entry confirmed with the crown: its carbs, if any, then the bolus.
-    /// Refuses an entry older than `entryLifetime` and clears it instead.
-    func sendConfirmedEntry(bolusAmount amount: Double, at now: Date = Date()) {
-        guard refuseIfExpired(at: now) == false else { return }
 
-        let carbs = carbsAmount
-        clearEntry()
-        if carbs > 0 {
-            sendCarbsRequest(carbs, now)
-        }
+/// Sends the entry confirmed with the crown: its complete meal, if any, then the bolus.
+/// Refuses an entry older than `entryLifetime` and clears it instead.
+func sendConfirmedEntry(bolusAmount amount: Double, at now: Date = Date()) {
+    guard refuseIfExpired(at: now) == false else { return }
+
+    let carbs = carbsAmount
+    let fat = fatAmount
+    let protein = proteinAmount
+
+    clearEntry()
+
+    if carbs > 0 || fat > 0 || protein > 0 {
+        sendCombinedRequest(
+            bolusAmount: Decimal(amount),
+            carbs: Decimal(carbs),
+            fat: Decimal(fat),
+            protein: Decimal(protein),
+            date: now
+        )
+    } else {
         sendBolusRequest(Decimal(amount))
     }
+}
 
     /// Sends a carbs-only entry ("Log Carbs"). Refuses an entry older than `entryLifetime` and clears it instead.
     func sendCarbsEntry(_ amount: Int, at now: Date = Date()) {
@@ -24,7 +35,24 @@ extension WatchState {
         clearEntry()
         sendCarbsRequest(amount, now)
     }
+    /// Sends a complete meal entry. Refuses an entry older than `entryLifetime` and clears it instead.
+    func sendMealEntry(
+        carbs: Int,
+        fat: Int,
+        protein: Int,
+        at now: Date = Date()
+    ) {
+        guard refuseIfExpired(at: now) == false else { return }
 
+        clearEntry()
+
+        sendMealRequest(
+            carbs: Decimal(carbs),
+            fat: Decimal(fat),
+            protein: Decimal(protein),
+            date: now
+        )
+    }
     private func refuseIfExpired(at now: Date) -> Bool {
         guard !isEntryFresh(at: now) else { return false }
         WatchLogger.shared.warning(.treatments, "Entry older than \(Int(Self.entryLifetime / 60)) min not sent")
@@ -82,7 +110,78 @@ extension WatchState {
         ]
         send(message, on: session, .treatments, failureLog: "Sending carbs request failed")
     }
+    /// Sends a complete meal entry to the paired iPhone.
+    func sendMealRequest(
+        carbs: Decimal,
+        fat: Decimal,
+        protein: Decimal,
+        date: Date = Date()
+    ) {
+        guard isAllowedByUsageMode(\.allowsTreatments, .treatments, action: "Meal") else { return }
+        guard let session = reachableSession(.treatments, notSentLog: "Meal request not sent, phone unreachable") else { return }
 
+        WatchLogger.shared.info(
+            .treatments,
+            "Meal requested: \(carbs) g carbs, \(fat) g fat, \(protein) g protein"
+        )
+
+        let message: [String: Any] = [
+            WatchMessageKeys.mealEntry: [
+                "carbs": NSDecimalNumber(decimal: carbs),
+                "fat": NSDecimalNumber(decimal: fat),
+                "protein": NSDecimalNumber(decimal: protein)
+            ],
+            WatchMessageKeys.date: date.timeIntervalSince1970
+        ]
+
+        send(message, on: session, .treatments, failureLog: "Sending meal request failed")
+    }
+    /// Sends one coordinated meal and bolus request to the paired iPhone.
+    func sendCombinedRequest(
+        bolusAmount: Decimal,
+        carbs: Decimal,
+        fat: Decimal,
+        protein: Decimal,
+        date: Date = Date()
+    ) {
+        guard isAllowedByUsageMode(
+            \.allowsTreatments,
+            .treatments,
+            action: "Meal and bolus"
+        ) else { return }
+
+        guard bolusAmount > 0 else {
+            handleRequestNotSent(Self.invalidBolusAmountMessage)
+            return
+        }
+
+        guard let session = reachableSession(
+            .treatments,
+            notSentLog: "Combined meal and bolus request not sent, phone unreachable"
+        ) else { return }
+
+        WatchLogger.shared.info(
+            .treatments,
+            "Combined meal and bolus requested: \(carbs) g carbs, \(fat) g fat, \(protein) g protein, \(bolusAmount) U"
+        )
+
+        let message: [String: Any] = [
+            WatchMessageKeys.mealEntry: [
+                "carbs": NSDecimalNumber(decimal: carbs),
+                "fat": NSDecimalNumber(decimal: fat),
+                "protein": NSDecimalNumber(decimal: protein)
+            ],
+            WatchMessageKeys.date: date.timeIntervalSince1970,
+            WatchMessageKeys.bolus: NSDecimalNumber(decimal: bolusAmount)
+        ]
+
+        send(
+            message,
+            on: session,
+            .treatments,
+            failureLog: "Sending combined meal and bolus request failed"
+        )
+    }
     /// Sends a request to cancel the current override preset to the paired iPhone
     func sendCancelOverrideRequest() {
         guard isAllowedByUsageMode(\.allowsAdjustments, .treatments, action: "Override cancel") else { return }

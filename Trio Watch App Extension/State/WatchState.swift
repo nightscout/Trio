@@ -34,6 +34,7 @@ import WidgetKit
     var lastLoopDate: Date?
     var overridePresets: [OverridePresetWatch] = []
     var tempTargetPresets: [TempTargetPresetWatch] = []
+    var mealPresets: [MealPresetWatch] = []
     var snoozeUntilDate: Date = .distantPast
 
     /// treatments inputs
@@ -787,7 +788,22 @@ import WidgetKit
                 return TempTargetPresetWatch(name: name, isEnabled: isEnabled)
             }
         }
+        if let mealPresetData = message[WatchMessageKeys.mealPresets] as? [[String: Any]] {
+            mealPresets = mealPresetData.compactMap { data in
+                guard let dish = data["dish"] as? String,
+                      let carbs = data["carbs"] as? NSNumber,
+                      let fat = data["fat"] as? NSNumber,
+                      let protein = data["protein"] as? NSNumber
+                else { return nil }
 
+                return MealPresetWatch(
+                    dish: dish,
+                    carbs: carbs.decimalValue,
+                    fat: fat.decimalValue,
+                    protein: protein.decimalValue
+                )
+            }
+        }
         if let maxBolusValue = message[WatchMessageKeys.maxBolus] {
             if let decimalValue = (maxBolusValue as? NSNumber)?.decimalValue {
                 maxBolus = decimalValue

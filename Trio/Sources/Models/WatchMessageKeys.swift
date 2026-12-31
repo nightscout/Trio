@@ -11,6 +11,7 @@ enum WatchMessageKeys {
     // Treatment Keys
     static let bolus = "bolus"
     static let carbs = "carbs"
+    static let mealEntry = "mealEntry"
     static let cancelBolus = "cancelBolus"
     static let bolusCanceled = "bolusCanceled"
     static let bolusProgress = "bolusProgress"
@@ -48,7 +49,8 @@ enum WatchMessageKeys {
     static let maxYAxisValue = "maxYAxisValue"
     static let overridePresets = "overridePresets"
     static let tempTargetPresets = "tempTargetPresets"
-
+    static let mealPresets = "mealPresets"
+    
     // Limits and Settings Keys
     static let maxBolus = "maxBolus"
     static let maxCarbs = "maxCarbs"

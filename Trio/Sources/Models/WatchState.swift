@@ -20,7 +20,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     var highGlucoseLimit: Double?
     var overridePresets: [OverridePresetWatch] = []
     var tempTargetPresets: [TempTargetPresetWatch] = []
-
+    var mealPresets: [MealPresetWatch]? = nil
     // Safety limits
     var maxBolus: Decimal = 10.0
     var maxCarbs: Decimal = 250.0

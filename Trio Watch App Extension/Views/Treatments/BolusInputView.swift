@@ -1,177 +1,342 @@
+
 import Foundation
 import SwiftUI
-import WatchKit
 
-// MARK: - Bolus Input View
+// MARK: - Carbs Input View
 
-struct BolusInputView: View {
+struct CarbsInputView: View {
     @Binding var navigationPath: NavigationPath
-    @State private var bolusAmount = 0.0
 
-    let state: WatchState
+    @State private var carbsAmount: Double = 0
+    @State private var fatAmount: Double = 0
+    @State private var proteinAmount: Double = 0
 
-    @FocusState private var isCrownFocused: Bool
+    @State private var selectedMealPreset: MealPresetWatch? = nil
 
-    private var effectiveBolusLimit: Double {
-        Double(truncating: state.maxBolus as NSNumber)
+    @State private var editingAmount: AmountField? = nil
+    @State private var manualEntry: String = ""
+
+    @FocusState private var focusedAmount: AmountField?
+
+    enum AmountField: String, Identifiable, Hashable {
+        case carbs
+        case fat
+        case protein
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .carbs: return "Carbohydrates"
+            case .fat: return "Fat"
+            case .protein: return "Protein"
+            }
+        }
     }
 
-    var trioBackgroundColor = LinearGradient(
-        gradient: Gradient(colors: [Color.bgDarkBlue, Color.bgDarkerDarkBlue]),
+    let state: WatchState
+    let continueToBolus: Bool
+
+    private var effectiveCarbsLimit: Double {
+        NSDecimalNumber(decimal: state.maxCarbs).doubleValue
+    }
+
+    private var effectiveFatLimit: Double {
+        NSDecimalNumber(decimal: state.maxFat).doubleValue
+    }
+
+    private var effectiveProteinLimit: Double {
+        NSDecimalNumber(decimal: state.maxProtein).doubleValue
+    }
+
+    private var trioBackgroundColor = LinearGradient(
+        gradient: Gradient(colors: [
+            Color.bgDarkBlue,
+            Color.bgDarkerDarkBlue
+        ]),
         startPoint: .top,
         endPoint: .bottom
     )
 
     var body: some View {
-        let bolusIncrement = Double(truncating: state.bolusIncrement as NSNumber)
-        let adjustedBolusAmount = floor(bolusAmount / bolusIncrement) * bolusIncrement
+        VStack(spacing: 8) {
 
-        // In the "Meal & Bolus" flow the user can dial insulin down to zero (or the
-        // recommendation itself is zero). In that case there is nothing to bolus, so
-        // offer a plain "Log Carbs" action instead of a dead-end disabled button.
-        let isCarbsOnly = state.carbsAmount > 0 && adjustedBolusAmount <= 0
-        let actionButtonLabel = isCarbsOnly
-            ? String(localized: "No Bolus, Log Carbs", comment: "Button Label to Log Carbs on Watch")
-            : String(localized: "Enact Bolus")
+            // MARK: - Saved Meal Presets
 
-        VStack {
-            if state.showBolusCalculationProgress {
-                ProgressView(String(
-                    localized: "Calculating Bolus...",
-                    comment: "Progress view text on watch when calculating bolus"
-                ))
-                Spacer()
-            } else {
-                if effectiveBolusLimit <= 0 {
-                    VStack(spacing: 8) {
-                        Text("Bolus limit cannot be fetched from phone!").font(.headline)
-                        Text("Check device settings, connect to phone, and try again.").font(.caption)
-                    }
-                    .scenePadding()
+            Menu {
+                if state.mealPresets.isEmpty {
+                    Text("No saved meals received")
                 } else {
-                    if state.carbsAmount > 0 {
-                        // Display the current carb amount
-                        HStack {
-                            Text("Carbs:").bold().font(.subheadline).padding(.leading)
-                            Text("\(state.carbsAmount) g").font(.subheadline).foregroundStyle(Color.orange)
-                            Spacer()
-                        }
-                    }
+                    ForEach(
+                        Array(state.mealPresets.enumerated()),
+                        id: \.offset
+                    ) { _, preset in
+                        Button(preset.dish) {
+                            selectedMealPreset = preset
 
-                    Spacer()
-
-                    HStack {
-                        // "-" Button
-                        Button(action: {
-                            if bolusAmount > 0 { bolusAmount -= Double(truncating: state.bolusIncrement as NSNumber) }
-                        }) {
-                            Image(systemName: "minus.circle.fill")
-                                .font(.title3)
-                                .tint(Color.insulin)
-                        }
-                        .buttonStyle(.borderless)
-                        .disabled(bolusAmount <= 0)
-
-                        Spacer()
-
-                        Text(String(format: "%.2f \(String(localized: "U", comment: "Insulin unit"))", adjustedBolusAmount))
-                            .fontWeight(.bold)
-                            .font(.system(.title2, design: .rounded))
-                            .foregroundColor(bolusAmount > 0.0 && bolusAmount >= effectiveBolusLimit ? .loopRed : .primary)
-                            .focusable(true)
-                            .focused($isCrownFocused)
-                            .digitalCrownRotation(
-                                $bolusAmount,
-                                from: 0,
-                                through: effectiveBolusLimit,
-                                by: Double(truncating: state.bolusIncrement as NSNumber),
-                                sensitivity: .medium,
-                                isContinuous: false,
-                                isHapticFeedbackEnabled: true
+                            carbsAmount = min(
+                                NSDecimalNumber(decimal: preset.carbs).doubleValue,
+                                effectiveCarbsLimit
                             )
 
-                        Spacer()
-
-                        // "+" Button
-                        Button(action: {
-                            bolusAmount = min(
-                                effectiveBolusLimit,
-                                bolusAmount + Double(truncating: state.bolusIncrement as NSNumber)
+                            fatAmount = min(
+                                NSDecimalNumber(decimal: preset.fat).doubleValue,
+                                effectiveFatLimit
                             )
-                        }) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.title3)
-                                .tint(Color.insulin)
-                        }
-                        .buttonStyle(.borderless)
-                        .disabled(bolusAmount >= effectiveBolusLimit)
-                    }.padding(.horizontal)
 
-                    Text("Insulin")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .padding(.bottom)
+                            proteinAmount = min(
+                                NSDecimalNumber(decimal: preset.protein).doubleValue,
+                                effectiveProteinLimit
+                            )
 
-                    Spacer()
-
-                    if bolusAmount > 0.0 && bolusAmount >= effectiveBolusLimit {
-                        Text("Bolus Limit Reached!")
-                            .font(.footnote)
-                            .foregroundColor(.loopRed)
-                    }
-
-                    Button(actionButtonLabel) {
-                        if isCarbsOnly {
-                            state.sendCarbsEntry(state.carbsAmount)
-                            navigationPath.append(NavigationDestinations.acknowledgmentPending)
-                        } else {
-                            state.bolusAmount = min(bolusAmount, effectiveBolusLimit)
-                            navigationPath.append(NavigationDestinations.bolusConfirm)
+                            state.markEntryEdited()
                         }
                     }
-                    .buttonStyle(.bordered)
-                    .tint(Color.insulin)
-                    .disabled(!isCarbsOnly && (!(bolusAmount > 0.0) || bolusAmount > effectiveBolusLimit))
+                }
+            } label: {
+                Label(
+                    selectedMealPreset?.dish ?? "Select Saved Meal",
+                    systemImage: "fork.knife"
+                )
+            }
+            .tint(.orange)
 
-                    Text(String(
-                        format: "\(String(localized: "Recommended:", comment: "Recommended bolus on Watch")) %.1f \(String(localized: "U", comment: "Insulin unit"))",
-                        NSDecimalNumber(decimal: state.recommendedBolus).doubleValue
-                    ))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+            // MARK: - Carbohydrates
+
+            amountRow(
+                title: "Carbohydrates",
+                field: .carbs,
+                amount: $carbsAmount,
+                limit: effectiveCarbsLimit,
+                step: 5
+            )
+
+            // MARK: - Fat
+
+            amountRow(
+                title: "Fat",
+                field: .fat,
+                amount: $fatAmount,
+                limit: effectiveFatLimit,
+                step: 5
+            )
+
+            // MARK: - Protein
+
+            amountRow(
+                title: "Protein",
+                field: .protein,
+                amount: $proteinAmount,
+                limit: effectiveProteinLimit,
+                step: 5
+            )
+
+            Spacer()
+
+            if carbsAmount >= effectiveCarbsLimit && carbsAmount > 0 {
+                Text("Carbs Limit Reached!")
+                    .font(.footnote)
+                    .foregroundColor(.loopRed)
+            }
+
+            // MARK: - Continue / Log Carbs
+
+            Button(
+                continueToBolus
+                    ? String(localized: "Proceed")
+                    : String(localized: "Log Carbs")
+            ) {
+                let carbs = Int(min(carbsAmount, effectiveCarbsLimit))
+                let fat = Int(min(fatAmount, effectiveFatLimit))
+                let protein = Int(min(proteinAmount, effectiveProteinLimit))
+
+                if continueToBolus {
+                    state.carbsAmount = carbs
+                    state.fatAmount = fat
+                    state.proteinAmount = protein
+
+                    navigationPath.append(
+                        NavigationDestinations.bolusInput
+                    )
+                } else {
+                    state.sendMealEntry(
+                        carbs: carbs,
+                        fat: fat,
+                        protein: protein
+                    )
+
+                    navigationPath.append(
+                        NavigationDestinations.acknowledgmentPending
+                    )
+                }
+            }
+            .buttonStyle(.bordered)
+            .tint(.orange)
+            .disabled(
+                !(carbsAmount > 0 ||
+                  fatAmount > 0 ||
+                  proteinAmount > 0) ||
+                carbsAmount > effectiveCarbsLimit ||
+                fatAmount > effectiveFatLimit ||
+                proteinAmount > effectiveProteinLimit
+            )
+        }
+        .padding(.vertical, 6)
+        .background(trioBackgroundColor)
+
+        // MARK: - Entry Tracking
+
+        .onAppear {
+            state.markEntryEdited()
+        }
+        .onChange(of: carbsAmount) { state.markEntryEdited() }
+        .onChange(of: fatAmount) { state.markEntryEdited() }
+        .onChange(of: proteinAmount) { state.markEntryEdited() }
+
+        // MARK: - Manual Number Entry
+
+        .sheet(item: $editingAmount) { field in
+            NavigationStack {
+                Form {
+                    Section(field.title) {
+                        TextField(
+                            "Enter grams",
+                            text: $manualEntry
+                        )
+                    }
+                }
+                .navigationTitle("Enter Amount")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            editingAmount = nil
+                        }
+                    }
+
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            if let value = Double(manualEntry),
+                               value.isFinite,
+                               value >= 0 {
+                                switch field {
+                                case .carbs:
+                                    carbsAmount = min(
+                                        value,
+                                        effectiveCarbsLimit
+                                    )
+
+                                case .fat:
+                                    fatAmount = min(
+                                        value,
+                                        effectiveFatLimit
+                                    )
+
+                                case .protein:
+                                    proteinAmount = min(
+                                        value,
+                                        effectiveProteinLimit
+                                    )
+                                }
+                            }
+
+                            editingAmount = nil
+                        }
+                    }
                 }
             }
         }
-        .background(trioBackgroundColor)
+
+        // MARK: - Toolbar
+
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Image(systemName: "syringe.fill")
+                Image(systemName: "fork.knife")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 14, height: 14)
                     .padding()
-                    .background(Color.insulin)
+                    .background(Color.orange)
                     .foregroundStyle(.white)
                     .clipShape(Circle())
             }
         }
-        // The entry's 2 min clock restarts whenever the amount changes, including a recommendation landing
-        .onChange(of: bolusAmount) { state.markEntryEdited() }
-        .onAppear {
-            state.markEntryEdited()
-            // Set initial bolus amount to recommended value
-            // Only do this if user has not updated amount previously, e.g., when navigating to next and then back to this view
-            if bolusAmount == 0 {
-                state.requestBolusRecommendation()
-                bolusAmount = Double(truncating: NSDecimalNumber(decimal: state.recommendedBolus))
+    }
+
+    // MARK: - Amount Row
+
+    private func amountRow(
+        title: String,
+        field: AmountField,
+        amount: Binding<Double>,
+        limit: Double,
+        step: Double
+    ) -> some View {
+        VStack(spacing: 2) {
+            HStack {
+                // Minus button
+
+                Button {
+                    amount.wrappedValue = max(
+                        0,
+                        amount.wrappedValue - step
+                    )
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(.orange)
+                }
+                .buttonStyle(.borderless)
+                .disabled(amount.wrappedValue <= 0)
+
+                Spacer()
+
+                // Amount display - tap to enter a number
+
+                Text(String(format: "%.0f g", amount.wrappedValue))
+                    .font(.system(.title3, design: .rounded))
+                    .fontWeight(.bold)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        manualEntry = String(
+                            format: "%.0f",
+                            amount.wrappedValue
+                        )
+                        editingAmount = field
+                    }
+                    .focusable(true)
+                    .focused($focusedAmount, equals: field)
+                    .digitalCrownRotation(
+                        amount,
+                        from: 0,
+                        through: limit,
+                        by: 1,
+                        sensitivity: .medium,
+                        isContinuous: false,
+                        isHapticFeedbackEnabled: true
+                    )
+
+                Spacer()
+
+                // Plus button
+
+                Button {
+                    amount.wrappedValue = min(
+                        limit,
+                        amount.wrappedValue + step
+                    )
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(.orange)
+                }
+                .buttonStyle(.borderless)
+                .disabled(amount.wrappedValue >= limit)
             }
-        }
-        // Add onChange to update bolus amount when recommendation changes
-        .onChange(of: state.recommendedBolus) { oldValue, newValue in
-            // Only update if user hasn't modified the value OR if recommendation hasn't changed
-            if bolusAmount == 0 || oldValue != newValue {
-                bolusAmount = Double(truncating: NSDecimalNumber(decimal: newValue))
-            }
+            .padding(.horizontal)
+
+            Text(title)
+                .font(.caption)
+                .foregroundColor(.secondary)
         }
     }
 }
