@@ -103,6 +103,31 @@ extension Treatments {
 
         var carbsRequired: Decimal?
         var useFPUconversion: Bool = false
+        var treatmentLayout: TreatmentLayout = .default
+
+        var availableLayoutItems: Set<TreatmentLayoutItem> {
+            TreatmentLayoutItem.available(
+                useFPUconversion: useFPUconversion,
+                hasBolusModifiers: fattyMeals || sweetMeals,
+                mealTimeReminderEnabled: mealTimeReminderEnabled
+            )
+        }
+
+        /// Parts with something entered. These are shown even when the user removed them from the
+        /// layout, so what gets logged or dosed is always on screen.
+        var layoutItemsHoldingValue: Set<TreatmentLayoutItem> {
+            var items: Set<TreatmentLayoutItem> = []
+            if carbs > 0 { items.insert(.carbs) }
+            if fat > 0 || protein > 0 { items.insert(.fatAndProtein) }
+            if !note.isEmpty { items.insert(.note) }
+            if abs(date.timeIntervalSince(defaultDate)) > 1 { items.insert(.time) }
+            if useFattyMealCorrectionFactor || useSuperBolus { items.insert(.bolusModifiers) }
+            if amount > 0 { items.insert(.bolus) }
+            if mealTimeReminderMinutes > 0 { items.insert(.mealTimeReminder) }
+            if externalInsulin { items.insert(.externalInsulin) }
+            return items
+        }
+
         var dish: String = ""
         var selection: MealPresetStored?
         var summation: [String] = []
@@ -213,6 +238,9 @@ extension Treatments {
             guard isActive else {
                 return
             }
+
+            // Before the first render, so the parts do not jump into place after the sheet opens
+            treatmentLayout = settings.settings.treatmentLayout
 
             setupBolusStateConcurrently()
             subscribeToBolusProgress()
