@@ -3,8 +3,8 @@ import Swinject
 import UniformTypeIdentifiers
 
 extension TreatmentLayoutConfig {
-    /// Drag a part to move it, drag one up from the list below to add it, drop it back on that list to remove
-    /// it. The other parts move out of the way while dragging, as widgets do on the home screen.
+    /// A small copy of the treatment screen. Drag a part to move it, drag one up from the tiles below to add
+    /// it, drop it back on them to remove it. The other parts move out of the way while dragging.
     struct RootView: BaseView {
         let resolver: Resolver
 
@@ -32,6 +32,7 @@ extension TreatmentLayoutConfig {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     layoutSection
+                        .font(.footnote)
                     explanation
                     paletteSection
                 }
@@ -69,38 +70,64 @@ extension TreatmentLayoutConfig {
 
         // MARK: - Layout
 
+        /// The treatment screen in small: the same cards in the same order, with nothing entered
         private var layoutSection: some View {
-            VStack(spacing: 8) {
-                ForEach(placedItems) { item in
-                    placedRow(item)
+            VStack(spacing: 0) {
+                let items = placedItems
+                let sections = TreatmentLayoutSection.sections(from: items)
+                let firsts = Set(sections.compactMap(\.items.first))
+                let lasts = Set(sections.compactMap(\.items.last))
+
+                // One flat list, so that a part stays the same view when a drag takes it to another card
+                ForEach(items) { item in
+                    placedRow(item, startsCard: firsts.contains(item), endsCard: lasts.contains(item))
+                        .padding(.top, firsts.contains(item) && item != items.first ? 8 : 0)
                 }
 
-                fixedRow
+                fixedRow.padding(.top, 8)
             }
-            .padding(10)
+            .padding(12)
             .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(style: StrokeStyle(lineWidth: 2, dash: [5]))
-                    .foregroundColor(.gray)
+                RoundedRectangle(cornerRadius: 24)
+                    .stroke(Color.gray.opacity(0.5), lineWidth: 2)
             )
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.dragSpace)) } action: { layoutFrame = $0 }
         }
 
-        private func placedRow(_ item: TreatmentLayoutItem) -> some View {
-            row(item, highlighted: isPreviewing(item)) {
-                if item.isRequired {
-                    Image(systemName: "lock.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Button {
-                        change { $0.remove(item) }
-                    } label: {
-                        Image(systemName: "trash").foregroundStyle(Color(UIColor.systemGray))
-                    }
-                    .buttonStyle(.borderless)
+        private func placedRow(_ item: TreatmentLayoutItem, startsCard: Bool, endsCard: Bool) -> some View {
+            let shape = UnevenRoundedRectangle(
+                topLeadingRadius: startsCard ? 10 : 0,
+                bottomLeadingRadius: endsCard ? 10 : 0,
+                bottomTrailingRadius: endsCard ? 10 : 0,
+                topTrailingRadius: startsCard ? 10 : 0
+            )
+
+            return HStack(spacing: 4) {
+                miniature(item)
+                    .frame(maxWidth: .infinity)
+
+                // Required parts have no button: they cannot be removed
+                Button {
+                    change { $0.remove(item) }
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .foregroundStyle(Color(UIColor.systemGray))
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.borderless)
+                .opacity(item.isRequired ? 0 : 1)
+                .disabled(item.isRequired)
             }
+            .padding(.leading, 12)
+            .padding(.trailing, 4)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background(shape.fill(Color.chart))
+            .overlay(shape.stroke(isPreviewing(item) ? Color.accentColor : Color.clear, lineWidth: 2))
+            .overlay(alignment: .top) {
+                if !startsCard { Divider().padding(.leading, 12) }
+            }
+            .contentShape(Rectangle())
             .onDrag { startDrag(item) } preview: { dragPreview(item) }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.dragSpace)) } action: { rowFrames[item] = $0 }
             .accessibilityElement(children: .ignore)
@@ -114,26 +141,137 @@ extension TreatmentLayoutConfig {
             .modifier(RemoveAccessibilityAction(isEnabled: !item.isRequired) { change { $0.remove(item) } })
         }
 
-        /// What cannot be moved
-        private var fixedRow: some View {
-            HStack(spacing: 12) {
-                Image(systemName: "lock.fill").font(.footnote)
-                Text("Warnings and the treatment button always come last")
-                    .font(.footnote)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+        /// What the part looks like on the treatment screen
+        @ViewBuilder private func miniature(_ item: TreatmentLayoutItem) -> some View {
+            switch item {
+            case .chart:
+                miniatureChart
+            case .carbs:
+                miniatureField(Text("Carbs"), unit: "g")
+            case .fatAndProtein:
+                HStack(spacing: 8) {
+                    miniatureField(Text("Fat"), unit: "g")
+                    Divider().frame(height: 20)
+                    miniatureField(Text("Protein"), unit: "g")
+                }
+            case .time:
+                HStack {
+                    Image(systemName: "clock")
+                    Spacer()
+                    Text("Now").foregroundStyle(.secondary)
+                }
+            case .note:
+                HStack {
+                    Image(systemName: "square.and.pencil")
+                    Spacer()
+                    Text("Note...").foregroundStyle(.tertiary)
+                }
+            case .bolusModifiers:
+                HStack(spacing: 12) {
+                    if state.hasReducedBolus {
+                        Label("Reduced Bolus", systemImage: "circle")
+                    }
+                    if state.hasSuperBolus {
+                        Label("Super Bolus", systemImage: "circle")
+                    }
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            case .recommendation:
+                HStack {
+                    Text("Recommendation")
+                    Image(systemName: "info.circle").foregroundStyle(Color.accentColor)
+                    Spacer()
+                    Text(verbatim: "0 U")
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.15)))
+                }
+            case .bolus:
+                miniatureField(Text("Bolus"), unit: "U")
+            case .mealTimeReminder:
+                miniatureToggle(Text("Remind Me to Eat"))
+            case .externalInsulin:
+                miniatureToggle(Text("External Insulin"))
             }
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .accessibilityElement(children: .combine)
+        }
+
+        private func miniatureField(_ title: Text, unit: String) -> some View {
+            HStack {
+                title
+                Spacer()
+                Text(verbatim: "0 \(unit)").foregroundStyle(.tertiary)
+            }
+        }
+
+        private func miniatureToggle(_ title: Text) -> some View {
+            HStack {
+                title
+                Spacer()
+                Image(systemName: "square").foregroundStyle(.secondary)
+            }
+        }
+
+        /// A drawing of the chart card, without any values
+        private var miniatureChart: some View {
+            VStack(spacing: 6) {
+                HStack {
+                    miniaturePill("syringe", color: .blue)
+                    Spacer()
+                    miniaturePill("fork.knife", color: .orange)
+                    Spacer()
+                    miniaturePill("arrow.right.circle", color: .gray)
+                }
+                Canvas { context, size in
+                    for step in 0 ..< 40 {
+                        let x = size.width * CGFloat(step) / 60
+                        let y = size.height * (0.55 + 0.3 * sin(CGFloat(step) / 6))
+                        context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 3, height: 3)), with: .color(.green))
+                    }
+                    var forecast = Path()
+                    forecast.move(to: CGPoint(x: size.width * 2 / 3, y: size.height * 0.6))
+                    forecast.addQuadCurve(
+                        to: CGPoint(x: size.width, y: size.height * 0.7),
+                        control: CGPoint(x: size.width * 0.8, y: size.height * 0.2)
+                    )
+                    context.stroke(forecast, with: .color(.blue.opacity(0.5)), lineWidth: 4)
+                }
+                .frame(height: 54)
+            }
+            .padding(.vertical, 8)
+        }
+
+        private func miniaturePill(_ systemImage: String, color: Color) -> some View {
+            Image(systemName: systemImage)
+                .foregroundStyle(color)
+                .frame(width: 52, height: 20)
+                .background(RoundedRectangle(cornerRadius: 6).fill(color.opacity(0.2)))
+        }
+
+        /// The treatment button, which cannot be moved
+        private var fixedRow: some View {
+            VStack(spacing: 4) {
+                Text("Continue Without Treatment")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.6)))
+                    .accessibilityHidden(true)
+
+                Label("Warnings and the treatment button always come last", systemImage: "lock.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
 
         private var explanation: some View {
             HStack(alignment: .top) {
                 Image(systemName: "info.circle")
                 Text(
-                    "Drag a part to move it. Drag one up from Available Parts to add it, or drop it back onto the list to remove it. A removed part still shows up when it holds a value, for example fat and protein from a meal preset."
+                    "Drag a part to move it. Drag one up from Available Parts to add it, or drop it back there to remove it. A removed part still shows up when it holds a value, for example fat and protein from a meal preset."
                 )
             }
             .foregroundStyle(.secondary)
@@ -156,8 +294,10 @@ extension TreatmentLayoutConfig {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
 
-                ForEach(removedItems) { item in
-                    paletteRow(item)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
+                    ForEach(removedItems) { item in
+                        paletteTile(item)
+                    }
                 }
             }
             .padding(10)
@@ -169,17 +309,37 @@ extension TreatmentLayoutConfig {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.dragSpace)) } action: { paletteFrame = $0 }
         }
 
-        private func paletteRow(_ item: TreatmentLayoutItem) -> some View {
-            row(item, highlighted: isPreviewing(item)) {
-                Image(systemName: "plus").foregroundStyle(Color.accentColor)
+        private func paletteTile(_ item: TreatmentLayoutItem) -> some View {
+            tile(item)
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "plus.circle.fill")
+                        .foregroundStyle(Color.accentColor)
+                        .padding(4)
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(isPreviewing(item) ? Color.accentColor : Color.clear, lineWidth: 2)
+                )
+                .contentShape(Rectangle())
+                .onTapGesture { change { $0.placeLast(item) } }
+                .onDrag { startDrag(item) } preview: { dragPreview(item) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(Text(item.displayName))
+                .accessibilityHint(Text("Adds this part to the layout"))
+                .accessibilityAction { change { $0.placeLast(item) } }
+        }
+
+        private func tile(_ item: TreatmentLayoutItem) -> some View {
+            VStack(spacing: 6) {
+                Image(systemName: item.systemImage).font(.title3)
+                Text(item.displayName)
+                    .font(.caption2)
+                    .multilineTextAlignment(.center)
             }
-            .onTapGesture { change { $0.placeLast(item) } }
-            .onDrag { startDrag(item) } preview: { dragPreview(item) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(Text(item.displayName))
-            .accessibilityHint(Text("Adds this part to the layout"))
-            .accessibilityAction { change { $0.placeLast(item) } }
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.chart))
         }
 
         // MARK: - Dragging
@@ -226,34 +386,18 @@ extension TreatmentLayoutConfig {
             isOverPalette = false
         }
 
-        // MARK: - Rows
-
-        private func row(
-            _ item: TreatmentLayoutItem,
-            highlighted: Bool = false,
-            @ViewBuilder trailing: () -> some View
-        ) -> some View {
-            HStack(spacing: 12) {
-                Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
-                Image(systemName: item.systemImage).frame(width: 24)
-                Text(item.displayName)
-                Spacer(minLength: 0)
-                trailing()
+        /// A placed part keeps its look while dragged, a removed one its tile
+        @ViewBuilder private func dragPreview(_ item: TreatmentLayoutItem) -> some View {
+            if state.removedItems.contains(item) {
+                tile(item).frame(width: 110)
+            } else {
+                miniature(item)
+                    .font(.footnote)
+                    .padding(.horizontal, 12)
+                    .frame(width: rowFrames[item]?.width ?? 300)
+                    .frame(minHeight: 36)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.chart))
             }
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.chart))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(highlighted ? Color.accentColor : Color.gray.opacity(0.4), lineWidth: highlighted ? 2 : 1)
-            )
-            .contentShape(Rectangle())
-        }
-
-        private func dragPreview(_ item: TreatmentLayoutItem) -> some View {
-            Label(item.displayName, systemImage: item.systemImage)
-                .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.chart))
         }
     }
 
