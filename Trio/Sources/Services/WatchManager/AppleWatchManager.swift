@@ -273,16 +273,15 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
                 // the watch reads the sensor itself while the CGM shares its configuration (G7: Read on Apple Watch),
                 // as LoopKit/Loop#2545's WatchDataManager does
-                let sharingCGM = self.fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing
+                let sharingCGM = self.fetchGlucoseManager.cgmManager as? PluginConfigurationSharing
                 watchState.watchReadsSensor = sharingCGM?.isConfigurationSharingEnabled ?? false
                 watchState.phoneOwnReadingAt = self.fetchGlucoseManager.newestOwnCGMReading
                 if let cgm = sharingCGM, cgm.isConfigurationSharingEnabled {
                     // without the export's time, so an unchanged sensor leaves the watch state unchanged
                     let export = cgm.exportConfiguration()
-                    let configuration = SharedDeviceConfiguration(
+                    let configuration = SharedPluginConfiguration(
                         managerIdentifier: export.managerIdentifier,
                         asOf: .distantPast,
-                        deliveredUnits: nil,
                         state: export.state
                     )
                     watchState.watchSensorConfiguration = try? PropertyListSerialization.data(
@@ -988,7 +987,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
     /// Readings the watch read itself that this phone's CGM missed; taken only from the phone's current sensor.
     @MainActor private func receiveWatchReadings(_ raw: [[Any]], sensor: String?) {
-        guard let cgm = fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing, cgm.isConfigurationSharingEnabled else {
+        guard let cgm = fetchGlucoseManager.cgmManager as? PluginConfigurationSharing, cgm.isConfigurationSharingEnabled else {
             info(.watch, "\(raw.count) reading(s) from the watch left out: the CGM no longer shares with the watch")
             return
         }

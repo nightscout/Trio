@@ -100,6 +100,8 @@ struct ChartSelectionRow: View {
             row(font: .callout)
             row(font: .subheadline)
             row(font: .footnote)
+            row(font: .footnote).dynamicTypeSize(.large)
+            row(font: .caption2).dynamicTypeSize(.small)
         }
         // Scrubbing changes these several times a second; animating them smears the digits.
         .animation(nil, value: selectedGlucose.date)

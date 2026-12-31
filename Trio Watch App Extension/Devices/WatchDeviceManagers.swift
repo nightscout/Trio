@@ -4,11 +4,11 @@ import LoopKit
 
 // The CGMs the watch can read itself, built from the phone's exported configuration (as LoopKit/Loop#2545's
 // WatchDeviceManagers). The one place the watch names a device kit: a further CGM needs a kit that builds for watchOS
-// and implements `DeviceConfigurationSharing`, an entry in `watchCGMManagersByIdentifier` and a `WatchReadableCGM`
+// and implements `PluginConfigurationSharing`, an entry in `watchCGMManagersByIdentifier` and a `WatchReadableCGM`
 // extension below.
 
 /// What the watch shows and does with a CGM it reads itself.
-protocol WatchReadableCGM: CGMManager & DeviceConfigurationSharing {
+protocol WatchReadableCGM: CGMManager & PluginConfigurationSharing {
     /// Shown in place of the minutes under the glucose bubble: why no readings come (a code, a search, warmup).
     var watchSensorStateText: String? { get }
     /// Shown after the reading's age: a state that needs nothing done (the grace period).
@@ -34,7 +34,7 @@ let watchCGMManagersByIdentifier: [String: any WatchReadableCGM.Type] = [
 ]
 
 /// A CGM manager built from another controller's export and this watch's saved `localState`.
-func watchCGMManager(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) -> (any WatchReadableCGM)? {
+func watchCGMManager(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) -> (any WatchReadableCGM)? {
     watchCGMManagersByIdentifier[configuration.managerIdentifier]?.init(adopting: configuration, localState: localState)
 }
 

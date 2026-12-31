@@ -53,8 +53,16 @@ import Testing
             endDate: Date().addingTimeInterval(30 * 60),
             value: 1.2,
             unit: .unitsPerHour,
-            decisionId: nil
+            doseId: nil
         ))
+    }
+
+    /// Runs a store, then waits for the clock to move on. Dates have microsecond resolution, so two stores in a row
+    /// can get the same date, and rows with equal dates have no defined order.
+    private func storeWithOwnDate(_ store: () -> Void) {
+        store()
+        let now = Date()
+        while Date() == now {}
     }
 
     /// Stored rows, oldest first. Runs on the storage's context, after the stores it has queued.
@@ -88,12 +96,12 @@ import Testing
 
     @Test("A suspend and resume are stored in order") func testSuspendResumeHistory() async {
         let suspendDate = Date()
-        storage.storePumpStatus(status(.active(Date())))
-        storage.storePumpStatus(status(.suspending))
-        storage.storePumpStatus(status(.suspended(suspendDate)))
-        storage.storePumpStatus(status(.suspended(suspendDate)))
-        storage.storePumpStatus(status(.resuming))
-        storage.storePumpStatus(status(.active(Date())))
+        storeWithOwnDate { storage.storePumpStatus(status(.active(Date()))) }
+        storeWithOwnDate { storage.storePumpStatus(status(.suspending)) }
+        storeWithOwnDate { storage.storePumpStatus(status(.suspended(suspendDate))) }
+        storeWithOwnDate { storage.storePumpStatus(status(.suspended(suspendDate))) }
+        storeWithOwnDate { storage.storePumpStatus(status(.resuming)) }
+        storeWithOwnDate { storage.storePumpStatus(status(.active(Date()))) }
 
         let rows = await storedRows()
         #expect(rows.map(\.state) == ["active", "suspending", "suspended", "resuming", "active"])
@@ -103,8 +111,8 @@ import Testing
     }
 
     @Test("Delivery active since the distant past is stored as inactive") func testInactive() async throws {
-        storage.storePumpStatus(status(.active(Date())))
-        storage.storePumpStatus(status(.active(.distantPast)))
+        storeWithOwnDate { storage.storePumpStatus(status(.active(Date()))) }
+        storeWithOwnDate { storage.storePumpStatus(status(.active(.distantPast))) }
 
         #expect(await storedRows().map(\.state) == ["active", "inactive"])
         let inactive = try #require(await storage.lastPumpStatus())
@@ -112,9 +120,9 @@ import Testing
     }
 
     @Test("A removed pump is stored as unknown") func testPumpRemoved() async throws {
-        storage.storePumpStatus(status(.active(Date())))
-        storage.storePumpRemoved()
-        storage.storePumpRemoved()
+        storeWithOwnDate { storage.storePumpStatus(status(.active(Date()))) }
+        storeWithOwnDate { storage.storePumpRemoved() }
+        storeWithOwnDate { storage.storePumpRemoved() }
 
         #expect(await storedRows().map(\.state) == ["active", "unknown"])
         let removed = try #require(await storage.lastPumpStatus())
@@ -148,7 +156,8 @@ import Testing
             as: "monitor/status.json"
         )
 
-        _ = BasePumpStatusStorage(resolver: resolver, contextProvider: { testContext })
+        #expect(await storage.lastPumpStatus() == nil)
+        await storage.migrateLegacyStatusFile()
 
         let rows = await storedRows()
         #expect(rows.map(\.state) == ["suspended"])

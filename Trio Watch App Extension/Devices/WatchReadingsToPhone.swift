@@ -34,7 +34,7 @@ import WatchConnectivity
         guard let configuration,
               let raw = try? PropertyListSerialization.propertyList(from: configuration, format: nil) as? [String: Any]
         else { return nil }
-        return SharedDeviceConfiguration(rawValue: raw)?.state
+        return SharedPluginConfiguration(rawValue: raw)?.state
     }
 
     /// The readings to send: newer than the phone's newest and than those sent, and the one just taken only while the

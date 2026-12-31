@@ -60,9 +60,9 @@ extension WatchConfig {
         /// The CGM manager's own Read on Apple Watch is the source; this only shows it.
         func refreshWatchSensor() {
             let cgm = fetchGlucoseManager.cgmManager
-            cgmSharesWithWatch = cgm is DeviceConfigurationSharing
+            cgmSharesWithWatch = cgm is PluginConfigurationSharing
             cgmName = cgm?.localizedTitle ?? ""
-            watchReadsSensor = (cgm as? DeviceConfigurationSharing)?.isConfigurationSharingEnabled ?? false
+            watchReadsSensor = (cgm as? PluginConfigurationSharing)?.isConfigurationSharingEnabled ?? false
         }
 
         static func previewRingStops(for settings: TrioSettings) -> [ComplicationRingStop] {
