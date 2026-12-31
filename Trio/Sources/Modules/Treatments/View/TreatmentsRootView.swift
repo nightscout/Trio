@@ -391,6 +391,16 @@ extension Treatments {
                 // Queue the target
                 pendingScrollTarget = targetID
             }
+
+            // Going from the note to a number field swaps keyboards, which can undo or skip the scroll
+            // above, so it is repeated once the new keyboard has settled.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(600))
+                guard focusedField.map(layoutItem(containing:)) == targetID else { return }
+                withAnimation {
+                    proxy.scrollTo(targetID, anchor: .center)
+                }
+            }
         }
 
         /// Performs the scroll queued by `scrollFocusedFieldIntoView`
