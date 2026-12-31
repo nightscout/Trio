@@ -1,12 +1,10 @@
-import CoreTransferable
 import Foundation
-import UniformTypeIdentifiers
 
 /// A part of the treatment screen that the user can move.
 ///
 /// The low glucose warning and the treatment button, which also shows the limits, are not parts:
 /// they always come last and cannot be moved or removed.
-enum TreatmentLayoutItem: String, CaseIterable, Identifiable, Codable, Hashable, Transferable {
+enum TreatmentLayoutItem: String, CaseIterable, Identifiable, Codable, Hashable {
     case chart
     case carbs
     case fatAndProtein
@@ -26,10 +24,6 @@ enum TreatmentLayoutItem: String, CaseIterable, Identifiable, Codable, Hashable,
     }
 
     var id: String { rawValue }
-
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .json)
-    }
 
     /// Required parts can be moved, but not removed: they show what a dose is based on.
     var isRequired: Bool {
@@ -182,6 +176,16 @@ struct TreatmentLayout: Equatable {
         let newTargetIndex = order.firstIndex(of: target) ?? order.endIndex
         order.insert(item, at: isMovingDown ? newTargetIndex + 1 : newTargetIndex)
         hidden.remove(item)
+    }
+
+    /// Puts `item` at `index` among the placed parts, after the last one if `index` is past the end
+    mutating func move(_ item: TreatmentLayoutItem, to index: Int, available: Set<TreatmentLayoutItem>) {
+        let placed = placedItems(available: available)
+        if placed.indices.contains(index) {
+            place(item, on: placed[index])
+        } else if placed.last != item {
+            placeLast(item)
+        }
     }
 
     mutating func placeLast(_ item: TreatmentLayoutItem) {

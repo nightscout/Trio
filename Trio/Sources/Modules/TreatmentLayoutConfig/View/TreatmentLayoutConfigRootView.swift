@@ -1,17 +1,29 @@
 import SwiftUI
 import Swinject
+import UniformTypeIdentifiers
 
 extension TreatmentLayoutConfig {
-    /// Same way of working as the Live Activity's Widget Configuration: drag a part to move it, drag one
-    /// up from the list below to add it, drop it back on that list to remove it.
+    /// Drag a part to move it, drag one up from the list below to add it, drop it back on that list to remove
+    /// it. The other parts move out of the way while dragging, as widgets do on the home screen.
     struct RootView: BaseView {
         let resolver: Resolver
 
         @StateObject var state = StateModel()
 
-        @State private var targetedItem: TreatmentLayoutItem?
-        @State private var isEndTargeted = false
-        @State private var isPaletteTargeted = false
+        @State private var draggedItem: TreatmentLayoutItem?
+        /// The layout as it would be if the dragged part were dropped now. Saved only on a drop, so a drag
+        /// that leaves the page changes nothing.
+        @State private var draft: TreatmentLayout?
+        @State private var isOverPalette = false
+        @State private var rowFrames: [TreatmentLayoutItem: CGRect] = [:]
+        @State private var layoutFrame = CGRect.zero
+        @State private var paletteFrame = CGRect.zero
+
+        private static let dragSpace = "treatmentLayoutDrag"
+
+        private var shownLayout: TreatmentLayout { draft ?? state.layout }
+        private var placedItems: [TreatmentLayoutItem] { shownLayout.placedItems(available: state.available) }
+        private var removedItems: [TreatmentLayoutItem] { shownLayout.removedItems(available: state.available) }
 
         @Environment(\.colorScheme) var colorScheme
         @Environment(AppState.self) var appState
@@ -24,6 +36,14 @@ extension TreatmentLayoutConfig {
                     paletteSection
                 }
                 .padding()
+                .contentShape(Rectangle())
+                .coordinateSpace(name: Self.dragSpace)
+                .onDrop(of: [.plainText], delegate: LayoutDropDelegate(
+                    isDragging: draggedItem != nil,
+                    move: preview,
+                    exit: endPreview,
+                    drop: commit
+                ))
             }
             .scrollContentBackground(.hidden)
             .background(appState.trioBackgroundColor(for: colorScheme))
@@ -51,7 +71,7 @@ extension TreatmentLayoutConfig {
 
         private var layoutSection: some View {
             VStack(spacing: 8) {
-                ForEach(state.placedItems) { item in
+                ForEach(placedItems) { item in
                     placedRow(item)
                 }
 
@@ -63,10 +83,11 @@ extension TreatmentLayoutConfig {
                     .stroke(style: StrokeStyle(lineWidth: 2, dash: [5]))
                     .foregroundColor(.gray)
             )
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.dragSpace)) } action: { layoutFrame = $0 }
         }
 
         private func placedRow(_ item: TreatmentLayoutItem) -> some View {
-            row(item, highlighted: targetedItem == item) {
+            row(item, highlighted: isPreviewing(item)) {
                 if item.isRequired {
                     Image(systemName: "lock.fill")
                         .font(.footnote)
@@ -80,23 +101,12 @@ extension TreatmentLayoutConfig {
                     .buttonStyle(.borderless)
                 }
             }
-            .draggable(item) { dragPreview(item) }
-            .dropDestination(for: TreatmentLayoutItem.self) { dropped, _ in
-                targetedItem = nil
-                guard let dropped = dropped.first, dropped != item else { return false }
-                change { $0.place(dropped, on: item) }
-                return true
-            } isTargeted: { hovering in
-                if hovering {
-                    targetedItem = item
-                } else if targetedItem == item {
-                    targetedItem = nil
-                }
-            }
+            .onDrag { startDrag(item) } preview: { dragPreview(item) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.dragSpace)) } action: { rowFrames[item] = $0 }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(item.displayName))
             .accessibilityValue(
-                Text("Position \((state.placedItems.firstIndex(of: item) ?? 0) + 1) of \(state.placedItems.count)")
+                Text("Position \((placedItems.firstIndex(of: item) ?? 0) + 1) of \(placedItems.count)")
             )
             .accessibilityHint(item.isRequired ? Text("Always shown") : Text(verbatim: ""))
             .accessibilityAction(named: Text("Move up")) { withAnimation { state.moveUp(item) } }
@@ -104,7 +114,7 @@ extension TreatmentLayoutConfig {
             .modifier(RemoveAccessibilityAction(isEnabled: !item.isRequired) { change { $0.remove(item) } })
         }
 
-        /// What cannot be moved. Dropping a part here puts it last.
+        /// What cannot be moved
         private var fixedRow: some View {
             HStack(spacing: 12) {
                 Image(systemName: "lock.fill").font(.footnote)
@@ -116,17 +126,6 @@ extension TreatmentLayoutConfig {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(Rectangle())
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(isEndTargeted ? Color.accentColor : Color.clear, lineWidth: 2)
-            )
-            .dropDestination(for: TreatmentLayoutItem.self) { dropped, _ in
-                isEndTargeted = false
-                guard let dropped = dropped.first else { return false }
-                change { $0.placeLast(dropped) }
-                return true
-            } isTargeted: { isEndTargeted = $0 }
             .accessibilityElement(children: .combine)
         }
 
@@ -150,14 +149,14 @@ extension TreatmentLayoutConfig {
                     .foregroundStyle(.secondary)
                     .font(.footnote)
 
-                if state.removedItems.isEmpty {
+                if removedItems.isEmpty {
                     Text("Every part is in the layout.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
 
-                ForEach(state.removedItems) { item in
+                ForEach(removedItems) { item in
                     paletteRow(item)
                 }
             }
@@ -165,27 +164,66 @@ extension TreatmentLayoutConfig {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(Color.gray.opacity(isPaletteTargeted ? 0.25 : 0.1))
+                    .fill(Color.gray.opacity(isOverPalette ? 0.25 : 0.1))
             )
-            .dropDestination(for: TreatmentLayoutItem.self) { dropped, _ in
-                isPaletteTargeted = false
-                guard let dropped = dropped.first, !dropped.isRequired else { return false }
-                change { $0.remove(dropped) }
-                return true
-            } isTargeted: { isPaletteTargeted = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.dragSpace)) } action: { paletteFrame = $0 }
         }
 
         private func paletteRow(_ item: TreatmentLayoutItem) -> some View {
-            row(item) {
+            row(item, highlighted: isPreviewing(item)) {
                 Image(systemName: "plus").foregroundStyle(Color.accentColor)
             }
             .onTapGesture { change { $0.placeLast(item) } }
-            .draggable(item) { dragPreview(item) }
+            .onDrag { startDrag(item) } preview: { dragPreview(item) }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(Text(item.displayName))
             .accessibilityHint(Text("Adds this part to the layout"))
             .accessibilityAction { change { $0.placeLast(item) } }
+        }
+
+        // MARK: - Dragging
+
+        private func startDrag(_ item: TreatmentLayoutItem) -> NSItemProvider {
+            draggedItem = item
+            draft = nil
+            return NSItemProvider(object: item.rawValue as NSString)
+        }
+
+        private func isPreviewing(_ item: TreatmentLayoutItem) -> Bool {
+            draft != nil && draggedItem == item
+        }
+
+        /// Shows the layout with the dragged part where the finger is
+        private func preview(at location: CGPoint) {
+            guard let item = draggedItem else { return }
+            var next = shownLayout
+            let overPalette = location.y >= paletteFrame.minY
+
+            if overPalette {
+                // A required part cannot be removed, so it goes back to where it was
+                if !next.remove(item) { next = state.layout }
+            } else if location.y <= layoutFrame.maxY {
+                let index = placedItems.filter { $0 != item && (rowFrames[$0]?.midY ?? 0) < location.y }.count
+                next.move(item, to: index, available: state.available)
+            }
+
+            isOverPalette = overPalette && !item.isRequired
+            guard next != shownLayout else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { draft = next }
+        }
+
+        private func endPreview() {
+            isOverPalette = false
+            withAnimation(.easeInOut(duration: 0.2)) { draft = nil }
+        }
+
+        private func commit(at location: CGPoint) {
+            preview(at: location)
+            if let draft { change { $0 = draft } }
+            draft = nil
+            draggedItem = nil
+            isOverPalette = false
         }
 
         // MARK: - Rows
@@ -216,6 +254,28 @@ extension TreatmentLayoutConfig {
             Label(item.displayName, systemImage: item.systemImage)
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color.chart))
+        }
+    }
+
+    /// One target for the whole page, so that leaving the page is the only way to leave it
+    private struct LayoutDropDelegate: DropDelegate {
+        let isDragging: Bool
+        let move: (CGPoint) -> Void
+        let exit: () -> Void
+        let drop: (CGPoint) -> Void
+
+        func validateDrop(info _: DropInfo) -> Bool { isDragging }
+
+        func dropUpdated(info: DropInfo) -> DropProposal? {
+            move(info.location)
+            return DropProposal(operation: .move)
+        }
+
+        func dropExited(info _: DropInfo) { exit() }
+
+        func performDrop(info: DropInfo) -> Bool {
+            drop(info.location)
+            return true
         }
     }
 

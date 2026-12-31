@@ -65,6 +65,22 @@ import Testing
         #expect(Set(layout.order) == everything)
     }
 
+    @Test("A dragged part goes to the position under it") func movesToPosition() {
+        let all = Set(TreatmentLayoutItem.allCases)
+        var layout = TreatmentLayout.default
+
+        layout.move(.chart, to: 2, available: all)
+        #expect(layout.placedItems(available: all).firstIndex(of: .chart) == 2)
+        layout.move(.chart, to: 0, available: all)
+        #expect(layout == .default)
+        layout.move(.carbs, to: all.count, available: all)
+        #expect(layout.placedItems(available: all).last == .carbs)
+
+        layout.remove(.note)
+        layout.move(.note, to: 1, available: all)
+        #expect(layout.placedItems(available: all)[1] == .note)
+    }
+
     @Test("A removed part comes back where it is dropped") func addsPart() {
         var layout = TreatmentLayout.default
         layout.remove(.note)
