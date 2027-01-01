@@ -752,7 +752,7 @@ import Testing
                 .map { RepeatingScheduleValue(startTime: TimeInterval($0.offset * 3600), value: $0.element) }
             let packet = DanaBasalSetProfileRate(options: PacketBasalSetProfileRate(
                 profileNumber: 0,
-                profileBasalRate: DanaKitPumpManagerState.convertBasal(items)
+                profileBasalRate: try DanaKitPumpManagerState.convertBasal(items)
             ))
             let data = try packet.generate()
             return (0 ..< 24).map { UInt16(data[1 + $0 * 2]) | UInt16(data[2 + $0 * 2]) << 8 }
