@@ -1,7 +1,7 @@
 import Foundation
 
-struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
-    enum Direction: String, JSON {
+public struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
+    public enum Direction: String, JSON {
         case tripleUp = "TripleUp"
         case doubleUp = "DoubleUp"
         case singleUp = "SingleUp"
@@ -75,7 +75,7 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         case transmitterID
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         let legacyId = try container.decodeIfPresent(String.self, forKey: .legacyId)
@@ -120,7 +120,7 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         transmitterID = try container.decodeIfPresent(String.self, forKey: .transmitterID)
     }
 
-    init(
+    public init(
         id: String = UUID().uuidString,
         legacyId: String? = nil,
         sgv: Int? = nil,
@@ -155,48 +155,48 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
     }
 
     let legacyId: String?
-    var id: String
-    var sgv: Int?
-    var mbg: Int?
-    var direction: Direction?
-    let date: Decimal
-    let dateString: Date
-    let unfiltered: Decimal?
-    let filtered: Decimal?
-    let noise: Int?
-    var glucose: Int?
-    var type: String? = nil
-    var activationDate: Date? = nil
-    var sessionStartDate: Date? = nil
-    var transmitterID: String? = nil
-    var isStateValid: Bool { sgv ?? 0 >= 39 && noise ?? 1 != 4 }
+    public var id: String
+    public var sgv: Int?
+    public var mbg: Int?
+    public var direction: Direction?
+    public let date: Decimal
+    public let dateString: Date
+    public let unfiltered: Decimal?
+    public let filtered: Decimal?
+    public let noise: Int?
+    public var glucose: Int?
+    public var type: String? = nil
+    public var activationDate: Date? = nil
+    public var sessionStartDate: Date? = nil
+    public var transmitterID: String? = nil
+    public var isStateValid: Bool { sgv ?? 0 >= 39 && noise ?? 1 != 4 }
 
     // TODO: remove this custom Equatable/Hashable. Keying identity on `dateString` is a footgun:
     // two distinct readings at the same instant collide, and the same reading at different date
     // precision compares unequal. `id` (the sync identifier) is the natural key. It's currently
     // safe to leave — nothing live compares `BloodGlucose` via ==/hash (only the unused
     // `History.Glucose` reaches it) — but it should be removed in its own change.
-    static func == (lhs: BloodGlucose, rhs: BloodGlucose) -> Bool {
+    public static func == (lhs: BloodGlucose, rhs: BloodGlucose) -> Bool {
         lhs.dateString == rhs.dateString
     }
 
-    func hash(into hasher: inout Hasher) {
+    public func hash(into hasher: inout Hasher) {
         hasher.combine(dateString)
     }
 }
 
-enum GlucoseUnits: String, JSON, Equatable, CaseIterable, Identifiable {
+public enum GlucoseUnits: String, JSON, Equatable, CaseIterable, Identifiable {
     case mgdL = "mg/dL"
     case mmolL = "mmol/L"
 
     static let exchangeRate: Decimal = 0.0555
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 }
 
 extension Int {
     var asMmolL: Decimal {
-        Trio.rounded(Decimal(self) * GlucoseUnits.exchangeRate, scale: 1, roundingMode: .plain)
+        (Decimal(self) * GlucoseUnits.exchangeRate).rounded(toPlaces: 1)
     }
 
     func formatted(for units: GlucoseUnits) -> String {
@@ -214,11 +214,11 @@ extension Decimal {
     }
 
     var asMmolL: Decimal {
-        Trio.rounded(self * GlucoseUnits.exchangeRate, scale: 1, roundingMode: .plain)
+        (self * GlucoseUnits.exchangeRate).rounded(toPlaces: 1)
     }
 
     var asMgdL: Decimal {
-        Trio.rounded(self / GlucoseUnits.exchangeRate, scale: 0, roundingMode: .plain)
+        (self / GlucoseUnits.exchangeRate).rounded(toPlaces: 0)
     }
 
     func formatted(for units: GlucoseUnits, locale: Locale = .autoupdatingCurrent) -> String {
@@ -258,11 +258,11 @@ extension Double {
     }
 
     var asMmolL: Decimal {
-        Trio.rounded(Decimal(self) * GlucoseUnits.exchangeRate, scale: 1, roundingMode: .plain)
+        (Decimal(self) * GlucoseUnits.exchangeRate).rounded(toPlaces: 1)
     }
 
     var asMgdL: Decimal {
-        Trio.rounded(Decimal(self) / GlucoseUnits.exchangeRate, scale: 0, roundingMode: .plain)
+        (Decimal(self) / GlucoseUnits.exchangeRate).rounded(toPlaces: 0)
     }
 
     func formatted(for units: GlucoseUnits) -> String {
