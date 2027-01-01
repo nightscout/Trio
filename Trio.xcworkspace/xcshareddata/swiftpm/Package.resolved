@@ -1,5 +1,5 @@
 {
-  "originHash" : "0f1125b2273e652b53d0a712274a52af5f028a483dfbbe819d2273cfe9d18159",
+  "originHash" : "42561b2c7ff6572c3e99f02dff30f6248e8ca4967ac9f9367dc9c8af0dd400ff",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -62,6 +62,15 @@
       "state" : {
         "revision" : "95ba89b494aaff5f3cd2933c03b9a890323dbf2c",
         "version" : "1.13.0"
+      }
+    },
+    {
+      "identity" : "elbbeptransport",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/dabear/elbbepTransport.git",
+      "state" : {
+        "revision" : "fee5c3773d22237caba9172c912906c1a89cc5d9",
+        "version" : "1.4.14"
       }
     },
     {
