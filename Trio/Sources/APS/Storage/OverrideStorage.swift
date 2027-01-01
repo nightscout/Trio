@@ -290,12 +290,26 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
             }
 
             return fetchedOverrideRuns.map { overrideRun in
+                var createdAt = (overrideRun.startDate ?? overrideRun.override?.date) ?? Date()
+                // An unedited copy of a running preset is dated one second later for local ordering.
+                // Use the original preset date to replace its Nightscout treatment.
+                if let override = overrideRun.override, !override.isPreset, let id = override.id, let name = overrideRun.name {
+                    let request = OverrideStored.fetchRequest()
+                    request.predicate = NSPredicate(
+                        format: "id == %@ AND isPreset == YES AND name == %@ AND date == %@",
+                        id, name, createdAt.addingTimeInterval(-1) as NSDate
+                    )
+                    request.fetchLimit = 1
+                    if let presetDate = try? context.fetch(request).first?.date {
+                        createdAt = presetDate
+                    }
+                }
                 var durationInMinutes = (overrideRun.endDate?.timeIntervalSince(overrideRun.startDate ?? Date()) ?? 1) / 60
                 durationInMinutes = durationInMinutes < 1 ? 1 : durationInMinutes
                 return NightscoutExercise(
                     duration: Int(durationInMinutes),
                     eventType: OverrideStored.EventType.nsExercise,
-                    createdAt: (overrideRun.startDate ?? overrideRun.override?.date) ?? Date(),
+                    createdAt: createdAt,
                     enteredBy: NightscoutExercise.local,
                     notes: overrideRun.name ?? String(localized: "Custom Override"),
                     id: overrideRun.id
