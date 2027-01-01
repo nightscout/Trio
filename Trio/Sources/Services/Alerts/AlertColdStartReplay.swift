@@ -38,6 +38,8 @@ enum AlertColdStartReplay {
         isMuted: Bool
     ) -> Decision {
         if GlucoseAlertType(slug: entry.alertIdentifier) != nil { return .acknowledgeSilently }
+        // A leftover alarm test has nothing to tell the user after a relaunch.
+        if AlarmTester.isTest(alertIdentifier: entry.alertIdentifier) { return .acknowledgeSilently }
 
         // Rebuild the trigger relative to issuance: elapsed delayed →
         // immediate, pending delayed → remaining interval (keeps the
