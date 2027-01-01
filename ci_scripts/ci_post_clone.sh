@@ -11,7 +11,8 @@ cd "$CI_PRIMARY_REPOSITORY_PATH"
 # new in nightscout/Trio's branch of the same name, so nobody has to sync their fork. This changes only the copy being
 # built, never the fork. If the update can't be added, the build stops: the fork may be much older than the Trio people
 # are running, and they would go back to old code.
-if { [ "$AUTO_UPDATE" = true ] || [ "$AUTO_UPDATE" = 1 ]; } && [ -z "$AUTO_UPDATED" ]; then
+auto_update=$(echo "$AUTO_UPDATE" | tr "[:upper:]" "[:lower:]")
+if { [ "$auto_update" = true ] || [ "$auto_update" = 1 ]; } && [ -z "$AUTO_UPDATED" ]; then
     if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
         # Not the submodules: some of their old commits no longer exist, and git would report that as a failure.
         git fetch --unshallow --no-recurse-submodules origin
@@ -56,6 +57,7 @@ if [ -n "$CI_BRANCH" ]; then
 fi
 
 # the modules Trio builds from (LoopKit, OmnipodKit, G7SensorKit, ...)
+git submodule sync --recursive
 git submodule update --init --recursive
 
 # Customize Trio, as the GitHub build does: the patches saved in patches/ (after the submodules, since patches can

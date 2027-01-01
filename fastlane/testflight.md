@@ -333,6 +333,7 @@ When the workflow has the environment variable `AUTO_UPDATE` set to `true`, `ci_
 * This applies to every build of that workflow, including one you start by hand
 * If your own changes conflict with the update, the build fails and the log says why. The Trio you have installed is not affected
 * Without the variable, Xcode Cloud builds your fork as it is
+* In TestFlight, turn off **Automatic Updates** for Trio, so that you choose when a new build is installed on your phone
 
 ### Build numbers: set Xcode Cloud's next build number first
 
