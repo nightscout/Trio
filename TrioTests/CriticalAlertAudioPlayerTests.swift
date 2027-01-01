@@ -191,4 +191,100 @@ import Testing
         #expect(CriticalAlertAlarmScheduler.fireDate(for: .delayed(interval: 0), now: now) > now)
         #expect(CriticalAlertAlarmScheduler.fireDate(for: .immediate, now: now) == now.addingTimeInterval(2))
     }
+
+    private let system = FakeAlarmSystem()
+    private let alert: LoopKit.Alert = {
+        let content = LoopKit.Alert.Content(title: "Title", body: "Body", acknowledgeActionButtonLabel: "OK")
+        return LoopKit.Alert(
+            identifier: LoopKit.Alert.Identifier(managerIdentifier: "test", alertIdentifier: "delayed"),
+            foregroundContent: content,
+            backgroundContent: content,
+            trigger: .delayed(interval: 7200)
+        )
+    }()
+
+    private var alarmID: UUID { CriticalAlertAlarmScheduler.alarmID(for: alert.identifier) }
+
+    @Test("Cancelling removes a scheduled alarm") func cancel() async throws {
+        let scheduler = CriticalAlertAlarmScheduler(system: system)
+        scheduler.scheduleAlarm(for: alert) {}
+        try await system.finishScheduling()
+
+        scheduler.cancelAlarm(for: alert.identifier)
+
+        #expect(system.cancelled == [alarmID])
+        #expect(system.alarms.isEmpty)
+        #expect(!scheduler.isScheduledForLater(alert.identifier))
+    }
+
+    @Test("Re-arming cancels the old alarm and sets a new one") func rearm() async throws {
+        let scheduler = CriticalAlertAlarmScheduler(system: system)
+        scheduler.scheduleAlarm(for: alert) {}
+        try await system.finishScheduling()
+
+        scheduler.scheduleAlarm(for: alert) {}
+        try await system.finishScheduling()
+
+        #expect(system.cancelled == [alarmID])
+        #expect(system.alarms == [alarmID])
+        #expect(scheduler.isScheduledForLater(alert.identifier))
+    }
+
+    @Test("Re-arming while the first is still scheduling leaves the alarm to the newer one") func rearmInFlight() async throws {
+        let scheduler = CriticalAlertAlarmScheduler(system: system)
+        scheduler.scheduleAlarm(for: alert) {}
+        scheduler.scheduleAlarm(for: alert) {}
+
+        try await system.finishScheduling()
+        try await system.finishScheduling()
+
+        #expect(system.cancelled.isEmpty)
+        #expect(system.alarms == [alarmID])
+        #expect(scheduler.isScheduledForLater(alert.identifier))
+    }
+
+    @Test("A retraction while AlarmKit is still scheduling cancels the alarm") func retractInFlight() async throws {
+        let scheduler = CriticalAlertAlarmScheduler(system: system)
+        scheduler.scheduleAlarm(for: alert) {}
+        scheduler.cancelAlarm(for: alert.identifier)
+        #expect(system.cancelled.isEmpty)
+
+        try await system.finishScheduling()
+
+        #expect(system.cancelled == [alarmID])
+        #expect(system.alarms.isEmpty)
+        #expect(!scheduler.isScheduledForLater(alert.identifier))
+    }
+}
+
+/// Holds each schedule call open until `finishScheduling`, like AlarmKit still working on it.
+@MainActor private final class FakeAlarmSystem: AlarmSystem {
+    let isAuthorized = true
+    private(set) var alarms: [UUID] = []
+    private(set) var cancelled: [UUID] = []
+    private var pending: [(id: UUID, continuation: CheckedContinuation<Void, Never>)] = []
+
+    func isAlerting(id: UUID) -> Bool? { alarms.contains(id) ? false : nil }
+
+    func schedule(id: UUID, alert _: LoopKit.Alert, fireDate _: Date) async {
+        await withCheckedContinuation { pending.append((id, $0)) }
+    }
+
+    func cancel(id: UUID) {
+        cancelled.append(id)
+        alarms.removeAll { $0 == id }
+    }
+
+    func stop(id: UUID) {
+        alarms.removeAll { $0 == id }
+    }
+
+    /// Completes the oldest open call and lets the scheduler react to it.
+    func finishScheduling() async throws {
+        while pending.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        let call = pending.removeFirst()
+        if !alarms.contains(call.id) { alarms.append(call.id) }
+        call.continuation.resume()
+        try await Task.sleep(for: .milliseconds(100))
+    }
 }
