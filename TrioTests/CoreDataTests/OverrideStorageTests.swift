@@ -277,8 +277,13 @@ import Testing
         #expect(longRunning.eventType == .nsExercise, "Event type should be exercise")
     }
 
-    @Test("Copied override runs use the original preset date", arguments: [true, false])
-    func testCopiedOverrideRunDate(matchingID: Bool) async throws {
+    enum PresetScenario: CaseIterable {
+        case matching, unrelatedID, renamedCopy, restartedPreset
+    }
+
+    @Test("Only matching copied runs use the original preset date", arguments: PresetScenario.allCases)
+    func testCopiedOverrideRunDate(scenario: PresetScenario) async throws {
+        let runID = UUID()
         let presetDate = Date().addingTimeInterval(-3600)
         let copyDate = presetDate.addingTimeInterval(1)
         let presetID = UUID().uuidString
@@ -287,17 +292,17 @@ import Testing
             let preset = OverrideStored(context: self.testContext)
             preset.id = presetID
             preset.name = "Preset"
-            preset.date = presetDate
+            preset.date = scenario == .restartedPreset ? presetDate.addingTimeInterval(120) : presetDate
             preset.isPreset = true
 
             let copy = OverrideStored(context: self.testContext)
-            copy.id = matchingID ? presetID : UUID().uuidString
-            copy.name = preset.name
+            copy.id = scenario == .unrelatedID ? UUID().uuidString : presetID
+            copy.name = scenario == .renamedCopy ? "Custom Override" : preset.name
             copy.date = copyDate
             copy.isPreset = false
 
             let run = OverrideRunStored(context: self.testContext)
-            run.id = UUID()
+            run.id = runID
             run.name = copy.name
             run.startDate = copyDate
             run.endDate = copyDate.addingTimeInterval(60)
@@ -307,8 +312,8 @@ import Testing
         }
 
         let runs = try await storage.getOverrideRunsNotYetUploadedToNightscout()
-        let run = try #require(runs.first { $0.notes == "Preset" })
-        #expect(run.createdAt == (matchingID ? presetDate : copyDate))
+        let run = try #require(runs.first { $0.id == runID })
+        #expect(run.createdAt == (scenario == .matching ? presetDate : copyDate))
         #expect(run.duration == 1)
     }
 }

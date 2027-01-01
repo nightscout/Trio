@@ -289,7 +289,7 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return try fetchedOverrideRuns.map { overrideRun in
+            return fetchedOverrideRuns.map { overrideRun in
                 var createdAt = (overrideRun.startDate ?? overrideRun.override?.date) ?? Date()
                 // An unedited copy of a running preset is dated one second later for local ordering.
                 // Use the original preset date to replace its Nightscout treatment.
@@ -300,7 +300,7 @@ final class BaseOverrideStorage: @preconcurrency OverrideStorage, Injectable {
                         id, name, createdAt.addingTimeInterval(-1) as NSDate
                     )
                     request.fetchLimit = 1
-                    if let presetDate = try context.fetch(request).first?.date {
+                    if let presetDate = try? context.fetch(request).first?.date {
                         createdAt = presetDate
                     }
                 }
