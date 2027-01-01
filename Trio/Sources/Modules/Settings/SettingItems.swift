@@ -247,6 +247,11 @@ enum SettingItems {
             path: ["Features", "Treatments", "Quick-Pick Treatments"]
         ),
         SettingItem(
+            title: "Treatment Layout",
+            view: .treatmentLayoutConfig,
+            path: ["Features", "Treatments", "Treatment Layout"]
+        ),
+        SettingItem(
             title: "Meal Settings",
             view: .mealSettings,
             searchContents: [

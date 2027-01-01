@@ -15,6 +15,7 @@ struct TreatmentsSettingsView: BaseView {
             Section {
                 Text("Bolus Calculator").navigationLink(to: .bolusCalculatorConfig, from: self)
                 Text("Quick-Pick Treatments").navigationLink(to: .quickPickTreatmentsConfig, from: self)
+                Text("Treatment Layout").navigationLink(to: .treatmentLayoutConfig, from: self)
                 Text("Meal Settings").navigationLink(to: .mealSettings, from: self)
             }
             .listRowBackground(Color.chart)

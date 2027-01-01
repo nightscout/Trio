@@ -33,6 +33,7 @@ enum Screen: Identifiable, Hashable {
     case userInterfaceSettings
     case bolusCalculatorConfig
     case quickPickTreatmentsConfig
+    case treatmentLayoutConfig
     case dynamicISF
     case calibrations
     case shortcutsConfig
@@ -145,6 +146,8 @@ extension Screen {
             BolusCalculatorConfig.RootView(resolver: resolver)
         case .quickPickTreatmentsConfig:
             QuickPickTreatmentsConfig.RootView(resolver: resolver)
+        case .treatmentLayoutConfig:
+            TreatmentLayoutConfig.RootView(resolver: resolver)
         case .dynamicISF:
             DynamicSettings.RootView(resolver: resolver)
         case .calibrations:

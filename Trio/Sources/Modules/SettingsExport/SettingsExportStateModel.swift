@@ -768,6 +768,15 @@ extension SettingsExport {
                 addSetting(
                     category: featuresCategory,
                     subcategory: treatmentsSubcategory,
+                    name: String(localized: "Treatment Layout"),
+                    value: trioSettings.treatmentLayout
+                        .placedItems(available: TreatmentLayoutItem.available(in: trioSettings))
+                        .map(\.displayName)
+                        .joined(separator: ", ")
+                )
+                addSetting(
+                    category: featuresCategory,
+                    subcategory: treatmentsSubcategory,
                     name: String(localized: "Max Carbs"),
                     value: String(describing: trioSettings.maxCarbs),
                     unit: String(localized: "g", comment: "Units for carbs")

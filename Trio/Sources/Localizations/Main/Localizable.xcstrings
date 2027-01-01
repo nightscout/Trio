@@ -43481,6 +43481,9 @@
         }
       }
     },
+    "Adds this part to the layout" : {
+
+    },
     "Adds this widget to the layout" : {
       "localizations" : {
         "bg" : {
@@ -54328,6 +54331,9 @@
         }
       }
     },
+    "Always shown" : {
+
+    },
     "Ambulatory Glucose Profile (AGP)" : {
       "localizations" : {
         "bg" : {
@@ -64289,6 +64295,9 @@
           }
         }
       }
+    },
+    "Available Parts" : {
+
     },
     "Available Rings:" : {
       "localizations" : {
@@ -90371,6 +90380,9 @@
           }
         }
       }
+    },
+    "Chart, IOB and COB" : {
+      "comment" : "Treatment layout part"
     },
     "Check Cannula" : {
       "extractionState" : "manual",
@@ -134329,12 +134341,15 @@
         }
       }
     },
-    "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it." : {
+    "Drag a part to move it. Drag one up from Available Parts to add it, or drop it back there to remove it. A removed part still shows up when it holds a value, for example fat and protein from a meal preset." : {
+
+    },
+    "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it." : {
       "localizations" : {
         "bg" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "cs" : {
@@ -134346,7 +134361,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "de" : {
@@ -134358,7 +134373,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "fr" : {
@@ -134370,19 +134385,19 @@
         "he" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "nb-NO" : {
@@ -134394,7 +134409,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "pl" : {
@@ -134406,49 +134421,49 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back onto the list to remove it."
+            "value" : "Drag a widget to move it. Drag one up from Available Widgets to add it, or drop it back there to remove it."
           }
         },
         "zh-Hant" : {
@@ -152357,6 +152372,9 @@
           }
         }
       }
+    },
+    "Every part is in the layout." : {
+
     },
     "Everything you enter here can be adjusted later in the app." : {
       "localizations" : {
@@ -239696,6 +239714,12 @@
         }
       }
     },
+    "Move down" : {
+
+    },
+    "Move up" : {
+
+    },
     "Mute Trio Alarms" : {
       "localizations" : {
         "bg" : {
@@ -289790,6 +289814,9 @@
         }
       }
     },
+    "Reduced and Super Bolus" : {
+      "comment" : "Treatment layout part"
+    },
     "Reduced Bolus" : {
       "comment" : "For the  Bolus View pop-up",
       "localizations" : {
@@ -293958,6 +293985,9 @@
         }
       }
     },
+    "Reset" : {
+
+    },
     "Reset and retry send" : {
       "localizations" : {
         "bg" : {
@@ -294477,6 +294507,9 @@
           }
         }
       }
+    },
+    "Reset to the default layout" : {
+
     },
     "Resistance Lowers Target" : {
       "comment" : "Resistance Lowers Target",
@@ -373269,6 +373302,9 @@
         }
       }
     },
+    "Treatment Layout" : {
+
+    },
     "Treatments" : {
       "comment" : "History Mode",
       "localizations" : {
@@ -398722,6 +398758,9 @@
           }
         }
       }
+    },
+    "Warnings and the treatment button always come last" : {
+
     },
     "Warsaw Method:" : {
       "localizations" : {
