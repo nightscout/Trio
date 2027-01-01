@@ -17,7 +17,8 @@ protocol CalibrationService {
     var intercept: Double { get }
     var calibrations: [Calibration] { get }
 
-    func addCalibration(_ calibration: Calibration)
+    /// Returns `false` if the calibration was dropped.
+    @discardableResult func addCalibration(_ calibration: Calibration) -> Bool
     func removeCalibration(_ calibration: Calibration)
     func removeAllCalibrations()
     func removeLast()
@@ -99,9 +100,13 @@ final class BaseCalibrationService: CalibrationService, Injectable {
         linearRegression(value)
     }
 
-    func addCalibration(_ calibration: Calibration) {
-        guard calibration.x.isFinite, calibration.y.isFinite else { return }
+    @discardableResult func addCalibration(_ calibration: Calibration) -> Bool {
+        guard calibration.x.isFinite, calibration.y.isFinite else {
+            warning(.cgm, "Calibration not added, value is not finite")
+            return false
+        }
         calibrations.append(calibration)
+        return true
     }
 
     func removeCalibration(_ calibration: Calibration) {

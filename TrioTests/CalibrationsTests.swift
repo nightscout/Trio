@@ -74,8 +74,7 @@ import Testing
         #expect(calibrationService.intercept <= 100, "Intercept should not be more than maximum")
     }
 
-    @Test("Handles calibrations with identical sensor values without NaN")
-    func testIdenticalSensorValuesProduceFiniteOffset() {
+    @Test("Handles calibrations with identical sensor values without NaN") func testIdenticalSensorValuesProduceFiniteOffset() {
         calibrationService.removeAllCalibrations()
         calibrationService.addCalibration(Calibration(x: 100.0, y: 110.0))
         calibrationService.addCalibration(Calibration(x: 100.0, y: 116.0))
@@ -86,5 +85,13 @@ import Testing
         #expect(Int(calibrationService.calibrate(value: 100)) == 113)
 
         calibrationService.removeAllCalibrations()
+    }
+
+    @Test("Drops non-finite calibrations") func testDropsNonFiniteCalibrations() {
+        calibrationService.removeAllCalibrations()
+
+        #expect(!calibrationService.addCalibration(Calibration(x: .nan, y: 110.0)))
+        #expect(!calibrationService.addCalibration(Calibration(x: 100.0, y: .infinity)))
+        #expect(calibrationService.calibrations.isEmpty)
     }
 }
