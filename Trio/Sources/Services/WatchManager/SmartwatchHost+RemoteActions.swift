@@ -77,13 +77,13 @@ extension BaseSmartwatchHost {
 
         // Answered when the pump reports, not after the determination that follows.
         let apsManager: APSManager = self.apsManager
-        let outcome = await Self.pumpOutcome { callback in
-            await apsManager.enactBolus(amount: rounded, isSMB: false, callback: callback)
+        let outcome = await Self.pumpOutcome { completion in
+            await apsManager.enactBolus(amount: rounded, isSMB: false, completion: completion)
         }
-        guard outcome.success else {
-            log(manager, .error, "Watch bolus delivery failed: \(outcome.message)")
+        if let error = Self.bolusError(for: outcome) {
+            log(manager, .error, "Watch bolus not delivered or uncertain: \(error)")
             signal(.loop)
-            throw SmartwatchActionError.deliveryFailed(outcome.message)
+            throw error
         }
         log(manager, .delegateResponse, String(format: "Watch bolus of %.3f U delivered", rounded))
         signal(.loop)
@@ -200,18 +200,28 @@ extension BaseSmartwatchHost {
         return Double(truncating: total as NSNumber)
     }
 
-    struct BolusOutcome: Equatable {
-        var success: Bool
-        var message: String
+    /// What the watch is told about a bolus that wasn't enacted. `.deliveryFailed` only when the pump was
+    /// asked, as the plugin then warns that insulin may have been delivered.
+    static func bolusError(for outcome: BolusEnactmentResult?) -> SmartwatchActionError? {
+        switch outcome {
+        case .enacted:
+            nil
+        case let .failed(message, error):
+            error == nil ? .refusedByHost(message) : .deliveryFailed(message)
+        case let .uncertainDelivery(message, _):
+            .deliveryFailed(message)
+        case nil:
+            .deliveryFailed("no answer from the pump")
+        }
     }
 
-    /// The first outcome `enact` reports; failure if it returns without one.
+    /// The first outcome `enact` reports; `nil` if it returns without one.
     static func pumpOutcome(
-        of enact: @escaping @Sendable(@escaping (Bool, String) -> Void) async -> Void
-    ) async -> BolusOutcome {
+        of enact: @escaping @Sendable(@escaping (BolusEnactmentResult) -> Void) async -> Void
+    ) async -> BolusEnactmentResult? {
         await withCheckedContinuation { continuation in
             let answered = OSAllocatedUnfairLock(initialState: false)
-            let answer: @Sendable(BolusOutcome) -> Void = { outcome in
+            let answer: @Sendable(BolusEnactmentResult?) -> Void = { outcome in
                 let first = answered.withLock { done in
                     defer { done = true }
                     return !done
@@ -221,10 +231,8 @@ extension BaseSmartwatchHost {
                 }
             }
             Task {
-                await enact { success, message in
-                    answer(BolusOutcome(success: success, message: message))
-                }
-                answer(BolusOutcome(success: false, message: "no answer from the pump"))
+                await enact { answer($0) }
+                answer(nil)
             }
         }
     }

@@ -47,3 +47,19 @@ jobs:
           FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
           FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
           FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+
+  missing_runner:
+    name: Explain a missing runner
+    needs: [validate, identifiers]
+    if: always() && (contains(needs.*.result, 'abandoned') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'failure'))
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout the explanation action
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Explain a missing runner
+        uses: ./.github/actions/explain-missing-runner
+        with:
+          token: ${{ secrets.GH_PAT }}

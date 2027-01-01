@@ -273,15 +273,14 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
                 // the watch reads the sensor itself while the CGM shares its configuration (G7: Read on Apple Watch),
                 // as LoopKit/Loop#2545's WatchDataManager does
-                let sharingCGM = self.fetchGlucoseManager.cgmManager as? DeviceConfigurationSharing
+                let sharingCGM = self.fetchGlucoseManager.cgmManager as? PluginConfigurationSharing
                 watchState.watchReadsSensor = sharingCGM?.isConfigurationSharingEnabled ?? false
                 if let cgm = sharingCGM, cgm.isConfigurationSharingEnabled {
                     // without the export's time, so an unchanged sensor leaves the watch state unchanged
                     let export = cgm.exportConfiguration()
-                    let configuration = SharedDeviceConfiguration(
+                    let configuration = SharedPluginConfiguration(
                         managerIdentifier: export.managerIdentifier,
                         asOf: .distantPast,
-                        deliveredUnits: nil,
                         state: export.state
                     )
                     watchState.watchSensorConfiguration = try? PropertyListSerialization.data(
@@ -290,7 +289,8 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                         options: 0
                     )
                 }
-                watchState.watchNightscout = self.watchNightscoutCredentials()
+                // only to a watch that reads the sensor: a watch without readings of its own has nothing to upload
+                watchState.watchNightscout = watchState.watchReadsSensor ? self.watchNightscoutCredentials() : nil
 
                 guard let latestGlucose = glucoseObjects.first else {
                     return watchState
@@ -998,14 +998,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         let mode = settingsManager.settings.watchUsageMode
         guard mode[keyPath: permission] else {
             info(.watch, "Rejected watch \(action) request in watch usage mode \(mode.rawValue)")
-            sendAcknowledgment(
-                toWatch: false,
-                message: String(
-                    localized: "Not allowed by the Watch Usage Mode in Trio settings.",
-                    comment: "Failure message sent to watch when the watch usage mode does not allow the requested action"
-                ),
-                ackCode: .genericFailure
-            )
+            sendAcknowledgment(toWatch: false, message: WatchUsageMode.notAllowedMessage, ackCode: .genericFailure)
             return false
         }
         return true

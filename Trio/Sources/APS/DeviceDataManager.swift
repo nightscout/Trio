@@ -52,10 +52,9 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     @Injected() private var deviceLogStore: DeviceLogStore!
     // lazy to avoid circular dependency (NightscoutManager → PumpHistoryStorage)
     private var resolver: Resolver?
-    // serializes event batches: a PM may report again before the prior store finished
-    private var pumpEventsTask: Task<Void, Never>?
 
     @Persisted(key: "BaseDeviceDataManager.lastEventDate") var lastEventDate: Date? = nil
+    @SyncAccess(lock: accessLock) private var lastPumpEventQueryStart: Date? = nil
     @SyncAccess(lock: accessLock) @Persisted(key: "BaseDeviceDataManager.lastHeartBeatTime") var lastHeartBeatTime: Date =
         .distantPast
 
@@ -67,17 +66,15 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     let suspended = PassthroughSubject<Bool, Never>()
 
     @SyncAccess private var pumpUpdateCancellable: AnyCancellable?
-    private var pumpUpdatePromise: Future<Bool, Never>.Promise?
     @SyncAccess var loopInProgress: Bool = false
 
     var pumpManager: PumpManagerUI? {
         didSet {
+            lastPumpEventQueryStart = nil
             if let oldValue = oldValue {
                 trioAlertManager?.unregister(managerIdentifier: oldValue.pluginIdentifier)
             }
             if let pumpManager = pumpManager {
-                // Queue before delegate, so no delegate call lands on the default main queue
-                pumpManager.delegateQueue = processQueue
                 pumpManager.pumpManagerDelegate = self
 
                 // Re-apply the latest CGM-aligned heartbeat request to a freshly set pump
@@ -109,7 +106,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
                 )
                 modifiedPreferences
                     .bolusIncrement = bolusIncrement > 0 ? bolusIncrement : 0.1
-                storage.save(modifiedPreferences, as: OpenAPS.Settings.preferences)
+                settingsManager.preferences = modifiedPreferences
 
                 // Ensure the pump manager's delivery limits always reflect the user's
                 // current settings. Without this, the active pump manager instance
@@ -179,7 +176,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
                 // Reset bolusIncrement setting to default value, which is 0.1 U
                 var modifiedPreferences = settingsManager.preferences
                 modifiedPreferences.bolusIncrement = 0.1
-                storage.save(modifiedPreferences, as: OpenAPS.Settings.preferences)
+                settingsManager.preferences = modifiedPreferences
                 // Remove OpenAPS_Battery entries
                 Task {
                     let context = CoreDataStack.shared.newTaskContext()
@@ -206,7 +203,11 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         }
     }
 
-    @PersistedProperty(key: "PumpManagerState") var rawPumpManager: PumpManager.RawValue?
+    @PersistedProperty var rawPumpManager: PumpManager.RawValue?
+
+    /// The pump manager the user deleted, read and written on processQueue only. Its state updates
+    /// can still arrive after deletion, and saving one would bring the pump back at the next launch.
+    private weak var deletedPumpManager: AnyObject?
 
     @SyncAccess private var lastPumpHeartbeatRequest: PumpHeartbeatRequest?
     @SyncAccess private var cgmProvidesBLEHeartbeat = false
@@ -223,7 +224,10 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     let pumpActivatedAtDate = CurrentValueSubject<Date?, Never>(nil)
     let pumpName = CurrentValueSubject<String, Never>("Pump")
 
-    init(resolver: Resolver) {
+    /// `pumpStateKey` names the file that holds the pump's saved state. Tests pass their own, so a test pump
+    /// is not loaded by other device data managers.
+    init(resolver: Resolver, pumpStateKey: String = "PumpManagerState") {
+        _rawPumpManager = PersistedProperty(key: pumpStateKey)
         self.resolver = resolver
         injectServices(resolver)
         removeLegacyReservoirFile()
@@ -319,7 +323,6 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     private func updateUpdateFinished(_ recommendsLoop: Bool) {
         pumpUpdateCancellable = nil
-        pumpUpdatePromise = nil
         if !recommendsLoop {
             debug(.loop, "Requesting loop without fresh pump data")
         }
@@ -363,10 +366,10 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
 
     func pumpManager(
         _: LoopKit.PumpManager,
-        didRequestBasalRateScheduleChange _: LoopKit.BasalRateSchedule,
-        completion _: @escaping (Error?) -> Void
-    ) {
+        didRequestBasalRateScheduleChange _: LoopKit.BasalRateSchedule
+    ) async throws {
         debug(.pump, "Pump requested a basal schedule change; not supported")
+        throw APSError.apsError(message: "Basal schedule changes from the pump are not supported")
     }
 
     func pumpManagerPumpWasReplaced(_: PumpManager) {
@@ -382,7 +385,15 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         info(.pump, "Pump clock adjusted by \(Int(adjustment)) s")
     }
 
-    func pumpManagerDidUpdateState(_ pumpManager: PumpManager) {
+    func pumpManagerDidUpdateState(_ pumpManager: PumpManager) async {
+        await processQueue.perform { self.saveState(of: pumpManager) }
+    }
+
+    private func saveState(of pumpManager: PumpManager) {
+        if let deletedPumpManager, deletedPumpManager === (pumpManager as AnyObject) {
+            debug(.pump, "Ignoring a state update from the deleted pump manager")
+            return
+        }
         rawPumpManager = pumpManager.rawValue
         if self.pumpManager == nil, let newPumpManager = pumpManager as? PumpManagerUI {
             self.pumpManager = newPumpManager
@@ -441,7 +452,12 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         }
     }
 
+    /// Called from any thread.
     func pumpManager(_ pumpManager: PumpManager, didUpdate status: PumpManagerStatus, oldStatus: PumpManagerStatus) {
+        processQueue.async { self.handleStatus(status, oldStatus: oldStatus, of: pumpManager) }
+    }
+
+    private func handleStatus(_ status: PumpManagerStatus, oldStatus: PumpManagerStatus, of pumpManager: PumpManager) {
         dispatchPrecondition(condition: .onQueue(processQueue))
         debug(
             .pump,
@@ -538,101 +554,99 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         }
     }
 
-    func pumpManagerWantsDeletion(_: PumpManager) async {
-        await withCheckedContinuation { continuation in
-            processQueue.async {
-                self.pumpManager = nil
-                self.broadcaster.notify(PumpDeactivatedObserver.self, on: self.processQueue) {
-                    $0.pumpDeactivatedDidChange()
-                }
-                continuation.resume()
+    func pumpManagerWantsDeletion(_ deletedManager: PumpManager) async {
+        await processQueue.perform {
+            self.deletedPumpManager = deletedManager as AnyObject
+            self.pumpManager = nil
+            // pumpManager's didSet keeps the saved state, so a manager that fails to decode at launch
+            // is not wiped. A deletion is the one case that must clear it, or the pump comes back
+            // at the next launch.
+            self.rawPumpManager = nil
+            UserDefaults.standard.clearLegacyPumpManagerRawValue()
+            self.broadcaster.notify(PumpDeactivatedObserver.self, on: self.processQueue) {
+                $0.pumpDeactivatedDidChange()
             }
         }
     }
 
     func pumpManager(_: PumpManager, didUpdatePumpRecordsBasalProfileStartEvents _: Bool) {}
 
-    func pumpManager(_: PumpManager, didError error: PumpManagerError) {
-        dispatchPrecondition(condition: .onQueue(processQueue))
-        warning(.pump, "Pump error", description: error.failureReason, error: error)
-        errorSubject.send(error)
+    func pumpManager(_: PumpManager, didError error: PumpManagerError) async {
+        await processQueue.perform {
+            warning(.pump, "Pump error", description: error.failureReason, error: error)
+            self.errorSubject.send(error)
+        }
     }
 
     func pumpManager(
         _: PumpManager,
         hasNewPumpEvents events: [NewPumpEvent],
         lastReconciliation _: Date?,
-        replacePendingEvents: Bool,
-        completion: @escaping (_ error: Error?) -> Void
-    ) {
-        dispatchPrecondition(condition: .onQueue(processQueue))
-
-        pumpEventsTask = Task { [previousBatch = pumpEventsTask] in
-            await previousBatch?.value
-            do {
-                // filter buggy TBRs > maxBasal from MDT
-                let events = events.filter {
-                    // type is optional...
-                    guard let type = $0.type, type == .tempBasal else { return true }
-                    return $0.dose?.unitsPerHour ?? 0 <= Double(settingsManager.pumpSettings.maxBasal)
-                }
-                debug(.pump, "Storing \(events.count) new pump events")
-                let purgedUploadedIds = try await pumpHistoryStorage.storePumpEvents(
-                    events,
-                    replacePendingEvents: replacePendingEvents
-                )
-                lastEventDate = events.last?.date
-                completion(nil)
-                // the pump withdrew these events; remove their NS treatments
-                if !purgedUploadedIds.isEmpty, let nightscoutManager = resolver?.resolve(NightscoutManager.self) {
-                    // detached: remote cleanup must not delay the next event batch
-                    Task {
-                        for id in purgedUploadedIds {
-                            await nightscoutManager.deleteInsulin(withID: id)
-                        }
+        replacePendingEvents: Bool
+    ) async throws {
+        let coveredSince = lastPumpEventQueryStart
+        do {
+            // filter buggy TBRs > maxBasal from MDT
+            let events = events.filter {
+                // type is optional...
+                guard let type = $0.type, type == .tempBasal else { return true }
+                return $0.dose?.unitsPerHour ?? 0 <= Double(settingsManager.pumpSettings.maxBasal)
+            }
+            debug(.pump, "Storing \(events.count) new pump events")
+            let purgedUploadedIds = try await pumpHistoryStorage.storePumpEvents(
+                events,
+                replacePendingEvents: replacePendingEvents,
+                coveredSince: coveredSince
+            )
+            if let queryDate = Self.pumpEventQueryDate(after: events) {
+                lastEventDate = queryDate
+            }
+            // the pump withdrew these events; remove their NS treatments
+            if !purgedUploadedIds.isEmpty, let nightscoutManager = resolver?.resolve(NightscoutManager.self) {
+                // detached: remote cleanup must not delay the next event batch
+                Task {
+                    for id in purgedUploadedIds {
+                        await nightscoutManager.deleteInsulin(withID: id)
                     }
                 }
-            } catch {
-                warning(.storage, "Storing pump events failed", error: error)
-                completion(error)
             }
+        } catch {
+            warning(.storage, "Storing pump events failed", error: error)
+            throw error
         }
     }
 
     func pumpManager(
         _: PumpManager,
         didReadReservoirValue units: Double,
-        at _: Date,
-        completion: @escaping (Result<
-            (newValue: ReservoirValue, lastValue: ReservoirValue?, areStoredValuesContinuous: Bool),
-            Error
-        >) -> Void
-    ) {
-        dispatchPrecondition(condition: .onQueue(processQueue))
+        at _: Date
+    ) async throws -> (newValue: ReservoirValue, lastValue: ReservoirValue?, areStoredValuesContinuous: Bool) {
         debug(.pump, "Reservoir \(units) U")
-        broadcaster.notify(PumpReservoirObserver.self, on: processQueue) {
-            $0.pumpReservoirDidChange(Decimal(units))
+        await processQueue.perform {
+            self.broadcaster.notify(PumpReservoirObserver.self, on: self.processQueue) {
+                $0.pumpReservoirDidChange(Decimal(units))
+            }
         }
 
-        completion(.success((
+        return (
             newValue: Reservoir(startDate: Date(), unitVolume: units),
             lastValue: nil,
             areStoredValuesContinuous: true
-        )))
-    }
-
-    func pumpManagerRecommendsLoop(_: PumpManager) {
-        dispatchPrecondition(condition: .onQueue(processQueue))
-        debug(.pump, "Pump recommends loop")
-        guard let promise = pumpUpdatePromise else {
-            debug(.pump, "Loop recommendation ignored: no pump update pending")
-            return
-        }
-        promise(.success(true))
+        )
     }
 
     func startDateToFilterNewPumpEvents(for _: PumpManager) -> Date {
-        lastEventDate?.addingTimeInterval(-15.minutes.timeInterval) ?? Date().addingTimeInterval(-2.hours.timeInterval)
+        let startDate = lastEventDate?.addingTimeInterval(-15.minutes.timeInterval) ??
+            Date().addingTimeInterval(-2.hours.timeInterval)
+        lastPumpEventQueryStart = startDate
+        return startDate
+    }
+
+    /// LoopKit DoseStore rule: advance only on finalized events, never past the earliest pending one
+    static func pumpEventQueryDate(after events: [NewPumpEvent]) -> Date? {
+        guard let lastFinalDate = events.filter({ $0.dose?.isMutable != true }).map(\.date).max() else { return nil }
+        let firstMutableDate = events.filter({ $0.dose?.isMutable == true }).map(\.date).min()
+        return min(firstMutableDate ?? lastFinalDate, lastFinalDate)
     }
 }
 

@@ -549,8 +549,8 @@ extension Home.RootView {
             Button {
                 state.cancelMealTimeReminder()
             } label: {
-                Image(systemName: "stop.fill")
-                    .font(.system(size: 25))
+                Image(systemName: "xmark.app")
+                    .font(.title)
                     .foregroundColor(.primary)
             }
             .accessibilityLabel(Text("Stop meal-time reminder"))

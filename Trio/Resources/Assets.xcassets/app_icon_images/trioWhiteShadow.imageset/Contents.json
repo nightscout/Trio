@@ -1,19 +1,8 @@
 {
   "images" : [
     {
-      "filename" : "trioWhiteShadow 1.png",
-      "idiom" : "universal",
-      "scale" : "1x"
-    },
-    {
-      "filename" : "trioWhiteShadow 2.png",
-      "idiom" : "universal",
-      "scale" : "2x"
-    },
-    {
-      "filename" : "trioWhiteShadow 3.png",
-      "idiom" : "universal",
-      "scale" : "3x"
+      "filename" : "trioWhiteShadow.png",
+      "idiom" : "universal"
     }
   ],
   "info" : {

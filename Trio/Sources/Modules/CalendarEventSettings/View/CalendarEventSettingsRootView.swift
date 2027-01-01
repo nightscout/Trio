@@ -119,16 +119,14 @@ extension CalendarEventSettings {
                         }
                     )
                 } else if state.useCalendar {
-                    if #available(iOS 17.0, *) {
-                        Text(
-                            "If you are not seeing calendars to choose here, please go to Settings -> Trio -> Calendars and change permissions to \"Full Access\""
-                        ).font(.footnote)
+                    Text(
+                        "If you are not seeing calendars to choose here, please go to Settings -> Trio -> Calendars and change permissions to \"Full Access\""
+                    ).font(.footnote)
 
-                        Button("Open Settings") {
-                            // Get the settings URL and open it
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                UIApplication.shared.open(url)
-                            }
+                    Button("Open Settings") {
+                        // Get the settings URL and open it
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
                         }
                     }
                 }

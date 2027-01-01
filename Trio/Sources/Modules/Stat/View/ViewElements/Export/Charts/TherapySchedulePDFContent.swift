@@ -3,9 +3,19 @@ import SwiftUI
 /// PDF page for a therapy setting schedule: chart and table.
 struct TherapySchedulePDFContent: View {
     let data: Stat.StateModel.TherapyScheduleExportData
+    var compact: Bool = false
 
     /// Longer tables are split into two columns.
-    private static let rowsPerColumn = 16
+    private static let regularRowsPerColumn = 16
+    static let compactRowsPerColumn = 10
+
+    static func fitsCompact(_ data: Stat.StateModel.TherapyScheduleExportData) -> Bool {
+        data.entries.count <= compactRowsPerColumn * 2
+    }
+
+    private var rowsPerColumn: Int {
+        compact ? Self.compactRowsPerColumn : Self.regularRowsPerColumn
+    }
 
     private let dayStart = Calendar.current.startOfDay(for: Date())
 
@@ -14,9 +24,9 @@ struct TherapySchedulePDFContent: View {
             Text("No schedule saved.")
                 .foregroundStyle(Color.secondary)
         } else {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: compact ? 8 : 16) {
                 chart
-                    .frame(height: 220)
+                    .frame(height: compact ? 110 : 220)
 
                 Divider()
 
@@ -77,23 +87,23 @@ struct TherapySchedulePDFContent: View {
     // MARK: - Table
 
     private var table: some View {
-        let columns = data.entries.count > Self.rowsPerColumn
+        let columns = data.entries.count > rowsPerColumn
             ? [
                 Array(data.entries.prefix((data.entries.count + 1) / 2)),
                 Array(data.entries.dropFirst((data.entries.count + 1) / 2))
             ]
             : [data.entries]
 
-        return HStack(alignment: .top, spacing: 32) {
+        return HStack(alignment: .top, spacing: compact ? 16 : 32) {
             ForEach(columns.indices, id: \.self) { index in
                 tableColumn(columns[index])
             }
         }
-        .font(.caption)
+        .font(compact ? .caption2 : .caption)
     }
 
     private func tableColumn(_ entries: [TherapyProfileChart.Entry]) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 4) {
+        Grid(alignment: .leading, horizontalSpacing: compact ? 12 : 24, verticalSpacing: compact ? 2 : 4) {
             GridRow {
                 Text("Start").fontWeight(.semibold)
                 Text(data.unit.displayName).fontWeight(.semibold)
@@ -120,7 +130,7 @@ struct TherapySchedulePDFContent: View {
                 .monospacedDigit()
             Text("U/day")
         }
-        .font(.caption)
+        .font(compact ? .caption2 : .caption)
         .frame(maxWidth: 240)
     }
 
@@ -147,5 +157,34 @@ struct TherapySchedulePDFContent: View {
              .mmolLPerUnit: maxFractionDigits = 1
         }
         return value.formatted(.number.precision(.fractionLength(0 ... maxFractionDigits)))
+    }
+}
+
+struct TherapySettingsPDFContent: View {
+    let schedules: [(title: String, data: Stat.StateModel.TherapyScheduleExportData)]
+
+    var body: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 20) {
+            ForEach(Array(stride(from: 0, to: schedules.count, by: 2)), id: \.self) { start in
+                GridRow(alignment: .top) {
+                    cell(start)
+                    if start + 1 < schedules.count {
+                        cell(start + 1)
+                    } else {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    }
+                }
+            }
+        }
+    }
+
+    private func cell(_ index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(schedules[index].title)
+                .font(.subheadline)
+                .fontWeight(.semibold)
+            TherapySchedulePDFContent(data: schedules[index].data, compact: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

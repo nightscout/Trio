@@ -3,11 +3,13 @@ import Foundation
 /// Every chart type that can be exported to PDF, across all Statistics categories.
 /// Used by the report builder and saved presets.
 enum ReportChartType: String, Codable, CaseIterable, Identifiable {
+    case summary
     case glucoseDistributionByTime
     case glucosePercentileByTime
     case glucosePercentileByDay
     case glucoseDistributionByDay
     case glucoseGlycemiaRiskIndex
+    case glucoseDailyProfiles
     case insulinTotalDailyDose
     case insulinBolusDistribution
     case loopingPerformance
@@ -64,7 +66,17 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
     /// Charts with one entry per day. Disabled for the single-day range, as on the
     /// Statistics screen (`StatRootView.intervalOptions`).
     var isPerDay: Bool {
-        self == .glucosePercentileByDay || self == .glucoseDistributionByDay
+        self == .glucosePercentileByDay || self == .glucoseDistributionByDay || self == .glucoseDailyProfiles
+    }
+
+    var therapySchedule: Stat.StateModel.TherapySchedule? {
+        switch self {
+        case .therapyBasalRates: return .basalRates
+        case .therapyGlucoseTargets: return .glucoseTargets
+        case .therapyCarbRatios: return .carbRatios
+        case .therapyInsulinSensitivities: return .insulinSensitivities
+        default: return nil
+        }
     }
 
     /// False for therapy settings, which show the current schedule.
@@ -74,7 +86,10 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
 
     var category: ReportCategory {
         switch self {
-        case .glucoseDistributionByDay,
+        case .summary:
+            return .summary
+        case .glucoseDailyProfiles,
+             .glucoseDistributionByDay,
              .glucoseDistributionByTime,
              .glucoseGlycemiaRiskIndex,
              .glucosePercentileByDay,
@@ -98,6 +113,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
     /// Same localized names as the Statistics chart pickers and settings screens.
     var displayName: String {
         switch self {
+        case .summary:
+            return String(localized: "One-Page Overview")
         case .glucoseDistributionByTime:
             return Stat.StateModel.GlucoseChartType.distributionByTime.displayName
         case .glucosePercentileByTime:
@@ -108,6 +125,8 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
             return Stat.StateModel.GlucoseChartType.distributionByDay.displayName
         case .glucoseGlycemiaRiskIndex:
             return Stat.StateModel.GlucoseChartType.glycemiaRiskIndex.displayName
+        case .glucoseDailyProfiles:
+            return String(localized: "Daily Glucose Profiles")
         case .insulinTotalDailyDose:
             return Stat.StateModel.InsulinChartType.totalDailyDose.displayName
         case .insulinBolusDistribution:
@@ -130,6 +149,7 @@ enum ReportChartType: String, Codable, CaseIterable, Identifiable {
 
 /// Export menu groups: the Statistics data types plus therapy settings.
 enum ReportCategory: Hashable, Identifiable {
+    case summary
     case glucose
     case meals
     case insulin
@@ -137,7 +157,7 @@ enum ReportCategory: Hashable, Identifiable {
     case therapySettings
 
     /// Export menu order, which is also the PDF page order.
-    static let exportOrder: [Self] = [.glucose, .meals, .insulin, .looping, .therapySettings]
+    static let exportOrder: [Self] = [.summary, .glucose, .meals, .insulin, .looping, .therapySettings]
 
     var id: Self { self }
 
@@ -145,6 +165,8 @@ enum ReportCategory: Hashable, Identifiable {
     /// its charts report.
     var displayName: String {
         switch self {
+        case .summary:
+            return String(localized: "Summary")
         case .glucose:
             return Stat.StateModel.StatisticViewType.glucose.displayName
         case .meals:

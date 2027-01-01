@@ -35,6 +35,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     @Injected() private var carbsStorage: CarbsStorage!
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
     @Injected() private var pumpStatusStorage: PumpStatusStorage!
+    @Injected() private var sensorChangeStorage: SensorChangeStorage!
     @Injected() private var storage: FileStorage!
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var broadcaster: Broadcaster!
@@ -900,7 +901,10 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     private func performUploadGlucose() async {
         do {
             try await uploadGlucose(glucoseStorage.getGlucoseNotYetUploadedToNightscout())
-            try await uploadNonCoreDataTreatments(glucoseStorage.getCGMStateNotYetUploadedToNightscout())
+            let sensorChanges = try await sensorChangeStorage.getSensorChangesNotYetUploadedToNightscout()
+            if await uploadNonCoreDataTreatments(sensorChanges) {
+                await sensorChangeStorage.markUploadedToNightscout(sensorChanges)
+            }
         } catch {
             warning(.nightscout, "Failed to load pending glucose for upload", error: error)
         }
@@ -969,8 +973,10 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             // If successful, update the isUploadedToNS property of the GlucoseStored objects
             await updateGlucoseAsUploaded(glucose)
 
-            info(.nightscout, "Uploaded \(new.count) glucose values" + (new.count < glucose.count ?
-                    ", \(glucose.count - new.count) already in Nightscout from the watch" : ""))
+            info(.nightscout, "Uploaded \(new.count) glucose values" + (
+                new.count < glucose.count ?
+                    ", \(glucose.count - new.count) already in Nightscout from the watch" : ""
+            ))
         } catch {
             warning(.nightscout, "Upload of \(glucose.count) glucose values failed", error: error)
         }

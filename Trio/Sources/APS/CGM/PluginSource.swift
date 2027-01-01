@@ -32,7 +32,6 @@ final class PluginSource: GlucoseSource {
         self.glucoseManager = glucoseManager
 
         cgmManager = glucoseManager.cgmManager
-        cgmManager?.delegateQueue = processQueue
         cgmManager?.cgmManagerDelegate = self
         // didSet doesn't fire from the defining class's own init.
         publishCGMStatus()
@@ -191,15 +190,15 @@ extension PluginSource: CGMManagerDelegate {
                     info(.cgm, "Sensor started")
                     self.glucoseManager?.removeCalibrations()
                     self.glucoseManager?.startCGMSensorSession(startedAt: event.date)
+                    // A new sensor resets the UKF's learned noise, as AAPS does on a sensor change
+                    BaseFetchGlucoseManager.notifySensorChange()
                 }
             }
         }
     }
 
-    func startDateToFilterNewData(for _: CGMManager) -> Date? {
-        dispatchPrecondition(condition: .onQueue(processQueue))
-
-        return glucoseStorage.lastGlucoseDate()
+    func startDateToFilterNewData(for _: CGMManager) async -> Date? {
+        await processQueue.perform { self.glucoseStorage.lastGlucoseDate() }
     }
 
     func cgmManagerDidUpdateState(_ cgmManager: CGMManager) {

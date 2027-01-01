@@ -8,7 +8,8 @@ import Testing
         WatchBatteryStore.store(["percent": 42, "charging": true, "date": Date().timeIntervalSince1970])
         #expect(WatchBatteryStore.latest?.battery == 42)
         #expect(WatchBatteryStore.latest?.isCharging == true)
-        WatchBatteryStore.store(["percent": 42, "charging": false, "date": Date().addingTimeInterval(-2 * 60 * 60).timeIntervalSince1970])
+        WatchBatteryStore
+            .store(["percent": 42, "charging": false, "date": Date().addingTimeInterval(-2 * 60 * 60).timeIntervalSince1970])
         #expect(WatchBatteryStore.latest == nil)
     }
 }

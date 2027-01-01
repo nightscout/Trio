@@ -90,26 +90,23 @@ struct GlycemiaRiskIndexPDFContent: View {
     var body: some View {
         if let result {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("GRI")
-                        .font(.headline)
                     Text(result.score, format: .number.precision(.fractionLength(1)))
-                        .font(.largeTitle.bold())
-                    Text("/ 100")
+                        .fontWeight(.semibold)
+                    Text("/ 100 · Zone \(result.zone)")
                         .foregroundStyle(Color.secondary)
-                    Spacer()
-                    Text("Zone \(result.zone)")
-                        .font(.headline)
-                        .foregroundStyle(griColor(result.score))
                 }
+                .font(.subheadline)
 
-                HStack(alignment: .top, spacing: 20) {
-                    GRIRiskGridView(result: result)
-                        .frame(width: 260)
-
+                HStack(alignment: .top, spacing: 24) {
                     breakdown(result)
                         .font(.caption)
                         .frame(maxWidth: .infinity, alignment: .leading)
+
+                    GRIRiskGridView(result: result)
+                        .frame(width: 220)
+                        .padding(.bottom, 40)
                 }
 
                 Divider()

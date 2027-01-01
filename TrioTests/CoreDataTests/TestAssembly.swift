@@ -11,6 +11,17 @@ class TestAssembly: Assembly {
     }
 
     func assemble(container: Container) {
+        // Memory only: the default store is one file shared by the host app and every test container.
+        // Both closures return false, so the store never opens that file and never moves it aside.
+        container.register(DeviceLogStore.self) { _ in
+            DeviceLogStore(
+                storageURL: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("DeviceLog-\(UUID().uuidString).sqlite"),
+                preflight: { _ in false },
+                isProtectedDataAvailable: { false }
+            )
+        }.inObjectScope(.container)
+
         // Override PumpHistoryStorage registration for tests
         container.register(PumpHistoryStorage.self) { r in
             BasePumpHistoryStorage(resolver: r, contextProvider: { self.testContext })
@@ -18,6 +29,16 @@ class TestAssembly: Assembly {
 
         container.register(PumpStatusStorage.self) { r in
             BasePumpStatusStorage(resolver: r, contextProvider: { self.testContext })
+        }.inObjectScope(.container)
+
+        // Names legacy files that do not exist, so tests leave the app's own files alone
+        container.register(SensorChangeStorage.self) { r in
+            BaseSensorChangeStorage(
+                resolver: r,
+                contextProvider: { self.testContext },
+                legacyFile: "monitor/cgm-state-tests.json",
+                legacyUploadedFile: "upload/uploaded-cgm-state-tests.json"
+            )
         }.inObjectScope(.container)
 
         container.register(TherapyProfileStorage.self) { _ in

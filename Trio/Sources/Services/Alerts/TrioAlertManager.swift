@@ -82,7 +82,8 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
     @MainActor private var criticalAudioOwner: Alert.Identifier?
     /// Preferred audible channel on iOS 26+. Falls back to `criticalAudioPlayer`
     /// when AlarmKit is unavailable or the user hasn't authorized it.
-    @MainActor private var alarmScheduler: CriticalAlertAlarmScheduler?
+    /// An alarm set for later outlives the process that set it, so this must always be there to cancel it.
+    @MainActor private lazy var alarmScheduler = CriticalAlertAlarmScheduler()
     /// Mirror of `CriticalAlertAlarmScheduler.isAuthorizedAndAvailable`, read
     /// off the main actor so `issueAlert` can decide synchronously whether
     /// AlarmKit will sound this alert.
@@ -126,8 +127,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         // both the notification sound and the AlarmKit alarm.
         Task { @MainActor [weak self] in
             guard let self else { return }
-            if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
-            alarmKitAvailable = alarmScheduler?.isAuthorizedAndAvailable ?? false
+            alarmKitAvailable = alarmScheduler.isAuthorizedAndAvailable
         }
 
         // AlarmKit's Stop button runs an AppIntent in a fresh process slice
@@ -156,8 +156,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
     @objc private func reconcileBannersWithDeliveredNotifications() {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
-            alarmKitAvailable = alarmScheduler?.isAuthorizedAndAvailable ?? false
+            alarmKitAvailable = alarmScheduler.isAuthorizedAndAvailable
         }
 
         let center = UNUserNotificationCenter.current()
@@ -204,22 +203,42 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
     /// Focus modes then mute — dangerous for an overnight urgent-low.
     /// `.playback` audio session bypasses those.
     ///
-    /// Only fires for immediate-trigger alerts; delayed/repeating go
-    /// through UNNotification at fire time. No-op when muted or non-critical.
+    /// For immediate alerts, and for delayed ones when their timer fires. No-op when muted or non-critical.
     private func playCriticalAudioFallbackIfNeeded(_ alert: Alert, muted: Bool) {
         guard alert.interruptionLevel == .critical, !muted else { return }
         // Honor `playsSound: false` (alert was issued with sound: nil) —
         // user explicitly opted out of audio on this alarm.
         guard let soundName = alert.sound?.filename else { return }
         Task { @MainActor in
+            // the system already rang it, on time even while Trio was suspended
+            guard !alarmScheduler.isScheduledForLater(alert.identifier) else { return }
             // AlarmKit pierces silent/Focus and survives app suspension.
-            if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
-            let scheduled = alarmScheduler?.scheduleAlarm(for: alert) { [weak self] in
+            let now = Alert(
+                identifier: alert.identifier,
+                foregroundContent: alert.foregroundContent,
+                backgroundContent: alert.backgroundContent,
+                trigger: .immediate,
+                interruptionLevel: alert.interruptionLevel,
+                sound: alert.sound
+            )
+            let scheduled = alarmScheduler.scheduleAlarm(for: now) { [weak self] in
                 Task { @MainActor in self?.playAudioFallback(soundNamed: soundName, for: alert.identifier) }
-            } ?? false
+            }
             guard !scheduled else { return }
             // Fallback: in-process audio. Only sounds while Trio is running.
             playAudioFallback(soundNamed: soundName, for: alert.identifier)
+        }
+    }
+
+    /// Hands a delayed critical alert to the system now: Trio's own timer stands still while iOS has Trio suspended.
+    private func scheduleDelayedAlarm(_ alert: Alert) {
+        Task { @MainActor in
+            // without AlarmKit the notification has to make the sound
+            let soundNotification = { [weak self] in
+                guard let self else { return }
+                userNotificationScheduler.schedule(alert, muted: false, soundURL: soundLoader.url(for: alert))
+            }
+            if !alarmScheduler.scheduleAlarm(for: alert, onScheduleFailure: soundNotification) { soundNotification() }
         }
     }
 
@@ -306,10 +325,12 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
             soundURL: soundLoader.url(for: effective),
             silenced: alarmKitWillSound
         )
-        // `.delayed`/`.repeating` alerts start their audio when the timer
-        // fires (`alertDidFire`), not now — this is only their arm time.
-        if case .immediate = effective.trigger {
-            playCriticalAudioFallbackIfNeeded(effective, muted: muted)
+        // Without AlarmKit, `.delayed`/`.repeating` alerts start their audio
+        // when the timer fires (`alertDidFire`), not now.
+        switch effective.trigger {
+        case .immediate: playCriticalAudioFallbackIfNeeded(effective, muted: muted)
+        case .delayed where alarmKitWillSound: scheduleDelayedAlarm(effective)
+        default: break
         }
         forwarders.forEach { $0.alertManager(didIssue: effective, muted: muted) }
     }
@@ -347,7 +368,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         throttler.reset(identifier: identifier)
         Task { @MainActor in
             stopCriticalAudio(for: identifier)
-            alarmScheduler?.cancelAlarm(for: identifier)
+            alarmScheduler.cancelAlarm(for: identifier)
         }
         alertHistoryStorage.removeAlert(identifier: identifier.alertIdentifier)
         forwarders.forEach { $0.alertManager(didRetract: identifier) }
@@ -389,7 +410,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         userNotificationScheduler.unschedule(identifier: identifier)
         Task { @MainActor in
             stopCriticalAudio(for: identifier)
-            alarmScheduler?.cancelAlarm(for: identifier)
+            alarmScheduler.cancelAlarm(for: identifier)
         }
         // All matching entries — replay + a genuine re-issue can coexist.
         alertHistoryStorage.acknowledgeAllEntries(

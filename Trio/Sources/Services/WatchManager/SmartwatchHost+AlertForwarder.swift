@@ -57,7 +57,14 @@ extension BaseSmartwatchHost {
 extension BaseSmartwatchHost: TrioAlertForwarder {
     /// Trio's glucose alarms (`Trio.glucose.<type>.<UUID>`) the watch gets; Carbs
     /// Required asks for an action on the phone and isn't sent.
-    private static let watchGlucoseAlarms: Set<String> = ["urgentLow", "low", "high", "forecastedLow", "fallingFast", "risingFast"]
+    private static let watchGlucoseAlarms: Set<String> = [
+        "urgentLow",
+        "low",
+        "high",
+        "forecastedLow",
+        "fallingFast",
+        "risingFast"
+    ]
 
     private static func glucoseAlarmName(of identifier: Alert.Identifier) -> String? {
         guard identifier.managerIdentifier == BaseTrioAlertManager.managerIdentifier else { return nil }

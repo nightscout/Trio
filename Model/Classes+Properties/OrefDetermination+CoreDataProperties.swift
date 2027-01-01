@@ -30,9 +30,11 @@ public extension OrefDetermination {
     @NSManaged var reservoir: NSDecimalNumber?
     @NSManaged var scheduledBasal: NSDecimalNumber?
     @NSManaged var sensitivityRatio: NSDecimalNumber?
+    @NSManaged var smbDoseId: UUID?
     @NSManaged var smbToDeliver: NSDecimalNumber?
     @NSManaged var temp: String?
     @NSManaged var tempBasal: NSDecimalNumber?
+    @NSManaged var tempBasalDoseId: UUID?
     @NSManaged var threshold: NSDecimalNumber?
     @NSManaged var timestamp: Date?
     @NSManaged var timestampEnacted: Date?

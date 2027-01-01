@@ -17,50 +17,41 @@ struct MealStatsView: View {
     @State private var scrollPosition = Date()
     /// The currently selected date in the chart.
     @State private var selectedDate: Date?
-    /// The calculated macronutrient averages for the visible range.
-    @State private var currentAverages: (carbs: Double, fat: Double, protein: Double) = (0, 0, 0)
-    /// Timer to throttle updates when scrolling.
-    @State private var updateTimer = Stat.UpdateTimer()
     /// The actual chart plot's width in pixel
     @State private var chartWidth: CGFloat = 0
 
-    /// Computes the visible date range based on the current scroll position.
-    private var visibleDateRange: (start: Date, end: Date) {
-        StatChartUtils.visibleDateRange(from: scrollPosition, for: selectedInterval)
+    private var window: Range<Date> {
+        selectedInterval.window(at: scrollPosition)
     }
 
-    /// Retrieves the meal statistic for a given date.
-    /// - Parameter date: The date for which to retrieve meal data.
-    /// - Returns: The `MealStats` object if available, otherwise `nil`.
-    private func getMealForDate(_ date: Date) -> MealStats? {
-        mealStats.first { stat in
-            StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval)
-        }
+    private var selectedBucket: Range<Date>? {
+        selectedDate.map { selectedInterval.bucket(containing: $0) }
     }
 
-    /// Updates the macronutrient averages based on the visible date range.
-    private func updateAverages() {
-        currentAverages = state.getCachedMealAverages(for: visibleDateRange)
+    private var selectedMeal: MealStats? {
+        selectedBucket.flatMap { bucket in mealStats.first { bucket.contains($0.date) } }
     }
 
     /// A view displaying the statistics summary including macronutrient averages.
     private var statsView: some View {
-        HStack {
+        let averages = state.getCachedMealAverages(for: window)
+
+        return HStack {
             Grid(alignment: .leading) {
                 GridRow {
                     Text("Carbs:")
-                    Text(currentAverages.carbs.formatted(.number.precision(.fractionLength(1))))
+                    Text(averages.carbs.formatted(.number.precision(.fractionLength(1))))
                         + Text("\u{00A0}") + Text("g")
                 }
                 if state.useFPUconversion {
                     GridRow {
                         Text("Fat:")
-                        Text(currentAverages.fat.formatted(.number.precision(.fractionLength(1))))
+                        Text(averages.fat.formatted(.number.precision(.fractionLength(1))))
                             + Text("\u{00A0}") + Text("g")
                     }
                     GridRow {
                         Text("Protein:")
-                        Text(currentAverages.protein.formatted(.number.precision(.fractionLength(1))))
+                        Text(averages.protein.formatted(.number.precision(.fractionLength(1))))
                             + Text("\u{00A0}") + Text("g")
                     }
                 }
@@ -70,12 +61,9 @@ struct MealStatsView: View {
 
             Spacer()
 
-            Text(
-                StatChartUtils
-                    .formatVisibleDateRange(from: visibleDateRange.start, to: visibleDateRange.end, for: selectedInterval)
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            Text(selectedInterval.label(for: window))
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -99,77 +87,47 @@ struct MealStatsView: View {
                     )
             }
         }
-        .onAppear {
-            scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
-            // Delay the initial update to ensure scroll position has been processed
-            DispatchQueue.main.async {
-                updateAverages()
-            }
-        }
-        .onChange(of: scrollPosition) {
-            updateTimer.scheduleUpdate {
-                updateAverages()
-            }
-        }
-        .onChange(of: selectedInterval) {
-            Task {
-                scrollPosition = StatChartUtils.getInitialScrollPosition(for: selectedInterval)
-                // Use async dispatch to ensure scroll position is updated before calculating averages
-                await MainActor.run {
-                    updateAverages()
-                }
-            }
+        .onChange(of: selectedInterval, initial: true) {
+            scrollPosition = selectedInterval.latestWindow().lowerBound
         }
     }
 
     /// A view displaying the bar chart for meal statistics.
     private var chartsView: some View {
         Chart {
+            let unit = selectedInterval.unit
             ForEach(mealStats) { stat in
+                let opacity = StatChartUtils.opacity(for: stat.date, selected: selectedBucket)
                 // Carbs Bar (bottom)
                 BarMark(
-                    x: .value("Date", stat.date, unit: selectedInterval == .day ? .hour : .day),
+                    x: .value("Date", stat.date, unit: unit),
                     y: .value("Amount", stat.carbs)
                 )
                 .foregroundStyle(by: .value("Type", "Carbs"))
                 .position(by: .value("Type", "Macros"))
-                .opacity(
-                    selectedDate.map { date in
-                        StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval) ? 1 : 0.3
-                    } ?? 1
-                )
+                .opacity(opacity)
                 if state.useFPUconversion {
                     // Fat Bar (middle)
                     BarMark(
-                        x: .value("Date", stat.date, unit: selectedInterval == .day ? .hour : .day),
+                        x: .value("Date", stat.date, unit: unit),
                         y: .value("Amount", stat.fat)
                     )
                     .foregroundStyle(by: .value("Type", "Fat"))
                     .position(by: .value("Type", "Macros"))
-                    .opacity(
-                        selectedDate.map { date in
-                            StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval) ? 1 : 0.3
-                        } ?? 1
-                    )
+                    .opacity(opacity)
                     // Protein Bar (top)
                     BarMark(
-                        x: .value("Date", stat.date, unit: selectedInterval == .day ? .hour : .day),
+                        x: .value("Date", stat.date, unit: unit),
                         y: .value("Amount", stat.protein)
                     )
                     .foregroundStyle(by: .value("Type", "Protein"))
                     .position(by: .value("Type", "Macros"))
-                    .opacity(
-                        selectedDate.map { date in
-                            StatChartUtils.isSameTimeUnit(stat.date, date, for: selectedInterval) ? 1 : 0.3
-                        } ?? 1
-                    )
+                    .opacity(opacity)
                 }
             }
 
             // Selection popover outside of the ForEach loop!
-            if let selectedDate,
-               let selectedMeal = getMealForDate(selectedDate)
-            {
+            if let selectedDate, let selectedMeal {
                 RuleMark(
                     x: .value("Selected Date", selectedDate)
                 )
@@ -184,24 +142,10 @@ struct MealStatsView: View {
                         selectedMeal: selectedMeal,
                         selectedInterval: selectedInterval,
                         isFpuEnabled: state.useFPUconversion,
-                        domain: visibleDateRange,
+                        window: window,
                         chartWidth: chartWidth
                     )
                 }
-            }
-
-            // Dummy PointMark to force SwiftCharts to render a visible domain of 00:00-23:59
-            // i.e. single day from midnight to midnight
-            if selectedInterval == .day {
-                let calendar = Calendar.current
-                let midnight = calendar.startOfDay(for: Date())
-                let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight)!
-
-                PointMark(
-                    x: .value("Time", nextMidnight),
-                    y: .value("Dummy", 0)
-                )
-                .opacity(0) // ensures dummy ChartContent is hidden
             }
         }
         .chartForegroundStyleScale([
@@ -235,21 +179,8 @@ struct MealStatsView: View {
                 }
             }
         }
-        .chartXAxis {
-            StatChartUtils.dateAxisMarks(for: selectedInterval)
-        }
-        .chartScrollableAxes(.horizontal)
+        .statsScrolling(selectedInterval, position: $scrollPosition, from: mealStats.first?.date)
         .chartXSelection(value: $selectedDate.animation(.easeInOut))
-        .chartScrollPosition(x: $scrollPosition)
-        .chartScrollTargetBehavior(
-            .valueAligned(
-                matching: selectedInterval == .day ?
-                    DateComponents(minute: 0) :
-                    DateComponents(hour: 0),
-                majorAlignment: .matching(StatChartUtils.alignmentComponents(for: selectedInterval))
-            )
-        )
-        .chartXVisibleDomain(length: StatChartUtils.visibleDomainLength(for: selectedInterval))
         .frame(height: 250)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Meal macronutrients bar chart"))
@@ -272,7 +203,7 @@ private struct MealSelectionPopover: View {
     let selectedInterval: Stat.StateModel.StatsTimeInterval
     // Setting controlling whether to display fat and protein
     let isFpuEnabled: Bool
-    let domain: (start: Date, end: Date)
+    let window: Range<Date>
     let chartWidth: CGFloat
 
     @State private var popoverSize: CGSize = .zero
@@ -288,17 +219,17 @@ private struct MealSelectionPopover: View {
     }
 
     private func xOffset() -> CGFloat {
-        // If the selected date is outside the visible domain, hide the popover
-        guard selectedDate >= domain.start && selectedDate <= domain.end else { return 0 }
+        // If the selected date is outside the visible window, hide the popover
+        guard window.contains(selectedDate) else { return 0 }
 
-        let domainDuration = domain.end.timeIntervalSince(domain.start)
+        let domainDuration = window.upperBound.timeIntervalSince(window.lowerBound)
         guard domainDuration > 0, chartWidth > 0 else { return 0 }
 
         let popoverWidth = popoverSize.width
         let padding: CGFloat = 10 // Padding from screen edges
 
         // Convert dates to pixel'd x-position
-        let dateFraction = selectedDate.timeIntervalSince(domain.start) / domainDuration
+        let dateFraction = selectedDate.timeIntervalSince(window.lowerBound) / domainDuration
         let x_selected = dateFraction * chartWidth
 
         // Calculate popover edges
@@ -376,7 +307,7 @@ private struct MealSelectionPopover: View {
         )
         // Apply calculated xOffset to keep within bounds
         .offset(x: xOffset(), y: 0)
-        // Hide popover if selected date is outside visible domain
-        .opacity(selectedDate >= domain.start && selectedDate <= domain.end ? 1 : 0)
+        // Hide popover if selected date is outside the visible window
+        .opacity(window.contains(selectedDate) ? 1 : 0)
     }
 }

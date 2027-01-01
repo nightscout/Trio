@@ -57,18 +57,20 @@ extension GlucoseDailyDistributionStats {
     static func compute(
         date: Date,
         readings: [GlucoseReading],
+        lowLimit: Int? = nil,
         highLimit: Decimal,
         timeInRangeType: TimeInRangeType
     ) -> GlucoseDailyDistributionStats {
         let totalReadings = Double(readings.count)
+        let lowLimit = lowLimit ?? timeInRangeType.bottomThreshold
 
         let veryHighReadings = readings.filter { $0.value > 250 }.count
         let highReadings = readings.filter { $0.value > Int(highLimit) && $0.value <= 250 }.count
-        let inRangeReadings = readings.filter { $0.value >= timeInRangeType.bottomThreshold && $0.value <= Int(highLimit) }
+        let inRangeReadings = readings.filter { $0.value >= lowLimit && $0.value <= Int(highLimit) }
             .count
         let inSmallRangeReadings = readings
             .filter { $0.value >= timeInRangeType.bottomThreshold && $0.value <= timeInRangeType.topThreshold }.count
-        let lowReadings = readings.filter { $0.value < timeInRangeType.bottomThreshold && $0.value >= 54 }.count
+        let lowReadings = readings.filter { $0.value < lowLimit && $0.value >= 54 }.count
         let veryLowReadings = readings.filter { $0.value < 54 }.count
 
         let veryLowPct = totalReadings > 0 ? Double(veryLowReadings) / totalReadings * 100 : 0
@@ -140,9 +142,7 @@ struct GlucoseDailyPercentileStats: Identifiable {
 extension Stat.StateModel {
     /// Performs setup for both percentile and distribution glucose statistics from provided IDs
     ///
-    /// This method optimizes performance by:
-    /// 1. Computing both percentile and distribution statistics concurrently
-    /// 2. Creating lookup caches for both stat types simultaneously
+    /// Computes percentile and distribution statistics concurrently
     ///
     /// - Parameter ids: Array of NSManagedObjectIDs for glucose readings
     func setupGlucoseStats(with ids: [NSManagedObjectID]) async {
@@ -165,18 +165,7 @@ extension Stat.StateModel {
         let (pStats, dStats) = await (percentileStats, distributionStats)
 
         dailyGlucosePercentileStats = pStats
-        glucosePercentileCache = Dictionary(
-            uniqueKeysWithValues: pStats.map {
-                (Calendar.current.startOfDay(for: $0.date), $0)
-            }
-        )
-
         dailyGlucoseDistributionStats = dStats
-        glucoseDistributionCache = Dictionary(
-            uniqueKeysWithValues: dStats.map {
-                (Calendar.current.startOfDay(for: $0.date), $0)
-            }
-        )
     }
 
     /// Generates an array of dates for the specified number of days

@@ -130,6 +130,37 @@ import WatchKit
         }
     }
 
+    @Test("Requests the Watch Usage Mode does not allow are refused before sending") func testUsageModeRefusesRequests() throws {
+        watchState.session = nil
+        defer { watchState.watchUsageMode = .companion }
+        let treatments: [() -> Void] = [
+            { self.watchState.sendBolusRequest(3) },
+            { self.watchState.sendCarbsRequest(20) }
+        ]
+        let adjustments: [() -> Void] = [
+            { self.watchState.sendCancelOverrideRequest() },
+            { self.watchState.sendActivateOverrideRequest(presetName: "Exercise") },
+            { self.watchState.sendCancelTempTargetRequest() },
+            { self.watchState.sendActivateTempTargetRequest(presetName: "Eating soon") }
+        ]
+        let cases: [(WatchUsageMode, [() -> Void], String)] = [
+            (.adjustments, treatments, WatchUsageMode.notAllowedMessage),
+            (.adjustments, adjustments, WatchState.phoneUnreachableMessage),
+            (.view, treatments + adjustments, WatchUsageMode.notAllowedMessage)
+        ]
+
+        for (mode, requests, message) in cases {
+            watchState.watchUsageMode = mode
+            for request in requests {
+                watchState.acknowledgementStatus = .pending
+                watchState.acknowledgmentMessage = ""
+                request()
+                #expect(watchState.acknowledgementStatus == .failure)
+                #expect(watchState.acknowledgmentMessage == message)
+            }
+        }
+    }
+
     // MARK: - Waiting for the phone's answer
 
     @Test("Processing ends with a check-your-phone message when the phone never answers") func testAcknowledgmentTimeout() async throws {

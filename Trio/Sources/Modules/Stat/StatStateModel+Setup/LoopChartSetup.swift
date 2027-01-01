@@ -81,9 +81,6 @@ extension Stat.StateModel {
     func fetchLoopStatRecords(for interval: StatsTimeIntervalWithToday) async throws
         -> ([NSManagedObjectID], [NSManagedObjectID])
     {
-        let loopTaskContext = CoreDataStack.shared.newTaskContext()
-        loopTaskContext.name = "StatStateModel.fetchLoopStatRecords"
-
         // Calculate the date range based on selected duration
         let now = Date()
         let startDate: Date
@@ -94,11 +91,22 @@ extension Stat.StateModel {
             startDate = Calendar.current.startOfDay(for: now)
         case .week:
             startDate = now.addingTimeInterval(-7.days.timeInterval)
+        case .twoWeeks:
+            startDate = now.addingTimeInterval(-14.days.timeInterval)
         case .month:
             startDate = now.addingTimeInterval(-30.days.timeInterval)
         case .total:
             startDate = now.addingTimeInterval(-90.days.timeInterval)
         }
+
+        return try await fetchLoopStatRecords(since: startDate)
+    }
+
+    /// Fetches loop statistics records that started after `startDate`
+    /// - Returns: A tuple containing arrays of NSManagedObjectIDs for (all loops, failed loops)
+    func fetchLoopStatRecords(since startDate: Date) async throws -> ([NSManagedObjectID], [NSManagedObjectID]) {
+        let loopTaskContext = CoreDataStack.shared.newTaskContext()
+        loopTaskContext.name = "StatStateModel.fetchLoopStatRecords"
 
         // Perform both fetches asynchronously
         async let allLoopsResult = CoreDataStack.shared.fetchEntitiesAsync(
@@ -170,6 +178,8 @@ extension Stat.StateModel {
             startDate = Calendar.current.startOfDay(for: now)
         case .week:
             startDate = now.addingTimeInterval(-7.days.timeInterval)
+        case .twoWeeks:
+            startDate = now.addingTimeInterval(-14.days.timeInterval)
         case .month:
             startDate = now.addingTimeInterval(-30.days.timeInterval)
         case .total:

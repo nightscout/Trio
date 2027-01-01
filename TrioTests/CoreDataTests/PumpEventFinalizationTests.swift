@@ -1,10 +1,13 @@
 import CoreData
 import Foundation
 import LoopKit
+import MockKit
+import MockKitUI
 import Swinject
 import Testing
 
 @testable import LoopKit
+@testable import MockKit
 @testable import Trio
 
 /// Ports LoopKit DoseStore finalization semantics to Trio's storage:
@@ -49,7 +52,8 @@ import Testing
         syncIdentifier: String?,
         isMutable: Bool,
         automatic: Bool = true,
-        wasProgrammedByPumpUI: Bool = false
+        wasProgrammedByPumpUI: Bool = false,
+        doseId: UUID? = nil
     ) -> LoopKit.NewPumpEvent {
         LoopKit.NewPumpEvent(
             date: date,
@@ -58,7 +62,7 @@ import Testing
                 startDate: date,
                 value: units,
                 unit: .units,
-                decisionId: nil,
+                doseId: doseId,
                 deliveredUnits: deliveredUnits,
                 description: nil,
                 syncIdentifier: syncIdentifier,
@@ -81,7 +85,8 @@ import Testing
         rate: Double,
         deliveredUnits: Double? = nil,
         syncIdentifier: String?,
-        isMutable: Bool
+        isMutable: Bool,
+        doseId: UUID? = nil
     ) -> LoopKit.NewPumpEvent {
         LoopKit.NewPumpEvent(
             date: start,
@@ -91,7 +96,7 @@ import Testing
                 endDate: end,
                 value: rate,
                 unit: .unitsPerHour,
-                decisionId: nil,
+                doseId: doseId,
                 deliveredUnits: deliveredUnits,
                 description: nil,
                 syncIdentifier: syncIdentifier,
@@ -107,11 +112,125 @@ import Testing
         )
     }
 
+    @Test("A temp basal and an SMB both link to the determination that drove them") func dosesLinkToTheirDetermination() async throws {
+        let determinationId = UUID(), tempBasalDoseId = UUID(), smbDoseId = UUID()
+        try await testContext.perform {
+            for (id, tempBasal, smb) in [(determinationId, tempBasalDoseId, smbDoseId), (UUID(), UUID(), UUID())] {
+                let determination = OrefDetermination(context: testContext)
+                determination.id = id
+                determination.tempBasalDoseId = tempBasal
+                determination.smbDoseId = smb
+            }
+            try testContext.save()
+        }
+
+        let start = Date().addingTimeInterval(-600)
+        try await storage.storePumpEvents([
+            tempBasalEvent(
+                start: start,
+                end: start.addingTimeInterval(1800),
+                rate: 1,
+                syncIdentifier: "temp",
+                isMutable: false,
+                doseId: tempBasalDoseId
+            ),
+            bolusEvent(date: start, units: 0.5, syncIdentifier: "smb", isMutable: false, doseId: smbDoseId),
+            bolusEvent(date: start.addingTimeInterval(60), units: 1, syncIdentifier: "manual", isMutable: false, doseId: UUID()),
+            bolusEvent(date: start.addingTimeInterval(120), units: 1, syncIdentifier: "pump", isMutable: false)
+        ], replacePendingEvents: false)
+
+        let events = try await fetchAllEvents()
+        let linked = try await testContext.perform {
+            try Dictionary(uniqueKeysWithValues: events.map { ($0.syncIdentifier, try $0.drivingDetermination()?.id) })
+        }
+        #expect(linked.count == 4)
+        #expect(linked[storedIdentifier("temp")] == .some(determinationId))
+        #expect(linked[storedIdentifier("smb")] == .some(determinationId))
+        #expect(linked[storedIdentifier("manual")] == .some(nil))
+        #expect(linked[storedIdentifier("pump")] == .some(nil))
+    }
+
+    @Test("Finalizing a dose keeps its dose id, and fills one in that came late") func finalizingKeepsTheDoseId() async throws {
+        let date = Date().addingTimeInterval(-600)
+        let early = UUID(), late = UUID()
+        try await storage.storePumpEvents([
+            bolusEvent(date: date, units: 1, syncIdentifier: "early", isMutable: true, doseId: early),
+            bolusEvent(date: date.addingTimeInterval(60), units: 1, syncIdentifier: "late", isMutable: true)
+        ], replacePendingEvents: false)
+        try await storage.storePumpEvents([
+            bolusEvent(date: date, units: 1, deliveredUnits: 1, syncIdentifier: "early", isMutable: false),
+            bolusEvent(
+                date: date.addingTimeInterval(60),
+                units: 1,
+                deliveredUnits: 1,
+                syncIdentifier: "late",
+                isMutable: false,
+                doseId: late
+            )
+        ], replacePendingEvents: false)
+
+        let events = try await fetchAllEvents()
+        let ids = await testContext.perform { Dictionary(uniqueKeysWithValues: events.map { ($0.syncIdentifier, $0.doseId) }) }
+        #expect(ids[storedIdentifier("early")] == .some(early))
+        #expect(ids[storedIdentifier("late")] == .some(late))
+    }
+
+    @Test("The pump simulator's state can be saved while a dose with an id is pending") func simulatorStateWithDoseIdIsSaveable(
+    ) async throws {
+        let pump = MockPumpManager()
+        let doseId = UUID()
+        await withCheckedContinuation { continuation in
+            pump.enactTempBasal(doseId: doseId, unitsPerHour: 1, for: .minutes(30)) { _ in continuation.resume() }
+        }
+        let data = try PropertyListSerialization.data(fromPropertyList: pump.rawState, format: .binary, options: 0)
+        let raw = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? PumpManager.RawStateValue)
+        let restored = try #require(MockPumpManager(rawState: raw))
+        #expect(restored.state.unfinalizedTempBasal?.doseId == doseId)
+    }
+
     private func fetchAllEvents() async throws -> [PumpEventStored] {
         try await testContext.perform {
             try testContext.fetch(PumpEventStored.fetchRequest())
         }
     }
+
+    #if targetEnvironment(simulator)
+    @Test("Omnipod setup and removal keep the bolus increment in sync")
+    @MainActor func testOmnipodBolusIncrement() async throws {
+        // Own state file: other test containers load the shared one and would run with this pump
+        let pumpStateKey = "PumpManagerState-\(UUID().uuidString)"
+        let stateFile = PersistedProperty<LoopKit.PumpManager.RawValue>(key: pumpStateKey)
+        defer { try? FileManager.default.removeItem(at: stateFile.storageURL) }
+        try #require(UserDefaults.standard.legacyPumpManagerRawValue == nil)
+
+        let files = InMemoryFileStorage()
+        let key = OpenAPS.Settings.preferences
+        files.save(Preferences(), as: key)
+        let container = Container(defaultObjectScope: .container)
+        let assemblies: [Assembly] = [StorageAssembly(), ServiceAssembly(), APSAssembly(), TestAssembly(testContext: testContext)]
+        _ = Assembler(assemblies, container: container)
+        container.register(FileStorage.self) { _ in files }
+        container.register(TrioAlertManager.self) { _ in SpyAlertManager() }
+        let services = container.synchronize()
+        let settings = try #require(services.resolve(SettingsManager.self))
+        let devices = BaseDeviceDataManager(resolver: services, pumpStateKey: pumpStateKey)
+
+        func expectIncrement(_ value: Decimal, at location: SourceLocation = #_sourceLocation) {
+            #expect(settings.preferences.bolusIncrement == value, sourceLocation: location)
+            #expect(files.retrieve(key, as: Preferences.self)?.bolusIncrement == value, sourceLocation: location)
+        }
+
+        let state = MockPumpManagerState(deliverableIncrements: .omnipod, insulinType: .lyumjev)
+        let pump = try #require(MockPumpManager(rawState: ["state": state.rawValue]))
+        expectIncrement(0.10)
+        devices.pumpManager = pump
+        expectIncrement(0.05)
+        settings.updateInsulinCurve(pump.status.insulinType)
+        expectIncrement(0.05)
+        await devices.pumpManagerWantsDeletion(pump)
+        expectIncrement(0.10)
+    }
+    #endif
 
     // MARK: - Mutable lifecycle
 
@@ -459,6 +578,252 @@ import Testing
         #expect(events.first?.isMutable == true)
     }
 
+    // MARK: - History query date (LoopKit DoseStore rule)
+
+    private var referenceDate: Date { Date(timeIntervalSince1970: 1_767_225_600) }
+
+    private func minutesAfterReference(_ offset: Int) -> Date {
+        referenceDate.addingTimeInterval(offset.minutes.timeInterval)
+    }
+
+    @Test("A pending-only or empty batch does not move the query date") func testQueryDateIgnoresPendingOnlyBatch() throws {
+        let batch = [
+            bolusEvent(date: minutesAfterReference(0), units: 1.0, syncIdentifier: "q-bolus", isMutable: true),
+            tempBasalEvent(
+                start: minutesAfterReference(5),
+                end: minutesAfterReference(35),
+                rate: 1.0,
+                syncIdentifier: "q-tbr",
+                isMutable: true
+            )
+        ]
+
+        #expect(BaseDeviceDataManager.pumpEventQueryDate(after: batch) == nil)
+        #expect(BaseDeviceDataManager.pumpEventQueryDate(after: []) == nil)
+    }
+
+    @Test("Finalized-only batch yields its latest date, not its last") func testQueryDateUsesLatestFinalizedDate() throws {
+        let batch = [
+            bolusEvent(
+                date: minutesAfterReference(30),
+                units: 1.0,
+                deliveredUnits: 1.0,
+                syncIdentifier: "q-late",
+                isMutable: false
+            ),
+            bolusEvent(
+                date: minutesAfterReference(10),
+                units: 1.0,
+                deliveredUnits: 1.0,
+                syncIdentifier: "q-early",
+                isMutable: false
+            )
+        ]
+
+        #expect(BaseDeviceDataManager.pumpEventQueryDate(after: batch) == minutesAfterReference(30))
+    }
+
+    @Test("A pending event older than the last finalized one holds the query date back") func testQueryDateHeldByEarlierPending(
+    ) throws {
+        let batch = [
+            bolusEvent(date: minutesAfterReference(5), units: 1.0, syncIdentifier: "q-pending", isMutable: true),
+            tempBasalEvent(
+                start: minutesAfterReference(10),
+                end: minutesAfterReference(40),
+                rate: 1.0,
+                deliveredUnits: 0.5,
+                syncIdentifier: "q-final",
+                isMutable: false
+            )
+        ]
+
+        #expect(BaseDeviceDataManager.pumpEventQueryDate(after: batch) == minutesAfterReference(5))
+    }
+
+    @Test("A running temp basal reported last does not advance the query date") func testQueryDateIgnoresLaterPending() throws {
+        // MinimedKit appends the running temp basal after the reconciled history
+        let batch = [
+            tempBasalEvent(
+                start: minutesAfterReference(0),
+                end: minutesAfterReference(30),
+                rate: 1.0,
+                deliveredUnits: 0.5,
+                syncIdentifier: "q-final",
+                isMutable: false
+            ),
+            tempBasalEvent(
+                start: minutesAfterReference(30),
+                end: minutesAfterReference(60),
+                rate: 2.0,
+                syncIdentifier: "q-running",
+                isMutable: true
+            )
+        ]
+
+        #expect(BaseDeviceDataManager.pumpEventQueryDate(after: batch) == minutesAfterReference(0))
+    }
+
+    @Test("An event without a dose counts as finalized") func testQueryDateCountsDoselessEventAsFinalized() throws {
+        let resume = LoopKit.NewPumpEvent(
+            date: minutesAfterReference(10),
+            dose: nil,
+            raw: Data("q-resume".utf8),
+            title: "Resume",
+            type: .resume
+        )
+
+        #expect(BaseDeviceDataManager.pumpEventQueryDate(after: [resume]) == minutesAfterReference(10))
+    }
+
+    // MARK: - Purge scope (coveredSince)
+
+    private func markAllUploadedToNS() async throws {
+        try await testContext.perform {
+            let rows = try testContext.fetch(PumpEventStored.fetchRequest())
+            rows.forEach { $0.isUploadedToNS = true }
+            try testContext.save()
+        }
+    }
+
+    private func storedRow(_ identifier: String) async throws -> PumpEventStored? {
+        try await fetchAllEvents().first { $0.syncIdentifier == storedIdentifier(identifier) }
+    }
+
+    @Test("Unasserted pending bolus before the covered range survives") func testPurgeSparesRowsBeforeCoveredSince(
+    ) async throws {
+        try await storage.storePumpEvents(
+            [bolusEvent(date: minutesAfterReference(0), units: 1.0, syncIdentifier: "bolus-old", isMutable: true)],
+            replacePendingEvents: false
+        )
+        try await markAllUploadedToNS()
+
+        let purged = try await storage.storePumpEvents(
+            [tempBasalEvent(
+                start: minutesAfterReference(30),
+                end: minutesAfterReference(60),
+                rate: 1.0,
+                deliveredUnits: 0.5,
+                syncIdentifier: "tbr-covered",
+                isMutable: false
+            )],
+            replacePendingEvents: true,
+            coveredSince: minutesAfterReference(15)
+        )
+
+        let bolus = try await storedRow("bolus-old")
+        #expect(purged.isEmpty, "A row the report did not cover must not be deleted remotely")
+        #expect(bolus != nil, "A row the report did not cover must stay in IOB")
+    }
+
+    @Test("Unasserted pending bolus in the covered range is purged") func testPurgeRemovesRowsFromCoveredSince() async throws {
+        try await storage.storePumpEvents(
+            [bolusEvent(date: minutesAfterReference(15), units: 1.0, syncIdentifier: "bolus-covered", isMutable: true)],
+            replacePendingEvents: false
+        )
+        try await markAllUploadedToNS()
+        let stored = try await storedRow("bolus-covered")
+        let bolusId = try #require(stored?.id)
+
+        let purged = try await storage.storePumpEvents(
+            [tempBasalEvent(
+                start: minutesAfterReference(30),
+                end: minutesAfterReference(60),
+                rate: 1.0,
+                deliveredUnits: 0.5,
+                syncIdentifier: "tbr-covered",
+                isMutable: false
+            )],
+            replacePendingEvents: true,
+            coveredSince: minutesAfterReference(15)
+        )
+
+        let bolus = try await storedRow("bolus-covered")
+        #expect(purged == [bolusId], "The covered range starts inclusive")
+        #expect(bolus == nil)
+    }
+
+    // MARK: - History read outage (MinimedKit)
+
+    private struct OutageFixture {
+        let bolusId: String
+        let legacyFilterDate: Date
+    }
+
+    // one finalized read, then pending-only batches; mirrors the device manager's lastEventDate update
+    private func replayHistoryReadOutage() async throws -> OutageFixture {
+        let bolusDate = minutesAfterReference(20)
+        let bolus = bolusEvent(date: bolusDate, units: 2.0, syncIdentifier: "bolus-outage", isMutable: true)
+        var batches = [[tempBasalEvent(
+            start: minutesAfterReference(0),
+            end: minutesAfterReference(30),
+            rate: 1.0,
+            deliveredUnits: 0.5,
+            syncIdentifier: "tbr-0",
+            isMutable: false
+        )]]
+        // MinimedKit keeps reporting the unreconciled bolus, with the running temp basal last
+        for (index, start) in [25, 35, 45, 55].enumerated() {
+            batches.append([bolus, tempBasalEvent(
+                start: minutesAfterReference(start),
+                end: minutesAfterReference(start + 30),
+                rate: 1.0 + Double(index) * 0.5,
+                syncIdentifier: "tbr-\(index + 1)",
+                isMutable: true
+            )])
+        }
+
+        var lastEventDate: Date?
+        var legacyLastEventDate: Date?
+        for batch in batches {
+            try await storage.storePumpEvents(
+                batch,
+                replacePendingEvents: true,
+                coveredSince: lastEventDate?.addingTimeInterval(-15.minutes.timeInterval)
+            )
+            if let queryDate = BaseDeviceDataManager.pumpEventQueryDate(after: batch) {
+                lastEventDate = queryDate
+            }
+            legacyLastEventDate = batch.last?.date
+
+            let filterDate = try #require(lastEventDate).addingTimeInterval(-15.minutes.timeInterval)
+            #expect(filterDate <= bolusDate, "The history read must keep reaching the pending bolus")
+        }
+        try await markAllUploadedToNS()
+
+        let legacyFilterDate = try #require(legacyLastEventDate).addingTimeInterval(-15.minutes.timeInterval)
+        #expect(legacyFilterDate > bolusDate, "The outage must be long enough for the old rule to slide past the bolus")
+        let stored = try await storedRow("bolus-outage")
+        return OutageFixture(bolusId: try #require(stored?.id), legacyFilterDate: legacyFilterDate)
+    }
+
+    // reconciled from a window that started after the bolus, so MinimedKit dropped it
+    private func historyReadWithoutBolus() -> [LoopKit.NewPumpEvent] {
+        [25, 35, 45].enumerated().map { index, start in
+            tempBasalEvent(
+                start: minutesAfterReference(start),
+                end: minutesAfterReference(start + 10),
+                rate: 1.0 + Double(index) * 0.5,
+                deliveredUnits: 0.2,
+                syncIdentifier: "tbr-\(index + 1)",
+                isMutable: false
+            )
+        }
+    }
+
+    @Test("A pending bolus survives a history read outage") func testPendingBolusSurvivesHistoryReadOutage() async throws {
+        let fixture = try await replayHistoryReadOutage()
+
+        let purged = try await storage.storePumpEvents(
+            historyReadWithoutBolus(),
+            replacePendingEvents: true,
+            coveredSince: fixture.legacyFilterDate
+        )
+
+        let bolus = try await storedRow("bolus-outage")
+        #expect(bolus != nil, "A delivered bolus the read did not cover must stay in IOB")
+        #expect(!purged.contains(fixture.bolusId), "Its Nightscout treatment must not be deleted")
+    }
+
     // MARK: - Identity edge cases
 
     @Test("Same-timestamp bolus and temp basal don't shadow each other") func testSameTimestampBolusAndTempBasal() async throws {
@@ -597,7 +962,7 @@ import Testing
                 endDate: start.addingTimeInterval(claimedDuration),
                 value: rate,
                 unit: .unitsPerHour,
-                decisionId: nil,
+                doseId: nil,
                 deliveredUnits: nil,
                 description: nil,
                 syncIdentifier: syncIdentifier,

@@ -165,36 +165,45 @@ import Testing
 
     @Test("A watch bolus is answered when the pump reports, not after the determination that follows") func pumpOutcomeAtCallback() async {
         let start = ContinuousClock.now
-        let outcome = await BaseSmartwatchHost.pumpOutcome { callback in
-            callback(true, "Bolus enacted successfully.")
+        let outcome = await BaseSmartwatchHost.pumpOutcome { completion in
+            completion(.enacted(message: "Bolus enacted successfully."))
             // The determination after a manual bolus, longer than the watch waits.
             try? await Task.sleep(for: .seconds(60))
         }
-        #expect(outcome == .init(success: true, message: "Bolus enacted successfully."))
+        #expect(outcome?.isSuccess == true)
+        #expect(BaseSmartwatchHost.bolusError(for: outcome) == nil)
         #expect(ContinuousClock.now - start < .seconds(10))
     }
 
     @Test("A bolus path that never reports is a failure, and only its first report counts") func pumpOutcomeWithoutCallback() async {
         let silent = await BaseSmartwatchHost.pumpOutcome { _ in }
-        #expect(silent == .init(success: false, message: "no answer from the pump"))
-        let twice = await BaseSmartwatchHost.pumpOutcome { callback in
-            callback(false, "Error! Bolus failed")
-            callback(true, "Bolus enacted successfully.")
+        #expect(silent == nil)
+        #expect(BaseSmartwatchHost.bolusError(for: silent) == .deliveryFailed("no answer from the pump"))
+        let twice = await BaseSmartwatchHost.pumpOutcome { completion in
+            completion(.failed(message: "Error! Bolus failed", error: PumpManagerError.communication(nil)))
+            completion(.enacted(message: "Bolus enacted successfully."))
         }
-        #expect(twice == .init(success: false, message: "Error! Bolus failed"))
+        #expect(BaseSmartwatchHost.bolusError(for: twice) == .deliveryFailed("Error! Bolus failed"))
     }
 
     @Test("A watch bolus the pump accepted is answered as delivered, whatever happens after") func pumpOutcomeThenCancel() async {
         // The watch is answered when the pump accepts the bolus; a later cancel or
         // report doesn't change or delay that answer.
         let start = ContinuousClock.now
-        let outcome = await BaseSmartwatchHost.pumpOutcome { callback in
-            callback(true, "Bolus enacted successfully.")
+        let outcome = await BaseSmartwatchHost.pumpOutcome { completion in
+            completion(.enacted(message: "Bolus enacted successfully."))
             try? await Task.sleep(for: .seconds(30))
-            callback(false, "Bolus cancelled")
+            completion(.failed(message: "Bolus cancelled", error: nil))
         }
-        #expect(outcome == .init(success: true, message: "Bolus enacted successfully."))
+        #expect(outcome?.isSuccess == true)
         #expect(ContinuousClock.now - start < .seconds(10))
+    }
+
+    @Test("Only a bolus the pump was asked for is reported as a failed delivery") func bolusErrorForOutcome() {
+        // Trio stopped it first, say for a suspended pump: nothing was sent.
+        #expect(BaseSmartwatchHost.bolusError(for: .failed(message: "suspended", error: nil)) == .refusedByHost("suspended"))
+        let uncertain = BolusEnactmentResult.failure(message: "no confirmation", error: PumpManagerError.uncertainDelivery)
+        #expect(BaseSmartwatchHost.bolusError(for: uncertain) == .deliveryFailed("no confirmation"))
     }
 
     @Test("Closed loop only in closed mode and without a manual temp basal") func closedLoopFlag() {

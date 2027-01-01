@@ -384,8 +384,7 @@ import Testing
     }
 
     // Test 7 from JS
-    @Test("should not cancel temp when currenttemp and lastTemp differ only in binary error")
-    func noCancelOnBinaryErrorMismatch() throws {
+    @Test("should not cancel temp when currenttemp and lastTemp differ only in binary error") func noCancelOnBinaryErrorMismatch() throws {
         let (
             profile,
             preferences,

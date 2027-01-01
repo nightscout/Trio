@@ -1,6 +1,40 @@
 import Foundation
 import Security
 
+/// Which way each of the watch's Nightscout requests went, logged when its `URLSessionTaskMetrics` come in.
+/// `NWPathMonitor` can't tell on the watch: watchOS allows that low-level networking only to audio streaming apps
+/// (TN3135), so it reports "no network" even while uploads go through.
+enum WatchNetworkPath {
+    /// Pass to `URLSession.data(for:delegate:)`.
+    static let metricsDelegate: URLSessionTaskDelegate = MetricsDelegate()
+
+    private final class MetricsDelegate: NSObject, URLSessionTaskDelegate {
+        func urlSession(_: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+            let path = task.originalRequest?.url?.path ?? "?"
+            WatchLogger.shared.info(.data, "Nightscout request \(path): \(WatchNetworkPath.summary(of: metrics))")
+        }
+    }
+
+    /// "via cellular" or "via Wi-Fi or the iPhone", with ", low data" in Low Data Mode and ", no answer" when nothing
+    /// came back; "no connection made" when no transaction connected: a refused port, a DNS failure, a connect
+    /// timeout, or watchOS not allowing the network (-1009 in the background).
+    static func summary(of metrics: URLSessionTaskMetrics) -> String {
+        // connected: a new connection that was set up, or one already open (which has no connect dates)
+        guard let transaction = metrics.transactionMetrics.last(where: { $0.isReusedConnection || $0.connectEndDate != nil })
+        else { return "no connection made" }
+        return summary(
+            cellular: transaction.isCellular,
+            constrained: transaction.isConstrained,
+            answered: transaction.responseStartDate != nil
+        )
+    }
+
+    static func summary(cellular: Bool, constrained: Bool, answered: Bool) -> String {
+        let way = cellular ? "via cellular" : "via Wi-Fi or the iPhone"
+        return way + (constrained ? ", low data" : "") + (answered ? "" : ", no answer")
+    }
+}
+
 actor WatchNightscoutUploader {
     static let shared = WatchNightscoutUploader()
 
@@ -15,7 +49,10 @@ actor WatchNightscoutUploader {
     private static let keychainService = "org.nightscout.trio.watch.nightscout"
     private static let keychainAccount = "credentials"
 
-    private var credentials: WatchNightscoutCredentials? = WatchNightscoutUploader.loadCredentials()
+    private var credentials: WatchNightscoutCredentials?
+    /// Before the watch's first unlock after a restart the keychain refuses the read; it is tried again at the next
+    /// upload instead of leaving the watch without credentials until the phone sends them again.
+    private var credentialsRead = false
     private var isUploading = false
 
     private let session: URLSession = {
@@ -27,6 +64,8 @@ actor WatchNightscoutUploader {
     }()
 
     func setCredentials(_ new: WatchNightscoutCredentials?) {
+        readCredentialsIfNeeded()
+        credentialsRead = true
         guard new != credentials else { return }
         credentials = new
         Self.saveCredentials(new)
@@ -38,6 +77,7 @@ actor WatchNightscoutUploader {
     }
 
     func upload(adding readings: [BloodGlucose], now: Date = Date()) async {
+        readCredentialsIfNeeded()
         guard let credentials else { return }
         let pending = Self.merged(Self.loadPending(), readings, now: now)
         Self.savePending(pending)
@@ -66,7 +106,11 @@ actor WatchNightscoutUploader {
                 "Nightscout: \(batch.count) watch reading(s) uploaded, \(due.count - batch.count) already there, \(left.count) waiting"
             )
         } catch {
-            WatchLogger.shared.warning(.data, "Nightscout: \(pending.count) watch reading(s) waiting", error: Self.redacted(error))
+            WatchLogger.shared.warning(
+                .data,
+                "Nightscout: \(pending.count) watch reading(s) waiting",
+                error: Self.redacted(error)
+            )
         }
     }
 
@@ -100,7 +144,7 @@ actor WatchNightscoutUploader {
     }
 
     private func send(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: WatchNetworkPath.metricsDelegate)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200 ..< 300).contains(http.statusCode) else { throw UploadError.status(http.statusCode) }
         return data
@@ -162,13 +206,32 @@ actor WatchNightscoutUploader {
         ]
     }
 
-    private static func loadCredentials() -> WatchNightscoutCredentials? {
+    private func readCredentialsIfNeeded() {
+        guard !credentialsRead else { return }
+        switch Self.loadCredentials() {
+        case let .read(saved):
+            credentials = saved
+            credentialsRead = true
+        case .locked:
+            WatchLogger.shared.info(.data, "Nightscout: the keychain is locked until the watch's first unlock, tried again later")
+        }
+    }
+
+    private enum KeychainRead {
+        case read(WatchNightscoutCredentials?)
+        /// The watch hasn't been unlocked since it started.
+        case locked
+    }
+
+    private static func loadCredentials() -> KeychainRead {
         var request = query
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
-        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-        return try? JSONDecoder().decode(WatchNightscoutCredentials.self, from: data)
+        let status = SecItemCopyMatching(request as CFDictionary, &item)
+        if status == errSecInteractionNotAllowed { return .locked }
+        guard status == errSecSuccess, let data = item as? Data else { return .read(nil) }
+        return .read(try? JSONDecoder().decode(WatchNightscoutCredentials.self, from: data))
     }
 
     private static func saveCredentials(_ credentials: WatchNightscoutCredentials?) {
@@ -178,6 +241,10 @@ actor WatchNightscoutUploader {
         item[kSecValueData as String] = data
         // read during background sensor wakes, also while locked
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess {
+            // kept in memory for now; without the saved copy the watch waits for the phone after its next restart
+            WatchLogger.shared.warning(.data, "Nightscout: the watch couldn't save its credentials (keychain status \(status))")
+        }
     }
 }
