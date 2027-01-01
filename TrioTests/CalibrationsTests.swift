@@ -73,4 +73,18 @@ import Testing
         #expect(calibrationService.intercept >= -100, "Intercept should not be less than minimum")
         #expect(calibrationService.intercept <= 100, "Intercept should not be more than maximum")
     }
+
+    @Test("Handles calibrations with identical sensor values without NaN")
+    func testIdenticalSensorValuesProduceFiniteOffset() {
+        calibrationService.removeAllCalibrations()
+        calibrationService.addCalibration(Calibration(x: 100.0, y: 110.0))
+        calibrationService.addCalibration(Calibration(x: 100.0, y: 116.0))
+
+        #expect(calibrationService.slope == 1)
+        #expect(abs(calibrationService.intercept - 13.0) < 0.0001)
+        #expect(abs(calibrationService.calibrate(value: 100) - 113.0) < 0.0001)
+        #expect(Int(calibrationService.calibrate(value: 100)) == 113)
+
+        calibrationService.removeAllCalibrations()
+    }
 }

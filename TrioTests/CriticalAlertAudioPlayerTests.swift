@@ -1,4 +1,5 @@
 import Foundation
+import LoopKit
 import Testing
 @testable import Trio
 
@@ -179,5 +180,15 @@ import Testing
         #expect(engine.calls == [.activateSession, .stopPlayback, .deactivateSession])
         #expect(!player.isPlaying)
         #expect(!engine.anyCallOnMainThread)
+    }
+}
+
+@MainActor
+@Suite("Trio Alerts: CriticalAlertAlarmScheduler") struct CriticalAlertAlarmSchedulerTests {
+    @Test("A delayed alarm rings at its own time, an immediate one right away") func fireDate() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(CriticalAlertAlarmScheduler.fireDate(for: .delayed(interval: 7200), now: now) == now.addingTimeInterval(7200))
+        #expect(CriticalAlertAlarmScheduler.fireDate(for: .delayed(interval: 0), now: now) > now)
+        #expect(CriticalAlertAlarmScheduler.fireDate(for: .immediate, now: now) == now.addingTimeInterval(2))
     }
 }
