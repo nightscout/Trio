@@ -26,7 +26,7 @@ extension BasalProfileEditor {
         func saveProfile(_ profile: [BasalProfileEntry]) -> AnyPublisher<Void, Error> {
             guard let pump = deviceManager?.pumpManager else {
                 warning(.settings, "Basal profile not saved, no pump connected")
-                return Fail(error: NSError()).eraseToAnyPublisher()
+                return Fail(error: TherapyProfileError.noPump).eraseToAnyPublisher()
             }
 
             let syncValues = profile.map {

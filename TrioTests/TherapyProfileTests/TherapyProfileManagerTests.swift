@@ -729,6 +729,26 @@ import Testing
         try await context.manager.save(remote, originalName: "Default", baseFingerprint: live.fingerprint(units: .mgdL))
         #expect(context.recorder.pumpWrites == 0)
     }
+
+    @Test("Saving basal rates without a pump fails with a message and changes nothing")
+    func basalSaveWithoutPump() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        let provider = BasalProfileEditor.Provider(resolver: context.resolver)
+        try #require(provider.supportedBasalRates == nil)
+        let active = context.manager.activeProfile()
+
+        await #expect(throws: TherapyProfileError.noPump) {
+            try await context.manager.saveLiveSettings(
+                expectedActiveName: active.name,
+                expectedFingerprint: active.fingerprint(units: .mgdL),
+                writesBasalSchedule: true
+            ) {
+                let schedule = [BasalProfileEntry(start: "00:00:00", minutes: 0, rate: 1)]
+                for try await _ in provider.saveProfile(schedule).values {}
+            }
+        }
+        #expect(context.liveBasal == defaultBasal)
+    }
 }
 
 @Suite("Basal Editor Rate Tests") struct BasalEditorRateTests {
