@@ -28,8 +28,7 @@ struct TherapySettingEditorView: View {
                     Spacer()
                     Button {
                         // Prepare and add new entry
-                        let lastTime = items.last?.time ?? 0
-                        let newTime = min(lastTime + 1800, 23 * 3600 + 1800)
+                        let newTime = nextFreeTime()
                         let newValue = items.last?.value ?? 1.0
                         items.append(TherapySettingItem(time: newTime, value: newValue))
 
@@ -247,6 +246,18 @@ struct TherapySettingEditorView: View {
             .pickerStyle(.wheel)
         }
         .padding(.vertical, 8)
+    }
+
+    /// The first start time no entry holds.
+    ///
+    /// Half an hour past the last entry is a time an hourly pump has no
+    /// slot for: its row drew midnight, and the value it saved fell back on
+    /// the hour the last entry already held, which made a pair of entries
+    /// at one time out of a single tap.
+    private func nextFreeTime() -> TimeInterval {
+        let taken = items.map(\.time)
+        let free = timeOptions.first { slot in !taken.contains { abs($0 - slot) < 1 } }
+        return free ?? timeOptions.last ?? 0
     }
 
     /// True once the schedule holds one entry per slot the pump offers, or

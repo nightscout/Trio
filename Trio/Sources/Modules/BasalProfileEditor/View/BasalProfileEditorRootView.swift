@@ -86,39 +86,23 @@ extension BasalProfileEditor {
             )
         }
 
-        var unsupportedRatesWarning: some View {
-            Text(
-                "Trio changed some of these values to the nearest value your pump can use."
-            )
-            .bold()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(Color.tabBar)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-        }
-
-        var unsupportedTimesWarning: some View {
-            Text(
-                "Trio changed some of these times to the nearest time your pump can use."
-            )
-            .bold()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(Color.tabBar)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-        }
-
-        /// Two entries of the schedule start at the same time.
+        /// What the person has to look at before the schedule is saved.
         ///
-        /// The pump starts one rate at a time, so nobody but the person can
-        /// say which of the two to keep where.
-        var clashingTimesWarning: some View {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Two rates start at the same time")
-                    .bold()
-                Text(
-                    "Your pump can start only one rate at \(clashingTimesText). Move one of them to another time, then save."
-                )
+        /// A pump the editor follows can refuse a rate, a start time, or
+        /// both at once, and a card for each left three of them stacked
+        /// over the chart. One card carries a line per thing to look at.
+        var scheduleWarning: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Check this schedule before you save").bold()
+                if state.hasUnsupportedRates {
+                    Text("Some rates are above your max basal or not ones your pump can use.")
+                }
+                if state.hasUnsupportedTimes {
+                    Text("Some start times are not ones your pump can use.")
+                }
+                if state.hasClashingTimes {
+                    Text("Some rates are overlapping, please adjust them.")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
@@ -126,13 +110,8 @@ extension BasalProfileEditor {
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
 
-        private var clashingTimesText: String {
-            let formatter = DateFormatter()
-            formatter.timeZone = TimeZone(secondsFromGMT: 0)
-            formatter.dateFormat = "HH:mm"
-            return state.clashingTimes
-                .map { formatter.string(from: Date(timeIntervalSince1970: $0)) }
-                .joined(separator: ", ")
+        private var hasScheduleWarning: Bool {
+            state.hasUnsupportedRates || state.hasUnsupportedTimes || state.hasClashingTimes
         }
 
         var totalBasalRow: some View {
@@ -168,18 +147,8 @@ extension BasalProfileEditor {
                                     TherapyProfileBanner(info: bannerInfo)
                                 }
 
-                                if state.hasUnsupportedRates {
-                                    unsupportedRatesWarning
-                                        .padding()
-                                }
-
-                                if state.hasUnsupportedTimes {
-                                    unsupportedTimesWarning
-                                        .padding()
-                                }
-
-                                if state.hasClashingTimes {
-                                    clashingTimesWarning
+                                if hasScheduleWarning {
+                                    scheduleWarning
                                         .padding()
                                 }
 
