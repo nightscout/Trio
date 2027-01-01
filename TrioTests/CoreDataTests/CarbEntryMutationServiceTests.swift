@@ -246,6 +246,7 @@ private final class StubNightscoutManager: NightscoutManager {
     func uploadNoteTreatment(note _: String) async -> Bool { true }
     func uploadTherapyProfiles() async {}
     func importSettings() async -> FetchedNightscoutProfileStore? { nil }
+    func uploadMinuteGlucose(_: [BloodGlucose]) async throws -> Bool { false }
 }
 
 private final class StubHealthKitManager: HealthKitManager {

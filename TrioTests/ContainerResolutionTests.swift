@@ -17,6 +17,7 @@ import Testing
         #expect(resolver.resolve(DeviceDataManager.self) != nil)
         #expect(resolver.resolve(APSManager.self) != nil)
         #expect(resolver.resolve(FetchGlucoseManager.self) != nil)
+        #expect(resolver.resolve(MinuteGlucoseUploader.self) != nil)
         #expect(resolver.resolve(FetchTreatmentsManager.self) != nil)
         #expect(resolver.resolve(CalendarManager.self) != nil)
         #expect(resolver.resolve(UserNotificationsManager.self) != nil)

@@ -43,6 +43,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     @Injected() var broadcaster: Broadcaster!
     @Injected() var glucoseStorage: GlucoseStorage!
     @Injected() var nightscoutManager: NightscoutManager!
+    @Injected() private var minuteGlucoseUploader: MinuteGlucoseUploader!
     @Injected() var settingsManager: SettingsManager!
     @Injected() var healthKitManager: HealthKitManager!
     @Injected() var deviceDataManager: DeviceDataManager!
@@ -288,7 +289,8 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
                 glucoseSource = PluginSource(
                     glucoseStorage: glucoseStorage,
                     glucoseManager: self,
-                    deviceLogStore: deviceLogStore
+                    deviceLogStore: deviceLogStore,
+                    minuteGlucoseUploader: minuteGlucoseUploader
                 )
             }
         }

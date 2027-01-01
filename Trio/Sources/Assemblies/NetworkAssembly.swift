@@ -8,6 +8,7 @@ final class NetworkAssembly: Assembly {
         }
 
         container.register(NightscoutManager.self) { r in BaseNightscoutManager(resolver: r) }
+        container.register(MinuteGlucoseUploader.self) { r in BaseMinuteGlucoseUploader(resolver: r) }
         container.register(TidepoolManager.self) { r in BaseTidepoolManager(resolver: r) }
     }
 }

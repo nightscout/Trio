@@ -73,6 +73,7 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         case activationDate
         case sessionStartDate
         case transmitterID
+        case device
     }
 
     init(from decoder: Decoder) throws {
@@ -118,6 +119,7 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         activationDate = try container.decodeIfPresent(Date.self, forKey: .activationDate)
         sessionStartDate = try container.decodeIfPresent(Date.self, forKey: .sessionStartDate)
         transmitterID = try container.decodeIfPresent(String.self, forKey: .transmitterID)
+        device = try container.decodeIfPresent(String.self, forKey: .device)
     }
 
     init(
@@ -135,7 +137,8 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         type: String? = nil,
         activationDate: Date? = nil,
         sessionStartDate: Date? = nil,
-        transmitterID: String? = nil
+        transmitterID: String? = nil,
+        device: String? = nil
     ) {
         self.id = id
         self.legacyId = legacyId
@@ -152,6 +155,7 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         self.activationDate = activationDate
         self.sessionStartDate = sessionStartDate
         self.transmitterID = transmitterID
+        self.device = device
     }
 
     let legacyId: String?
@@ -169,6 +173,13 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
     var activationDate: Date? = nil
     var sessionStartDate: Date? = nil
     var transmitterID: String? = nil
+    /// Nightscout `device` field: which uploader sent the entry. Trio's own entries leave it empty.
+    var device: String? = nil
+    /// `device` marker on the minute glucose readings `MinuteGlucoseUploader` sends to Nightscout
+    /// for follower apps. Trio's own entries never carry it, and `NightscoutAPI` leaves them out
+    /// when reading glucose back.
+    static let minuteReadingDevice = "Trio-LibreLoop-1min"
+    var isMinuteReading: Bool { device == Self.minuteReadingDevice }
     var isStateValid: Bool { sgv ?? 0 >= 39 && noise ?? 1 != 4 }
 
     // TODO: remove this custom Equatable/Hashable. Keying identity on `dateString` is a footgun:

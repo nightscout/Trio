@@ -84,6 +84,7 @@ final class ProfileTestNightscoutManager: NightscoutManager {
 
     func uploadTherapyProfiles() async {}
     func importSettings() async -> FetchedNightscoutProfileStore? { nil }
+    func uploadMinuteGlucose(_: [BloodGlucose]) async throws -> Bool { false }
 }
 
 private final class ProfileTestAssembly: Assembly {
