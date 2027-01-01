@@ -28,5 +28,7 @@ enum BasalProfileEditor {
 protocol BasalProfileEditorProvider: Provider {
     var profile: [BasalProfileEntry] { get }
     var supportedBasalRates: [Decimal]? { get }
+    /// This value is also the spacing of the times the pump accepts.
+    var minimumScheduleEntryDuration: TimeInterval { get }
     func saveProfile(_ profile: [BasalProfileEntry]) -> AnyPublisher<Void, Error>
 }

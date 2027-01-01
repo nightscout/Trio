@@ -14,6 +14,19 @@ extension [Decimal] {
     }
 }
 
+extension [TimeInterval] {
+    /// The slot nearest to `time`, whatever the entries around it take.
+    ///
+    /// A slot an earlier entry holds is still the nearest one. Passing the
+    /// next free slot back instead moves every entry after it by as much,
+    /// for as long as the collisions run: one entry at 07:30 on an hourly
+    /// pump sent 07:00, 08:00 and 09:00 an hour later each. The person
+    /// settles a clash; the editor never settles it by moving the rest.
+    func indexOfNearestTime(_ time: TimeInterval) -> Int? {
+        indices.min { abs(self[$0] - time) < abs(self[$1] - time) }
+    }
+}
+
 extension BasalProfileEditor {
     @Observable final class StateModel: BaseStateModel<Provider> {
         @ObservationIgnored @Injected() private var therapyProfileManager: TherapyProfileManager!
@@ -25,6 +38,8 @@ extension BasalProfileEditor {
         var profileSaveError: String?
         /// A rate of the schedule is above max basal or not one the pump supports; its row shows the nearest offered rate.
         var hasUnsupportedRates = false
+        /// True if a start time is not a slot the pump has. That row shows the nearest slot.
+        var hasUnsupportedTimes = false
 
         var syncInProgress: Bool = false
         var initialItems: [Item] = []
@@ -34,7 +49,11 @@ extension BasalProfileEditor {
         var showAlert: Bool = false
         var chartData: [BasalProfile]? = []
 
-        let timeValues = stride(from: 0.0, to: 1.days.timeInterval, by: 30.minutes.timeInterval).map { $0 }
+        private(set) var timeValues: [TimeInterval] = stride(
+            from: 0.0,
+            to: 1.days.timeInterval,
+            by: 30.minutes.timeInterval
+        ).map { $0 }
 
         private(set) var rateValues: [Decimal] = []
 
@@ -44,8 +63,25 @@ extension BasalProfileEditor {
         }
 
         var hasChanges: Bool {
-            initialItems != items || hasUnsupportedRates
+            initialItems != items || hasUnsupportedRates || hasUnsupportedTimes
         }
+
+        /// The times two entries of the schedule share.
+        ///
+        /// The pump starts one rate at a time, so a schedule that holds two
+        /// entries on one slot is not a schedule it can run. The person
+        /// decides which one to move; the editor refuses the save until
+        /// they have.
+        var clashingTimes: [TimeInterval] {
+            var taken = Set<Int>()
+            return items.compactMap { item in
+                guard !taken.insert(item.timeIndex).inserted else { return nil }
+                guard timeValues.indices.contains(item.timeIndex) else { return nil }
+                return timeValues[item.timeIndex]
+            }
+        }
+
+        var hasClashingTimes: Bool { !clashingTimes.isEmpty }
 
         // Convert items to TherapySettingItem format
         func getTherapyItems() -> [TherapySettingItem] {
@@ -60,7 +96,8 @@ extension BasalProfileEditor {
         // Update items from TherapySettingItem format
         func updateFromTherapyItems(_ therapyItems: [TherapySettingItem]) {
             items = therapyItems.map { therapyItem in
-                let timeIndex = timeValues.firstIndex(where: { abs($0 - therapyItem.time) < 1 }) ?? 0
+                let timeIndex = timeValues.firstIndex(where: { abs($0 - therapyItem.time) < 1 })
+                    ?? timeValues.indexOfNearestTime(therapyItem.time) ?? 0
                 let rateIndex = rateValues.indexOfRate(therapyItem.value) ?? rateValues
                     .findClosestIndex(to: therapyItem.value) ?? 0
                 return Item(rateIndex: rateIndex, timeIndex: timeIndex)
@@ -68,6 +105,8 @@ extension BasalProfileEditor {
         }
 
         override func subscribe() {
+            let step = max(provider.minimumScheduleEntryDuration, 1.minutes.timeInterval)
+            timeValues = stride(from: 0.0, to: 1.days.timeInterval, by: step).map { $0 }
             rateValues = Self.rateValues(
                 supportedRates: provider.supportedBasalRates,
                 maxBasal: settingsManager.pumpSettings.maxBasal
@@ -75,11 +114,14 @@ extension BasalProfileEditor {
             editedProfile = profileName.flatMap { therapyProfileManager.profile(named: $0) }
             liveBase = profileName == nil ? therapyProfileManager.activeProfile() : nil
             bannerInfo = TherapyProfileBannerInfo.make(manager: therapyProfileManager, profileName: profileName)
-            (items, hasUnsupportedRates) = Self.items(
+            let mapping = Self.mapping(
                 for: editedProfile?.basalProfileEntries ?? provider.profile,
                 rateValues: rateValues,
                 timeValues: timeValues
             )
+            items = mapping.items
+            hasUnsupportedRates = mapping.hasUnsupportedRates
+            hasUnsupportedTimes = mapping.hasUnsupportedTimes
 
             initialItems = items.map { Item(rateIndex: $0.rateIndex, timeIndex: $0.timeIndex) }
 
@@ -97,25 +139,40 @@ extension BasalProfileEditor {
             return allowed.isEmpty ? limits.supportedRates.sorted() : allowed
         }
 
-        /// The picker rows of a schedule. A rate the pump does not support takes the nearest supported rate, and
-        /// `hasUnsupportedRates` is true.
-        static func items(
+        struct Mapping {
+            var items: [Item] = []
+            var hasUnsupportedRates = false
+            var hasUnsupportedTimes = false
+        }
+
+        /// Puts every entry on the slot nearest to its own start time.
+        ///
+        /// Every entry comes through: one the grid cannot hold apart from
+        /// another lands on the same slot, and `clashingTimes` names it for
+        /// the person to settle. Dropping it instead took a rate out of the
+        /// schedule while the banner spoke only of times.
+        static func mapping(
             for entries: [BasalProfileEntry],
             rateValues: [Decimal],
             timeValues: [TimeInterval]
-        ) -> (items: [Item], hasUnsupportedRates: Bool) {
-            var hasUnsupportedRates = false
-            let items = entries.map { value in
-                let timeIndex = timeValues.firstIndex(of: Double(value.minutes * 60)) ?? 0
+        ) -> Mapping {
+            var mapping = Mapping()
+            for value in entries.sorted(by: { $0.minutes < $1.minutes }) {
+                let time = TimeInterval(value.minutes * 60)
+                guard let timeIndex = timeValues.indexOfNearestTime(time) else { continue }
+                if timeValues[timeIndex] != time {
+                    mapping.hasUnsupportedTimes = true
+                }
+
                 let rateIndex = rateValues.indexOfRate(value.rate) ?? rateValues.findClosestIndex(to: value.rate) ?? 0
                 if !rateValues.indices.contains(rateIndex) || rateValues[rateIndex].rounded(scale: 3) != value.rate
                     .rounded(scale: 3)
                 {
-                    hasUnsupportedRates = true
+                    mapping.hasUnsupportedRates = true
                 }
-                return Item(rateIndex: rateIndex, timeIndex: timeIndex)
+                mapping.items.append(Item(rateIndex: rateIndex, timeIndex: timeIndex))
             }
-            return (items, hasUnsupportedRates)
+            return mapping
         }
 
         func calcTotal() {
@@ -182,6 +239,7 @@ extension BasalProfileEditor {
                     info(.settings, "Basal profile saved with \(profile.count) entries")
                     initialItems = items.map { Item(rateIndex: $0.rateIndex, timeIndex: $0.timeIndex) }
                     hasUnsupportedRates = false
+                    hasUnsupportedTimes = false
                 } catch let profileError as TherapyProfileError {
                     profileSaveError = profileError.localizedDescription
                 } catch let saveError {
@@ -202,6 +260,7 @@ extension BasalProfileEditor {
                     )
                     initialItems = items.map { Item(rateIndex: $0.rateIndex, timeIndex: $0.timeIndex) }
                     hasUnsupportedRates = false
+                    hasUnsupportedTimes = false
                     info(.settings, "Basal schedule of profile \(updated.fingerprint(units: .mgdL)) saved")
                 } catch {
                     profileSaveError = error.localizedDescription

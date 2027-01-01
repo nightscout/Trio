@@ -27,7 +27,10 @@ extension BasalProfileEditor {
 
         var saveButton: some View {
             ZStack {
+                // A schedule with two entries on one slot is not one the
+                // pump can run, so it never reaches a save.
                 let shouldDisableButton = state.syncInProgress || state.items.isEmpty || !state.hasChanges
+                    || state.hasClashingTimes
 
                 Rectangle()
                     .frame(height: 65)
@@ -83,15 +86,32 @@ extension BasalProfileEditor {
             )
         }
 
-        var unsupportedRatesWarning: some View {
-            Text(
-                "Some basal rates of this schedule are above the max basal rate or are not rates your pump supports. Each is shown as the nearest rate that can be saved. Check them before you save."
-            )
-            .bold()
+        /// What the person has to look at before the schedule is saved.
+        ///
+        /// A pump the editor follows can refuse a rate, a start time, or
+        /// both at once, and a card for each left three of them stacked
+        /// over the chart. One card carries a line per thing to look at.
+        var scheduleWarning: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Check this schedule before you save").bold()
+                if state.hasUnsupportedRates {
+                    Text("Some rates are above your max basal or not ones your pump can use.")
+                }
+                if state.hasUnsupportedTimes {
+                    Text("Some start times are not ones your pump can use.")
+                }
+                if state.hasClashingTimes {
+                    Text("Some rates are overlapping, please adjust them.")
+                }
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
             .background(Color.tabBar)
             .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+
+        private var hasScheduleWarning: Bool {
+            state.hasUnsupportedRates || state.hasUnsupportedTimes || state.hasClashingTimes
         }
 
         var totalBasalRow: some View {
@@ -127,8 +147,8 @@ extension BasalProfileEditor {
                                     TherapyProfileBanner(info: bannerInfo)
                                 }
 
-                                if state.hasUnsupportedRates {
-                                    unsupportedRatesWarning
+                                if hasScheduleWarning {
+                                    scheduleWarning
                                         .padding()
                                 }
 

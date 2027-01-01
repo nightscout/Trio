@@ -13,7 +13,15 @@ extension BasalProfileEditor {
         }
 
         var supportedBasalRates: [Decimal]? {
-            deviceManager.pumpManager.map { Self.editorRates($0.supportedBasalRates) }
+            guard let pump = deviceManager.pumpManager else { return nil }
+            return Self.editorRates(
+                scheduled: (pump as? TrioPumpCapabilities)?.supportedScheduledBasalRates,
+                supported: pump.supportedBasalRates
+            )
+        }
+
+        static func editorRates(scheduled: [Double]?, supported: [Double]) -> [Decimal] {
+            editorRates(scheduled ?? supported)
         }
 
         static func editorRates(_ supportedBasalRates: [Double]) -> [Decimal] {
@@ -21,6 +29,15 @@ extension BasalProfileEditor {
             // basal of 0 would be saved and then refused. Zero temp basals are unaffected — they do not come
             // from this list. Rates are kept at three decimal places, so a rate such as 0.07 is exactly 0.07.
             supportedBasalRates.filter { $0 > 0 }.map { Decimal($0).rounded(scale: 3) }
+        }
+
+        var minimumScheduleEntryDuration: TimeInterval {
+            Self.scheduleEntryDuration(deviceManager.pumpManager?.minimumBasalScheduleEntryDuration)
+        }
+
+        // 30 minutes is the editor's previous default. No supported pump holds a shorter entry.
+        static func scheduleEntryDuration(_ pumpValue: TimeInterval?) -> TimeInterval {
+            pumpValue ?? 30.minutes.timeInterval
         }
 
         func saveProfile(_ profile: [BasalProfileEntry]) -> AnyPublisher<Void, Error> {
