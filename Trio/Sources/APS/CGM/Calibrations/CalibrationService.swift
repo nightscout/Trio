@@ -68,7 +68,14 @@ final class BaseCalibrationService: CalibrationService, Injectable {
         let ys = calibrations.map(\.y)
         let sum1 = average(multiply(xs, ys)) - average(xs) * average(ys)
         let sum2 = average(multiply(xs, xs)) - pow(average(xs), 2)
+        // Repeated sensor values determine only an offset; use unit slope.
+        guard sum2 > 0, sum2.isFinite, sum1.isFinite else {
+            return 1
+        }
         let slope = sum1 / sum2
+        guard slope.isFinite else {
+            return 1
+        }
 
         return min(max(slope, Config.minSlope), Config.maxSlope)
     }
@@ -81,6 +88,9 @@ final class BaseCalibrationService: CalibrationService, Injectable {
         let ys = calibrations.map(\.y)
 
         let intercept = average(ys) - slope * average(xs)
+        guard intercept.isFinite else {
+            return 0
+        }
 
         return min(max(intercept, Config.minIntercept), Config.maxIntercept)
     }
@@ -90,6 +100,7 @@ final class BaseCalibrationService: CalibrationService, Injectable {
     }
 
     func addCalibration(_ calibration: Calibration) {
+        guard calibration.x.isFinite, calibration.y.isFinite else { return }
         calibrations.append(calibration)
     }
 
