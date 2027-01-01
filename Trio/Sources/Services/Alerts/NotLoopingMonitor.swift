@@ -86,12 +86,13 @@ final class NotLoopingMonitor: Injectable {
             trioAlertManager.retractAlert(identifier: identifier)
         }
 
-        // Skip when Trio isn't expected to be auto-enacting: open loop, an
-        // active manual temp basal, or a suspended pump. In all three the
-        // user has implicitly told Trio "don't loop right now"; a "Not
-        // Looping" alarm would just be noise. nil injection (publisher-only
-        // test seam) passes so the existing tests still exercise the
-        // retract/reschedule plumbing.
+        // Don't arm a new ladder when Trio isn't expected to be auto-enacting:
+        // open loop, an active manual temp basal, or a suspended pump. A ladder
+        // armed by the last successful loop is only cleared if this runs again
+        // (another loop or a snooze change), so after a suspend it normally
+        // still rings. That's intended: the pump may have been left suspended by
+        // accident. nil injection (publisher-only test seam) passes so the
+        // existing tests still exercise the retract/reschedule plumbing.
         guard settingsManager?.settings.dosingMode.automation != AutomationLevel.off,
               apsManager?.isManualTempBasal != true,
               apsManager?.isSuspended != true

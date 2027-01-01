@@ -20,6 +20,12 @@ import struct SwiftUI.Color // Color only; `import SwiftUI` makes `Alert` ambigu
 /// Ported from Loop's `CriticalAlertAlarmScheduler`.
 @MainActor
 final class CriticalAlertAlarmScheduler {
+    private let system: AlarmSystem
+
+    init(system: AlarmSystem? = nil) {
+        self.system = system ?? SystemAlarms()
+    }
+
     /// The AlarmKit alarm ID for an alert, derived from the alert identifier so
     /// a relaunched app can still stop an alarm scheduled by an earlier process.
     static func alarmID(for identifier: Alert.Identifier) -> UUID {
@@ -34,10 +40,7 @@ final class CriticalAlertAlarmScheduler {
 
     /// True only if AlarmKit is available (iOS 26+) AND the user authorized it.
     /// When false, callers should use the `CriticalAlertAudioPlayer` fallback.
-    var isAuthorizedAndAvailable: Bool {
-        guard #available(iOS 26, *) else { return false }
-        return AlarmManager.shared.authorizationState == .authorized
-    }
+    var isAuthorizedAndAvailable: Bool { system.isAuthorized }
 
     /// Request AlarmKit authorization if it hasn't been decided yet. No-op
     /// below iOS 26 or once already granted/denied.
@@ -70,7 +73,7 @@ final class CriticalAlertAlarmScheduler {
     /// fallback. `onScheduleFailure` runs if the async schedule throws, so the
     /// caller can still play the fallback rather than leaving the alert silent.
     @discardableResult func scheduleAlarm(for alert: Alert, onScheduleFailure: @escaping () -> Void) -> Bool {
-        guard #available(iOS 26, *), isAuthorizedAndAvailable else { return false }
+        guard isAuthorizedAndAvailable else { return false }
         cancelAlarm(for: alert.identifier)
         let fireDate = Self.fireDate(for: alert.trigger, now: Date())
         var token: UUID?
@@ -79,6 +82,89 @@ final class CriticalAlertAlarmScheduler {
             delayed[alert.identifier] = token
         }
 
+        let id = Self.alarmID(for: alert.identifier)
+        let identifier = alert.identifier
+        // AlarmKit rings until stopped, so end it after the same burst the
+        // in-app player would play. Best-effort: if iOS suspends Trio, it
+        // stops on Trio's next wake (the next CGM reading at the latest).
+        let burst = alert.sound?.filename
+            .map(CriticalAlertAudioPlayer.burstDuration(forSoundNamed:)) ?? CriticalAlertAudioPlayer.minBurstDuration
+        Task { [token] in
+            do {
+                try await system.schedule(id: id, alert: alert, fireDate: fireDate)
+                // retracted or re-armed while the system was scheduling it
+                if let token, delayed[identifier] != token {
+                    if delayed[identifier] == nil { try? system.cancel(id: id) }
+                    return
+                }
+                info(.alerts, "AlarmKit alarm scheduled for \(identifier.value), rings at \(fireDate)")
+                try? await Task.sleep(for: .seconds(fireDate.timeIntervalSinceNow + burst))
+                guard token == nil || delayed[identifier] == token else { return }
+                stopIfAlerting(id: id, identifier: identifier)
+            } catch let scheduleError {
+                if let token {
+                    guard delayed[identifier] == token else { return }
+                    delayed[identifier] = nil
+                }
+                warning(
+                    .alerts,
+                    "Scheduling AlarmKit alarm for \(identifier.value) failed, falling back to audio",
+                    error: scheduleError
+                )
+                onScheduleFailure()
+            }
+        }
+        return true
+    }
+
+    private func stopIfAlerting(id: UUID, identifier: Alert.Identifier) {
+        guard (try? system.isAlerting(id: id)) == true else { return }
+        try? system.stop(id: id)
+        debug(.alerts, "AlarmKit alarm for \(identifier.value) stopped after its burst")
+    }
+
+    /// Cancel/stop the AlarmKit alarm scheduled for the given alert, if any.
+    func cancelAlarm(for identifier: Alert.Identifier) {
+        delayed[identifier] = nil
+        let id = Self.alarmID(for: identifier)
+        do {
+            guard let isAlerting = try system.isAlerting(id: id) else { return }
+            // stop() ends a ringing alarm; cancel() removes a scheduled one
+            if isAlerting {
+                try system.stop(id: id)
+            } else {
+                try system.cancel(id: id)
+            }
+            debug(.alerts, "AlarmKit alarm cancelled for \(identifier.value)")
+        } catch let cancelError {
+            warning(.alerts, "Cancelling AlarmKit alarm for \(identifier.value) failed", error: cancelError)
+        }
+    }
+}
+
+/// The AlarmKit calls the scheduler makes, so tests can stand in for the system.
+@MainActor protocol AlarmSystem {
+    var isAuthorized: Bool { get }
+    /// Whether the alarm is ringing, or nil if there is no such alarm.
+    func isAlerting(id: UUID) throws -> Bool?
+    func schedule(id: UUID, alert: Alert, fireDate: Date) async throws
+    func cancel(id: UUID) throws
+    func stop(id: UUID) throws
+}
+
+private struct SystemAlarms: AlarmSystem {
+    var isAuthorized: Bool {
+        guard #available(iOS 26, *) else { return false }
+        return AlarmManager.shared.authorizationState == .authorized
+    }
+
+    func isAlerting(id: UUID) throws -> Bool? {
+        guard #available(iOS 26, *) else { return nil }
+        return try AlarmManager.shared.alarms.first(where: { $0.id == id }).map { $0.state == .alerting }
+    }
+
+    func schedule(id: UUID, alert: Alert, fireDate: Date) async throws {
+        guard #available(iOS 26, *) else { return }
         let stopButton = AlarmButton(
             text: LocalizedStringResource(stringLiteral: String(localized: "Stop")),
             textColor: .white,
@@ -105,66 +191,17 @@ final class CriticalAlertAlarmScheduler {
             sound: sound
         )
 
-        let id = Self.alarmID(for: alert.identifier)
-        let identifier = alert.identifier
-        // AlarmKit rings until stopped, so end it after the same burst the
-        // in-app player would play. Best-effort: if iOS suspends Trio, it
-        // stops on Trio's next wake (the next CGM reading at the latest).
-        let burst = alert.sound?.filename
-            .map(CriticalAlertAudioPlayer.burstDuration(forSoundNamed:)) ?? CriticalAlertAudioPlayer.minBurstDuration
-        Task { [token] in
-            do {
-                _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
-                // retracted or re-armed while the system was scheduling it
-                if let token, delayed[identifier] != token {
-                    if delayed[identifier] == nil { try? AlarmManager.shared.cancel(id: id) }
-                    return
-                }
-                info(.alerts, "AlarmKit alarm scheduled for \(identifier.value), rings at \(fireDate)")
-                try? await Task.sleep(for: .seconds(fireDate.timeIntervalSinceNow + burst))
-                guard token == nil || delayed[identifier] == token else { return }
-                stopIfAlerting(id: id, identifier: identifier)
-            } catch let scheduleError {
-                if let token {
-                    guard delayed[identifier] == token else { return }
-                    delayed[identifier] = nil
-                }
-                warning(
-                    .alerts,
-                    "Scheduling AlarmKit alarm for \(identifier.value) failed, falling back to audio",
-                    error: scheduleError
-                )
-                onScheduleFailure()
-            }
-        }
-        return true
+        _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
     }
 
-    @available(iOS 26, *) private func stopIfAlerting(id: UUID, identifier: Alert.Identifier) {
-        guard let alarm = try? AlarmManager.shared.alarms.first(where: { $0.id == id }),
-              alarm.state == .alerting
-        else { return }
-        try? AlarmManager.shared.stop(id: id)
-        debug(.alerts, "AlarmKit alarm for \(identifier.value) stopped after its burst")
-    }
-
-    /// Cancel/stop the AlarmKit alarm scheduled for the given alert, if any.
-    func cancelAlarm(for identifier: Alert.Identifier) {
+    func cancel(id: UUID) throws {
         guard #available(iOS 26, *) else { return }
-        delayed[identifier] = nil
-        let id = Self.alarmID(for: identifier)
-        do {
-            guard let alarm = try AlarmManager.shared.alarms.first(where: { $0.id == id }) else { return }
-            // stop() ends a ringing alarm; cancel() removes a scheduled one
-            if alarm.state == .alerting {
-                try AlarmManager.shared.stop(id: id)
-            } else {
-                try AlarmManager.shared.cancel(id: id)
-            }
-            debug(.alerts, "AlarmKit alarm cancelled for \(identifier.value)")
-        } catch let cancelError {
-            warning(.alerts, "Cancelling AlarmKit alarm for \(identifier.value) failed", error: cancelError)
-        }
+        try AlarmManager.shared.cancel(id: id)
+    }
+
+    func stop(id: UUID) throws {
+        guard #available(iOS 26, *) else { return }
+        try AlarmManager.shared.stop(id: id)
     }
 }
 
