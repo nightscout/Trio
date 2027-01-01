@@ -276,6 +276,24 @@ import Testing
         #expect(text.contains("Upload for <account-1> failed"))
     }
 
+    @Test("The no-pod placeholder identifier does not redact error names") func keepsNoPodErrorNames() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DeviceLogStore(
+            storageURL: directory.appendingPathComponent("logs/DeviceLog.sqlite"),
+            isProtectedDataAvailable: { true }
+        )
+        await Self.log(store, manager: "com.example.pump", device: "noPod   ", message: "OmniPumpManagerError.noPodPaired")
+        await Self.log(store, manager: "com.example.pump", device: "SYN-PUMP-0042", message: "connected to SYN-PUMP-0042")
+        let export = LogExport(appLog: InMemoryLogSink(), deviceLogStore: store, pump: StubManager(), cgm: nil)
+
+        let text = try await Self.contents(of: .all, in: Fixture(directory: directory, export: export)).text
+        #expect(text.contains("OmniPumpManagerError.noPodPaired"))
+        #expect(!text.contains("SYN-PUMP-0042"))
+        #expect(text.contains("connected to <device-1>"))
+    }
+
     @Test("Determinations in the window become Algorithm lines") func algorithmLines() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }

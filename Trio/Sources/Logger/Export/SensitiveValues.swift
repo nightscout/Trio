@@ -95,6 +95,9 @@ struct SensitiveValues {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines),
               value.count >= Redactor.minimumLength
         else { return }
+        // OmnipodKit logs "noPod   " as the device identifier when no pod is paired.
+        // It identifies nobody, and redacting it mangles error names like noPodPaired.
+        guard kind != .device || value.lowercased() != "nopod" else { return }
         values.append(Redactor.ExactValue(value: value, kind: kind))
         // Query strings and form bodies carry values percent-encoded, with spaces as %20 or +
         if let encoded = value.addingPercentEncoding(withAllowedCharacters: Self.unreserved), encoded != value {
