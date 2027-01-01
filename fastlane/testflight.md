@@ -323,11 +323,11 @@ When Xcode offers **Start First Build**, close the dialog instead: set the Next 
 Xcode Cloud gives the build your team ID by itself (`CI_TEAM_ID`), so no environment variable is needed. In the workflow's Environment (App Store Connect > Xcode Cloud > Manage Workflows > your workflow > Environment) you can add:
 
 * `DEV_BRANCH_WARNING_DISABLED` = `true`: optional, as the GitHub variable of the same name. Leave it out if you are testing dev
-* `AUTO_UPDATE` = `1`: optional, automatic updates (below)
+* `AUTO_UPDATE` = `true`: optional, automatic updates (below)
 
 ### Automatic updates
 
-When the workflow has the environment variable `AUTO_UPDATE` set to `1`, `ci_scripts/ci_post_clone.sh` merges the latest nightscout/Trio branch of the same name (`main` or `dev`) before each build, so your build is up to date even if your fork isn't. With a weekly schedule you don't have to start builds either.
+When the workflow has the environment variable `AUTO_UPDATE` set to `true`, `ci_scripts/ci_post_clone.sh` merges the latest nightscout/Trio branch of the same name (`main` or `dev`) before each build, so your build is up to date even if your fork isn't. With a weekly schedule you don't have to start builds either.
 
 * Your fork is never changed, and patches in the `patches` folder are still applied
 * This applies to every build of that workflow, including one you start by hand

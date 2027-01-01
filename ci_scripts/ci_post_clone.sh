@@ -7,11 +7,11 @@
 set -e
 cd "$CI_PRIMARY_REPOSITORY_PATH"
 
-# With automatic updates on (workflow environment variable AUTO_UPDATE = 1), every build first brings in what is
+# With automatic updates on (workflow environment variable AUTO_UPDATE = true), every build first brings in what is
 # new in nightscout/Trio's branch of the same name, so nobody has to sync their fork. This changes only the copy being
 # built, never the fork. If the update can't be added, the build stops: the fork may be much older than the Trio people
 # are running, and they would go back to old code.
-if [ "$AUTO_UPDATE" = 1 ] && [ -z "$AUTO_UPDATED" ]; then
+if { [ "$AUTO_UPDATE" = true ] || [ "$AUTO_UPDATE" = 1 ]; } && [ -z "$AUTO_UPDATED" ]; then
     if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
         # Not the submodules: some of their old commits no longer exist, and git would report that as a failure.
         git fetch --unshallow --no-recurse-submodules origin
