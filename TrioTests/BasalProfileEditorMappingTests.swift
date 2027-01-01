@@ -38,19 +38,23 @@ import Testing
         #expect(times(mapping, hourly) == [0, 25200])
     }
 
-    @Test("Two entries in one hour take two slots, in order") func collidingEntriesTakeDifferentSlots() {
+    /// Sending the second entry to the next free slot moved every entry
+    /// after it by as much, for as long as the collisions ran, and the
+    /// schedule that saved was not the one the person wrote.
+    @Test("Two entries in one hour stay on that hour, and move nothing after them") func collidingEntriesKeepTheirOwnHour() {
         let mapping = BasalProfileEditor.StateModel.mapping(
             for: [
                 entry(minutes: 0, rate: 0.7),
                 entry(minutes: 420, rate: 0.8),
-                entry(minutes: 450, rate: 0.9)
+                entry(minutes: 450, rate: 0.9),
+                entry(minutes: 480, rate: 1.0)
             ],
             rateValues: rates,
             timeValues: hourly
         )
         #expect(mapping.hasUnsupportedTimes == true)
-        #expect(times(mapping, hourly) == [0, 25200, 28800])
-        #expect(mapping.items.count == 3)
+        #expect(times(mapping, hourly) == [0, 25200, 25200, 28800], "08:00 stays at 08:00")
+        #expect(mapping.items.count == 4, "no entry is dropped")
     }
 
     @Test("Entries keep their order when the stored schedule does not") func entriesAreSorted() {
@@ -74,7 +78,9 @@ import Testing
         #expect(rates[mapping.items[0].rateIndex] == 0.05)
     }
 
-    @Test("An entry is dropped when the schedule has no slot left") func entryWithoutASlotIsDropped() {
+    /// A rate taken out of the schedule is a rate the pump stops running,
+    /// and the banner spoke only of times.
+    @Test("No entry is dropped when the grid runs out of slots") func noEntryIsDropped() {
         let twoSlots: [TimeInterval] = [0, 3600]
         let mapping = BasalProfileEditor.StateModel.mapping(
             for: [
@@ -85,14 +91,17 @@ import Testing
             rateValues: rates,
             timeValues: twoSlots
         )
-        #expect(mapping.items.count == 2)
+        #expect(mapping.items.count == 3)
+        #expect(times(mapping, twoSlots) == [0, 3600, 3600])
         #expect(mapping.hasUnsupportedTimes == true)
     }
 
-    @Test("indexOfTime returns nil when no slot comes after the previous one") func indexOfTimeStopsAtTheEnd() {
-        #expect(hourly.indexOfTime(3600, after: nil) == 1)
-        #expect(hourly.indexOfTime(0, after: 0) == 1)
-        #expect([0.0, 3600.0].indexOfTime(0, after: 1) == nil)
+    @Test("The nearest slot is the nearest one, taken or not") func theNearestSlotIsTheNearestOne() {
+        #expect(hourly.indexOfNearestTime(3600) == 1)
+        #expect(hourly.indexOfNearestTime(0) == 0)
+        #expect(hourly.indexOfNearestTime(1500) == 0, "25 past takes the hour it is in")
+        #expect(hourly.indexOfNearestTime(2100) == 1, "35 past takes the next hour")
+        #expect([TimeInterval]().indexOfNearestTime(0) == nil)
     }
 
     private func back(_ mapping: BasalProfileEditor.StateModel.Mapping, _ slots: [TimeInterval]) -> [BasalProfileEntry] {
@@ -144,18 +153,11 @@ import Testing
         #expect(times(backOnHalf, halfHourly) == [0, 25200], "07:30 stays at 07:00 once saved")
     }
 
-    @Test("An entry an hourly pump drops does not come back") func roundTripLosesADroppedEntry() {
+    @Test("A half-hourly schedule keeps every entry on an hourly pump") func anHourlyPumpDropsNothing() {
         let stored = (0 ..< 25).map { entry(minutes: $0 * 30, rate: 0.7) }
         let onHourly = BasalProfileEditor.StateModel.mapping(for: stored, rateValues: rates, timeValues: hourly)
-        #expect(onHourly.items.count == 24, "an hourly pump holds 24 entries")
+        #expect(onHourly.items.count == 25, "every entry comes through, clashes and all")
         #expect(onHourly.hasUnsupportedTimes)
-
-        let backOnHalf = BasalProfileEditor.StateModel.mapping(
-            for: back(onHourly, hourly),
-            rateValues: rates,
-            timeValues: halfHourly
-        )
-        #expect(backOnHalf.items.count == 24, "the 25th entry is gone for good")
     }
 
     @Test("A rate an hourly pump does not have does not come back") func roundTripLosesAnUnsupportedRate() {
@@ -182,14 +184,12 @@ import Testing
         var supportedScheduledBasalRates: [Double]? { [0.1, 0.2, 0.3] }
     }
 
-    @Test("A pump that says nothing answers nothing")
-    func aSilentPumpAnswersNothing() async {
+    @Test("A pump that says nothing answers nothing") func aSilentPumpAnswersNothing() async {
         #expect(Plain().supportedScheduledBasalRates == nil)
         #expect(await Plain().pumpCommandProgress() == nil)
     }
 
-    @Test("A pump whose schedule takes a wider set says so")
-    func aWiderScheduleIsReported() {
+    @Test("A pump whose schedule takes a wider set says so") func aWiderScheduleIsReported() {
         #expect(Wider().supportedScheduledBasalRates == [0.1, 0.2, 0.3])
     }
 }
@@ -197,25 +197,21 @@ import Testing
 @Suite("Basal Profile Editor Provider Tests") struct BasalProfileEditorProviderTests {
     private typealias Provider = BasalProfileEditor.Provider
 
-    @Test("A pump that names its scheduled rates is believed")
-    func theScheduledRatesWin() {
+    @Test("A pump that names its scheduled rates is believed") func theScheduledRatesWin() {
         let rates = Provider.editorRates(scheduled: [0.1, 0.2], supported: [0.5])
         #expect(rates == [0.1, 0.2])
     }
 
-    @Test("A pump that names none falls back on the rates LoopKit gives")
-    func theLoopKitRatesAreTheFallback() {
+    @Test("A pump that names none falls back on the rates LoopKit gives") func theLoopKitRatesAreTheFallback() {
         #expect(Provider.editorRates(scheduled: nil, supported: [0.5]) == [0.5])
     }
 
-    @Test("A zero rate never reaches the editor")
-    func aZeroRateIsDropped() {
+    @Test("A zero rate never reaches the editor") func aZeroRateIsDropped() {
         #expect(Provider.editorRates(scheduled: [0, 0.1], supported: []) == [0.1])
         #expect(Provider.editorRates(scheduled: nil, supported: [0, 0.3]) == [0.3])
     }
 
-    @Test("A pump with no entry length of its own keeps the editor's half hour")
-    func theHalfHourIsTheFallback() {
+    @Test("A pump with no entry length of its own keeps the editor's half hour") func theHalfHourIsTheFallback() {
         #expect(Provider.scheduleEntryDuration(nil) == 30 * 60)
         #expect(Provider.scheduleEntryDuration(3600) == 3600)
     }

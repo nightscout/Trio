@@ -249,18 +249,19 @@ struct TherapySettingEditorView: View {
         .padding(.vertical, 8)
     }
 
-    /// Check if we can add more entries
-    /// Disabled when: 48 entries OR last entry is at 23:30 (84600 seconds)
+    /// True once the schedule holds one entry per slot the pump offers, or
+    /// once the last entry sits on the last of them.
+    ///
+    /// A half-hourly grid has 48 slots and ends at 23:30; an hourly one has
+    /// 24 and ends at 23:00. Counting to 48 and to 23:30 whatever the pump
+    /// offers left Add on with no slot behind it.
     private var cannotAddMoreEntries: Bool {
-        if items.count >= 48 {
+        if items.count >= timeOptions.count {
             return true
         }
-
-        // Check if last entry is at 23:30 (23.5 hours * 3600 seconds = 84600)
-        if let lastTime = items.last?.time, lastTime >= 84600 {
+        if let lastTime = items.last?.time, let lastSlot = timeOptions.last, lastTime >= lastSlot {
             return true
         }
-
         return false
     }
 

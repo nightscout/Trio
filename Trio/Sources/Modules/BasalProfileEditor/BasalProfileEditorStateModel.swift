@@ -15,10 +15,15 @@ extension [Decimal] {
 }
 
 extension [TimeInterval] {
-    func indexOfTime(_ time: TimeInterval, after previous: Int?) -> Int? {
-        let first = previous.map { $0 + 1 } ?? startIndex
-        guard first < endIndex else { return nil }
-        return self[first...].indices.min { abs(self[$0] - time) < abs(self[$1] - time) }
+    /// The slot nearest to `time`, whatever the entries around it take.
+    ///
+    /// A slot an earlier entry holds is still the nearest one. Passing the
+    /// next free slot back instead moves every entry after it by as much,
+    /// for as long as the collisions run: one entry at 07:30 on an hourly
+    /// pump sent 07:00, 08:00 and 09:00 an hour later each. The person
+    /// settles a clash; the editor never settles it by moving the rest.
+    func indexOfNearestTime(_ time: TimeInterval) -> Int? {
+        indices.min { abs(self[$0] - time) < abs(self[$1] - time) }
     }
 }
 
@@ -61,6 +66,23 @@ extension BasalProfileEditor {
             initialItems != items || hasUnsupportedRates || hasUnsupportedTimes
         }
 
+        /// The times two entries of the schedule share.
+        ///
+        /// The pump starts one rate at a time, so a schedule that holds two
+        /// entries on one slot is not a schedule it can run. The person
+        /// decides which one to move; the editor refuses the save until
+        /// they have.
+        var clashingTimes: [TimeInterval] {
+            var taken = Set<Int>()
+            return items.compactMap { item in
+                guard !taken.insert(item.timeIndex).inserted else { return nil }
+                guard timeValues.indices.contains(item.timeIndex) else { return nil }
+                return timeValues[item.timeIndex]
+            }
+        }
+
+        var hasClashingTimes: Bool { !clashingTimes.isEmpty }
+
         // Convert items to TherapySettingItem format
         func getTherapyItems() -> [TherapySettingItem] {
             items.map { item in
@@ -75,7 +97,7 @@ extension BasalProfileEditor {
         func updateFromTherapyItems(_ therapyItems: [TherapySettingItem]) {
             items = therapyItems.map { therapyItem in
                 let timeIndex = timeValues.firstIndex(where: { abs($0 - therapyItem.time) < 1 })
-                    ?? timeValues.indexOfTime(therapyItem.time, after: nil) ?? 0
+                    ?? timeValues.indexOfNearestTime(therapyItem.time) ?? 0
                 let rateIndex = rateValues.indexOfRate(therapyItem.value) ?? rateValues
                     .findClosestIndex(to: therapyItem.value) ?? 0
                 return Item(rateIndex: rateIndex, timeIndex: timeIndex)
@@ -123,24 +145,24 @@ extension BasalProfileEditor {
             var hasUnsupportedTimes = false
         }
 
-        /// Drops an entry if no slot remains.
+        /// Puts every entry on the slot nearest to its own start time.
+        ///
+        /// Every entry comes through: one the grid cannot hold apart from
+        /// another lands on the same slot, and `clashingTimes` names it for
+        /// the person to settle. Dropping it instead took a rate out of the
+        /// schedule while the banner spoke only of times.
         static func mapping(
             for entries: [BasalProfileEntry],
             rateValues: [Decimal],
             timeValues: [TimeInterval]
         ) -> Mapping {
             var mapping = Mapping()
-            var previousTimeIndex: Int?
             for value in entries.sorted(by: { $0.minutes < $1.minutes }) {
                 let time = TimeInterval(value.minutes * 60)
-                guard let timeIndex = timeValues.indexOfTime(time, after: previousTimeIndex) else {
-                    mapping.hasUnsupportedTimes = true
-                    continue
-                }
+                guard let timeIndex = timeValues.indexOfNearestTime(time) else { continue }
                 if timeValues[timeIndex] != time {
                     mapping.hasUnsupportedTimes = true
                 }
-                previousTimeIndex = timeIndex
 
                 let rateIndex = rateValues.indexOfRate(value.rate) ?? rateValues.findClosestIndex(to: value.rate) ?? 0
                 if !rateValues.indices.contains(rateIndex) || rateValues[rateIndex].rounded(scale: 3) != value.rate

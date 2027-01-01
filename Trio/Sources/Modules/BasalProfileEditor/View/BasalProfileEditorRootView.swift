@@ -27,7 +27,10 @@ extension BasalProfileEditor {
 
         var saveButton: some View {
             ZStack {
+                // A schedule with two entries on one slot is not one the
+                // pump can run, so it never reaches a save.
                 let shouldDisableButton = state.syncInProgress || state.items.isEmpty || !state.hasChanges
+                    || state.hasClashingTimes
 
                 Rectangle()
                     .frame(height: 65)
@@ -105,6 +108,33 @@ extension BasalProfileEditor {
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
 
+        /// Two entries of the schedule start at the same time.
+        ///
+        /// The pump starts one rate at a time, so nobody but the person can
+        /// say which of the two to keep where.
+        var clashingTimesWarning: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Two rates start at the same time")
+                    .bold()
+                Text(
+                    "Your pump can start only one rate at \(clashingTimesText). Move one of them to another time, then save."
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Color.tabBar)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+
+        private var clashingTimesText: String {
+            let formatter = DateFormatter()
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.dateFormat = "HH:mm"
+            return state.clashingTimes
+                .map { formatter.string(from: Date(timeIntervalSince1970: $0)) }
+                .joined(separator: ", ")
+        }
+
         var totalBasalRow: some View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -145,6 +175,11 @@ extension BasalProfileEditor {
 
                                 if state.hasUnsupportedTimes {
                                     unsupportedTimesWarning
+                                        .padding()
+                                }
+
+                                if state.hasClashingTimes {
+                                    clashingTimesWarning
                                         .padding()
                                 }
 
