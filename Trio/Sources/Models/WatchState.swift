@@ -44,6 +44,8 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     /// Latest CGM export while the CGM's Read on Apple Watch is on; nil until the phone has loaded its CGM manager.
     var watchSensorConfiguration: Data? = nil
     var watchReadsSensor: Bool = false
+    /// When the phone's own CGM last delivered a reading (`WatchReadingsToPhone`).
+    var phoneOwnReadingAt: Date?
     var useCriticalAlertsWatch: Bool = false
     var watchNightscout: WatchNightscoutCredentials? = nil
     var watchBatteryToNightscout: Bool = false
@@ -63,6 +65,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         // apart from the chain below, which is at the edge of the type checker's budget
         let watchSensorIsEqual = lhs.watchSensorConfiguration == rhs.watchSensorConfiguration &&
             lhs.watchReadsSensor == rhs.watchReadsSensor &&
+            lhs.phoneOwnReadingAt == rhs.phoneOwnReadingAt &&
             lhs.useCriticalAlertsWatch == rhs.useCriticalAlertsWatch &&
             lhs.watchNightscout == rhs.watchNightscout &&
             lhs.watchBatteryToNightscout == rhs.watchBatteryToNightscout &&
@@ -148,6 +151,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         hasher.combine(isForecastCone)
         hasher.combine(watchSensorConfiguration)
         hasher.combine(watchReadsSensor)
+        hasher.combine(phoneOwnReadingAt)
         hasher.combine(useCriticalAlertsWatch)
         hasher.combine(watchNightscout)
         hasher.combine(watchBatteryToNightscout)
