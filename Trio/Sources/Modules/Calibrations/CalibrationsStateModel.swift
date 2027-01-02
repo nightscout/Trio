@@ -77,8 +77,9 @@ extension Calibrations {
                     let unfiltered = lastGlucose.glucose
                     let calibration = Calibration(x: Double(unfiltered), y: Double(glucose))
 
-                    calibrationService.addCalibration(calibration)
-                    info(.cgm, "Calibration added: BG \(glucose) mg/dL")
+                    if calibrationService.addCalibration(calibration) {
+                        info(.cgm, "Calibration added: BG \(glucose) mg/dL")
+                    }
                 } else {
                     debug(.cgm, "Calibration not added, no recent glucose")
                     issueStaleGlucoseAlert()
